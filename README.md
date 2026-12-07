@@ -1,10 +1,18 @@
-# D'booming: Take Risk to Win — Digital Edition v3 (Firebase)
+# D'booming: Take Risk to Win — Digital Edition v4
 
 ## Isi folder
 | File | Fungsi |
 |---|---|
-| `index.html` | Aplikasi (Host/proyektor + layar HP peserta) |
+| `index.html` | Kerangka aplikasi (mode Host/Peserta ditentukan dari URL sebelum halaman tampil) |
+| `css/app.css` | Tampilan |
+| `js/data.js` | Karakter, peta 50 petak, teks ID/EN, suara |
+| `js/net.js` | Koneksi Firebase / mode lokal |
+| `js/board.js` | Gambar papan + sorotan + animasi pion |
+| `js/engine.js` | Aturan hasil ronde, validasi taruhan, analisis arketipe |
+| `js/host.js` | Layar guru/proyektor |
+| `js/player.js` | Layar HP peserta |
 | `assets/board.webp` | Gambar papan asli dari PPTX |
+| `assets/art/*.webp` | Ilustrasi karakter asli yang dipotong dari papan |
 | `assets/firebase-bundle.js` | Firebase SDK v12 (App, Auth, Realtime Database), dibundel lokal tanpa CDN |
 | `firebase-config.example.js` | Template konfigurasi → salin jadi `firebase-config.js` |
 | `database.rules.json` | Security rules Realtime Database |

@@ -1,0 +1,682 @@
+/* D'booming v4 — HOST (facilitator / projector screen) */
+'use strict';
+
+const DEFAULT_SETTINGS = { mode: 'school', dice: 'digital', timer: 45, showProb: true };
+const DEFAULT_RULES = { minBet: 10, maxBet: 150, chipStep: 10, maxBetsPerRound: 1 };
+
+const H = {
+  phase: 'LOBBY', round: 0, maxRounds: 15, pawnPos: 0, die1: null, die2: null, timerEndsAt: null,
+  settings: { ...DEFAULT_SETTINGS }, rules: { ...DEFAULT_RULES }, nextRules: null,
+  players: {}, presence: {}, trend: [], lastLanded: null,
+  unsubs: [], betUnsub: null, timerInt: null, animPos: null, view: null
+};
+
+try { Object.assign(H.settings, JSON.parse(localStorage.getItem('dbooming_host_settings') || '{}')); } catch (e) {}
+try { Object.assign(H.rules, JSON.parse(localStorage.getItem('dbooming_host_rules') || '{}')); } catch (e) {}
+const saveSettings = () => { try { localStorage.setItem('dbooming_host_settings', JSON.stringify(H.settings)); localStorage.setItem('dbooming_host_rules', JSON.stringify(H.rules)); } catch (e) {} };
+
+const playersArr = () => Object.values(H.players).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+const ranked = () => Object.values(H.players).sort((a, b) => b.capital - a.capital || (a.joinedAt || 0) - (b.joinedAt || 0));
+const joinUrl = () => {
+  const base = location.href.split('#')[0].split('?')[0];
+  return `${base}?room=${encodeURIComponent(NET.room)}&join=1`;
+};
+
+// =====================================================================
+// Room lifecycle
+// =====================================================================
+function newRoomCode() { return 'DBM-' + Math.floor(1000 + Math.random() * 9000); }
+
+async function hostOpenRoom(code, attempt = 0) {
+  hostCloseRoom();
+  NET.room = code;
+  try {
+    const meta = await NET.api.get(R('meta'));
+    if (meta && meta.hostUid && meta.hostUid !== NET.uid) {
+      if (attempt < 8) return hostOpenRoom(newRoomCode(), attempt + 1);
+      throw new Error('room taken');
+    }
+    if (!meta) await NET.api.set(R('meta'), { hostUid: NET.uid, createdAt: NET.api.serverNow(), status: 'lobby' });
+    await publishConfig();
+  } catch (e) {
+    console.error(e);
+    toast('Room error: ' + (e.code || e.message), 'bad');
+  }
+  H.unsubs.push(NET.api.on(R('roster'), onRoster));
+  H.unsubs.push(NET.api.on(R('presence'), v => { H.presence = v || {}; refreshPlayers(); }));
+}
+
+function hostCloseRoom() {
+  H.unsubs.forEach(u => { try { u(); } catch (e) {} });
+  H.unsubs = [];
+  if (H.betUnsub) { H.betUnsub(); H.betUnsub = null; }
+}
+
+async function changeRoom() {
+  if (H.phase !== 'LOBBY') return;
+  const old = NET.room;
+  try { const m = await NET.api.get(R('meta')); if (m && m.hostUid === NET.uid) await NET.api.remove(R()); } catch (e) {}
+  H.players = {};
+  await hostOpenRoom(newRoomCode());
+  if (old !== NET.room) renderHost();
+  sfx.tap();
+}
+
+function onRoster(v) {
+  const roster = v || {};
+  const active = H.phase !== 'LOBBY';
+  for (const [uid, r] of Object.entries(roster)) {
+    if (!r || typeof r !== 'object') continue;
+    const name = String(r.name || 'Pemain').slice(0, 40);
+    if (!H.players[uid]) {
+      H.players[uid] = {
+        uid, name, email: String(r.email || '').slice(0, 80), birthDate: r.birthDate || '', birthCity: String(r.birthCity || '').slice(0, 60),
+        joinedAt: r.joinedAt || Date.now(), capital: START_CAPITAL, ledger: [], bet: null
+      };
+      sfx.join();
+      toast(t('joinedToast', { n: name }), 'ok');
+      if (active) NET.api.set(R('scores/' + uid), { capital: START_CAPITAL, round: H.round, net: 0 });
+    } else {
+      H.players[uid].name = name;
+    }
+  }
+  for (const uid of Object.keys(H.players)) if (!roster[uid]) delete H.players[uid];
+  refreshPlayers();
+}
+
+function kickPlayer(uid) {
+  NET.api.remove(R('roster/' + uid)).catch(() => {});
+  NET.api.remove(R('scores/' + uid)).catch(() => {});
+  delete H.players[uid];
+  refreshPlayers();
+}
+
+// =====================================================================
+// Publishing (host is the single source of truth)
+// =====================================================================
+function publishConfig() {
+  return NET.api.set(R('config'), { mode: H.settings.mode, showProb: H.settings.showProb, dice: H.settings.dice, maxRounds: H.maxRounds });
+}
+
+function publishGame(extra = {}) {
+  const g = {
+    round: H.round, roundKey: 'r' + H.round, maxRounds: H.maxRounds, phase: H.phase, pawnPos: H.pawnPos,
+    die1: H.die1, die2: H.die2, timerEndsAt: H.timerEndsAt, rules: H.rules, ...extra
+  };
+  return NET.api.set(R('game'), g).catch(e => console.warn('publish game', e));
+}
+
+function standings() {
+  return ranked().map((p, i) => ({ rank: i + 1, uid: p.uid, name: p.name, capital: p.capital }));
+}
+
+function publishResults() {
+  const upd = { standings: standings() };
+  for (const p of Object.values(H.players)) {
+    const last = p.ledger[p.ledger.length - 1];
+    const fresh = last && last.round === H.round;
+    upd['scores/' + p.uid] = { capital: p.capital, round: H.round, net: fresh ? last.net : 0, note: fresh ? last.note : null };
+    if (fresh) upd['ledger/' + p.uid + '/r' + H.round] = last;
+  }
+  return NET.api.update(R(), upd).catch(e => console.warn('publish results', e));
+}
+
+function saveSnapshot() {
+  try {
+    const players = {};
+    for (const [uid, p] of Object.entries(H.players)) players[uid] = { ...p, bet: null };
+    localStorage.setItem('dbooming_host_snapshot', JSON.stringify({
+      room: NET.room, phase: H.phase, round: H.round, pawnPos: H.pawnPos, settings: H.settings, rules: H.rules,
+      players, trend: H.trend, savedAt: Date.now()
+    }));
+  } catch (e) {}
+}
+const clearSnapshot = () => { try { localStorage.removeItem('dbooming_host_snapshot'); } catch (e) {} };
+
+// =====================================================================
+// Game flow
+// =====================================================================
+async function startGame() {
+  if (!Object.keys(H.players).length) { toast(t('needPlayers'), 'bad'); return; }
+  saveSettings();
+  H.round = 0; H.pawnPos = 0; H.trend = []; H.lastLanded = null;
+  for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.ledger = []; p.bet = null; }
+  const scores = {};
+  for (const p of Object.values(H.players)) scores[p.uid] = { capital: START_CAPITAL, round: 0, net: 0 };
+  await NET.api.update(R(), { 'meta/status': 'playing', ledger: null, bets: null, scores, standings: standings() }).catch(e => console.warn(e));
+  await publishConfig();
+  sfx.lock();
+  nextRound();
+}
+
+function nextRound() {
+  if (H.nextRules) { H.rules = { ...H.nextRules }; H.nextRules = null; saveSettings(); }
+  H.round++;
+  H.phase = 'BETTING';
+  H.die1 = H.die2 = null;
+  H.lastLanded = null;
+  H.timerEndsAt = NET.api.serverNow() + H.settings.timer * 1000;
+  for (const p of Object.values(H.players)) p.bet = null;
+  watchBets();
+  publishGame();
+  saveSnapshot();
+  startTimer();
+  renderHost();
+}
+
+function watchBets() {
+  if (H.betUnsub) H.betUnsub();
+  H.betUnsub = NET.api.on(R('bets/r' + H.round), v => {
+    if (H.phase !== 'BETTING') return;
+    const { byChar } = reachable(H.pawnPos);
+    const all = v || {};
+    for (const p of Object.values(H.players)) {
+      p.bet = sanitizeBet(all[p.uid], p.capital, H.rules, byChar);
+    }
+    refreshPlayers();
+    const ps = Object.values(H.players);
+    if (ps.length && ps.every(p => (p.bet && p.bet.locked) || p.capital < H.rules.minBet)) {
+      const btn = document.getElementById('g-primary');
+      if (btn) btn.classList.add('pulse');
+    }
+  });
+}
+
+function startTimer() {
+  clearInterval(H.timerInt);
+  H.timerInt = setInterval(() => {
+    const el = document.getElementById('g-timer');
+    if (H.phase !== 'BETTING') { clearInterval(H.timerInt); if (el) el.textContent = ''; return; }
+    const left = Math.max(0, Math.ceil((H.timerEndsAt - NET.api.serverNow()) / 1000));
+    if (el) {
+      el.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+      el.classList.toggle('low', left <= 5);
+    }
+    if (left <= 5 && left > 0 && el && el.dataset.last !== String(left)) { el.dataset.last = String(left); sfx.tick(); }
+    if (left <= 0) { closeBets(); toast(t('timeUp')); }
+  }, 250);
+}
+
+function closeBets(thenRoll = false) {
+  if (H.phase !== 'BETTING') return;
+  clearInterval(H.timerInt);
+  H.phase = 'CLOSED';
+  H.timerEndsAt = null;
+  for (const p of Object.values(H.players)) if (p.bet) p.bet.locked = true;
+  publishGame();
+  saveSnapshot();
+  sfx.lock();
+  if (thenRoll && H.settings.dice === 'digital') rollDigital();
+  else renderHost();
+}
+
+function rollDigital() {
+  if (H.phase === 'BETTING') { closeBets(true); return; }
+  if (H.phase !== 'CLOSED') return;
+  const d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6);
+  H.phase = 'REVEAL_D1'; H.die1 = d1; H.die2 = null;
+  publishGame();
+  sfx.suspense();
+  renderHost();
+  setTimeout(() => startMove(d1, d2), 2000);
+}
+
+function setDie1(v) {
+  if (H.phase !== 'CLOSED') return;
+  H.phase = 'REVEAL_D1'; H.die1 = v; H.die2 = null;
+  publishGame(); sfx.suspense(); renderHost();
+}
+function setDie2(v) { if (H.phase === 'REVEAL_D1' && H.die1) startMove(H.die1, v); }
+
+function startMove(d1, d2) {
+  if (H.phase !== 'REVEAL_D1') return;
+  const startPos = H.pawnPos;
+  const { byChar } = reachable(startPos);
+  const hadEel = Boolean(byChar.BELUT_KECIL || byChar.BELUT_BESAR);
+  H.phase = 'MOVING'; H.die1 = d1; H.die2 = d2;
+  publishGame({ startPos });
+  renderHost();
+  H.animPos = startPos;
+  animatePawn(startPos, d1 + d2, pos => { H.animPos = pos; drawHostBoard(); }, () => {
+    H.animPos = null;
+    settleRound(d1, d2, startPos, hadEel);
+  });
+}
+
+function settleRound(d1, d2, startPos, hadEel) {
+  const tile = wrapTile(startPos + d1 + d2);
+  const c = tileChar(tile);
+  for (const p of Object.values(H.players)) settlePlayer(p, c, { round: H.round, d1, d2, tile, hadEel });
+  H.pawnPos = tile;
+  H.phase = 'RESULT';
+  H.lastLanded = { tile, c, d1, d2 };
+  H.trend.push({ round: H.round, sum: d1 + d2, c });
+  publishResults();
+  publishGame({ startPos, landed: { tile, c } });
+  saveSnapshot();
+  CHARACTERS[c].type === 'risk' ? sfx.eel() : sfx.win();
+  renderHost();
+}
+
+function continueGame() {
+  if (H.phase !== 'RESULT') return;
+  if (H.round >= H.maxRounds) endGame(); else nextRound();
+}
+
+function endGame(confirmFirst = false) {
+  if (confirmFirst && !confirm(t('confirmEnd'))) return;
+  clearInterval(H.timerInt);
+  if (H.betUnsub) { H.betUnsub(); H.betUnsub = null; }
+  H.phase = 'ENDED';
+  const upd = { 'meta/status': 'ended', 'game/phase': 'ENDED', standings: standings() };
+  for (const p of Object.values(H.players)) {
+    const a = analyze(p);
+    upd['scores/' + p.uid + '/final'] = { arch: a.key, avgRisk: +a.avgRisk.toFixed(1), insRate: a.insRate === null ? null : Math.round(a.insRate) };
+  }
+  NET.api.update(R(), upd).catch(e => console.warn(e));
+  clearSnapshot();
+  renderHost();
+}
+
+async function playAgain() {
+  H.phase = 'LOBBY'; H.round = 0; H.pawnPos = 0; H.trend = []; H.lastLanded = null; H.die1 = H.die2 = null;
+  for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.ledger = []; p.bet = null; }
+  await NET.api.update(R(), { 'meta/status': 'lobby', game: null, scores: null, ledger: null, bets: null, standings: null }).catch(e => console.warn(e));
+  renderHost();
+}
+
+async function resumeSnapshot(snap) {
+  Object.assign(H, { phase: snap.phase, round: snap.round, pawnPos: snap.pawnPos, trend: snap.trend || [], settings: { ...H.settings, ...snap.settings }, rules: { ...H.rules, ...snap.rules } });
+  await hostOpenRoom(snap.room);
+  for (const [uid, p] of Object.entries(snap.players || {})) {
+    H.players[uid] = { ...p, ledger: p.ledger || [], bet: null };
+  }
+  if (H.phase === 'BETTING' || H.phase === 'CLOSED' || H.phase === 'REVEAL_D1' || H.phase === 'MOVING') {
+    // restart the decision window of the current round (no result was settled yet)
+    H.round--;
+    nextRound();
+  } else {
+    publishGame(H.phase === 'RESULT' ? { landed: { tile: H.pawnPos, c: tileChar(H.pawnPos) } } : {});
+    renderHost();
+  }
+}
+
+// =====================================================================
+// Rendering
+// =====================================================================
+function hostTopbar() {
+  const online = NET.mode === 'firebase';
+  const inGame = !['LOBBY', 'ENDED'].includes(H.phase);
+  return `
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-logo">D'</div>
+        <div style="min-width:0">
+          <div class="brand-title">D'BOOMING: <span>TAKE RISK TO WIN</span></div>
+          <div class="brand-sub">${esc(t('appSub'))} • ${esc(t('credit'))}</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="pill ${online ? 'teal' : 'gold'}"><span class="dot"></span>${online ? t('online') : t('localMode')}</span>
+        ${NET.room ? `<span class="pill sky">${esc(NET.room)}</span>` : ''}
+        <div class="seg"><button class="${LANG === 'id' ? 'on' : ''}" onclick="hostLang('id')">ID</button><button class="${LANG === 'en' ? 'on' : ''}" onclick="hostLang('en')">EN</button></div>
+        <button class="icon-btn" id="snd" onclick="this.textContent = toggleSound() ? '🔊' : '🔇'">${SOUND ? '🔊' : '🔇'}</button>
+        ${inGame ? `<button class="icon-btn" onclick="openRulesModal()" title="${esc(t('table'))}">⚙️</button><button class="icon-btn" onclick="endGame(true)">⏹ ${esc(t('endGame'))}</button>` : ''}
+      </div>
+    </div>`;
+}
+
+function hostLang(l) { setLang(l); renderHost(); }
+
+function renderHost() {
+  const root = document.getElementById('host-app');
+  const view = H.phase === 'LOBBY' ? 'lobby' : (H.phase === 'ENDED' ? 'report' : 'game');
+  if (view === 'lobby') root.innerHTML = hostTopbar() + lobbyHtml();
+  else if (view === 'report') root.innerHTML = hostTopbar() + reportHtml();
+  else {
+    if (H.view !== 'game' || !document.getElementById('g-board')) root.innerHTML = hostTopbar() + gameSkeleton();
+    else root.querySelector('.topbar').outerHTML = hostTopbar();
+    updateGame();
+  }
+  H.view = view;
+  if (view === 'lobby') { renderQr(); refreshPlayers(); }
+}
+
+// ---------- Lobby ----------
+function optBtns(key, opts) {
+  return `<div class="opt-group">${opts.map(([v, label]) => `<button class="opt ${String(H.settings[key]) === String(v) ? 'on' : ''}" onclick="setSetting('${key}', ${JSON.stringify(v).replace(/"/g, '&quot;')})">${esc(label)}</button>`).join('')}</div>`;
+}
+function setSetting(k, v) { H.settings[k] = v; saveSettings(); publishConfig(); renderHost(); sfx.tap(); }
+function setRule(k, v) { const n = parseInt(v, 10); if (!isNaN(n)) { H.rules[k] = n; if (H.rules.maxBet < H.rules.minBet) H.rules.maxBet = H.rules.minBet; saveSettings(); } }
+
+function lobbyHtml() {
+  return `
+  <div class="host-wrap">
+    <div class="lobby-grid">
+      <div class="card join-card">
+        <div class="card-title">${esc(t('scanToJoin'))}</div>
+        <div class="qr-box" id="qr" onclick="openQrModal()" title="${esc(t('tapToZoom'))}"><span class="qr-hint">🔍 ${esc(t('tapToZoom'))}</span></div>
+        <div class="muted" style="font-weight:800">${esc(t('roomCode'))}</div>
+        <div class="room-code">${esc(NET.room)}</div>
+        <div class="join-url"><input id="join-url" readonly value="${esc(joinUrl())}" onclick="this.select()"><button class="btn btn-ghost" style="padding:8px 12px" onclick="copyJoin(this)">${esc(t('copy'))}</button></div>
+        <button class="btn btn-ghost" style="margin-top:10px" onclick="changeRoom()">↻ ${esc(t('newRoom'))}</button>
+      </div>
+      <div>
+        <div class="card players-card">
+          <div class="players-head">
+            <div class="card-title">${esc(t('participants'))} <span class="gold" id="pcount">0</span></div>
+            <span class="pill teal"><span class="dot pulse"></span>live</span>
+          </div>
+          <div class="player-chips" id="lobby-players"></div>
+        </div>
+        <div class="card settings">
+          <div class="card-title">${esc(t('settings'))}</div>
+          <div class="settings-grid">
+            <div><div class="setting-label">${esc(t('context'))}</div>${optBtns('mode', [['school', t('school')], ['workshop', t('workshop')]])}</div>
+            <div><div class="setting-label">${esc(t('dice'))}</div>${optBtns('dice', [['digital', '🎲 ' + t('digital')], ['physical', '✋ ' + t('physical')]])}</div>
+            <div><div class="setting-label">${esc(t('timer'))}</div>${optBtns('timer', [[30, '30 ' + t('seconds')], [45, '45'], [60, '60'], [90, '90']])}</div>
+            <div><div class="setting-label">${esc(t('showProb'))}</div>${optBtns('showProb', [[true, t('yes')], [false, t('no')]])}</div>
+          </div>
+          <div class="setting-label" style="margin-top:16px">${esc(t('table'))}</div>
+          <div class="opt-group" style="align-items:center;gap:12px">
+            <label class="muted" style="font-weight:800">${esc(t('minBet'))} <input class="num-input" type="number" step="10" min="10" value="${H.rules.minBet}" onchange="setRule('minBet', this.value)"></label>
+            <label class="muted" style="font-weight:800">${esc(t('maxBet'))} <input class="num-input" type="number" step="10" min="10" value="${H.rules.maxBet}" onchange="setRule('maxBet', this.value)"></label>
+            <label class="muted" style="font-weight:800">${esc(t('chipStep'))} <select class="num-input" onchange="setRule('chipStep', this.value)">${[10, 20, 50].map(v => `<option ${H.rules.chipStep === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+            <label class="muted" style="font-weight:800">${esc(t('slots'))} <select class="num-input" onchange="setRule('maxBetsPerRound', this.value)">${[1, 2].map(v => `<option ${H.rules.maxBetsPerRound === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+          </div>
+        </div>
+        <div class="start-row">
+          <span class="muted" style="font-weight:800">${esc(t('startCapital', { c: fmt(START_CAPITAL) }))} • 15 ${esc(t('round').toLowerCase())}</span>
+          <button class="btn btn-primary btn-xl" id="start-btn" onclick="startGame()">▶ ${esc(t('startGame'))}</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderQr() {
+  const box = document.getElementById('qr');
+  if (!box || !window.QRCode) return;
+  box.querySelectorAll('img,canvas,table').forEach(n => n.remove());
+  new QRCode(box, { text: joinUrl(), width: 232, height: 232, colorDark: '#071a3d', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+}
+
+function openQrModal() {
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.onclick = () => m.remove();
+  const size = Math.min(window.innerWidth, window.innerHeight) * 0.68;
+  m.innerHTML = `<div style="text-align:center">
+    <div id="qr-big" style="background:#fff;padding:${Math.round(size * 0.05)}px;border-radius:24px;display:inline-block"></div>
+    <div class="room-code" style="font-size:${Math.round(size * 0.1)}px;margin-top:14px">${esc(NET.room)}</div>
+    <div class="muted" style="font-weight:800;font-size:18px">${esc(joinUrl())}</div></div>`;
+  document.body.appendChild(m);
+  new QRCode(m.querySelector('#qr-big'), { text: joinUrl(), width: Math.round(size), height: Math.round(size), colorDark: '#071a3d', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+}
+
+function copyJoin(btn) {
+  const url = joinUrl();
+  const done = () => { btn.textContent = t('copied'); setTimeout(() => { btn.textContent = t('copy'); }, 1500); sfx.tap(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done).catch(() => { document.getElementById('join-url').select(); document.execCommand('copy'); done(); });
+  else { document.getElementById('join-url').select(); document.execCommand('copy'); done(); }
+}
+
+function refreshPlayers() {
+  const list = document.getElementById('lobby-players');
+  if (list) {
+    const ps = playersArr();
+    document.getElementById('pcount').textContent = ps.length;
+    list.innerHTML = ps.length ? ps.map(p => `
+      <div class="pchip ${H.presence[p.uid] ? '' : 'offline'}">
+        <div class="avatar" style="background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>
+        <div class="pchip-name">${esc(p.name)}</div>
+        <button class="kick" onclick="kickPlayer('${esc(p.uid)}')" title="✕">✕</button>
+      </div>`).join('') : `<div class="empty-state"><div style="font-size:34px">📱</div><div style="font-weight:800;margin-top:6px">${esc(t('waitingPlayers'))}</div></div>`;
+  }
+  if (H.view === 'game') updatePlayersPanel();
+}
+
+// ---------- Game ----------
+function gameSkeleton() {
+  return `
+  <div class="host-wrap">
+    <div class="game-head" id="g-head"></div>
+    <div class="game-grid">
+      <div class="card board-card">
+        <div class="board-frame" id="g-board"><canvas id="host-canvas"></canvas><div id="g-overlay"></div></div>
+      </div>
+      <div class="side">
+        <div class="card action-card" id="g-action"></div>
+        <div class="card action-card" id="g-reach"></div>
+        <div class="card action-card"><div class="card-title" style="font-size:16px">${esc(t('participants'))}</div><div class="plist" id="g-players"></div></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function phaseLabel() {
+  return { BETTING: t('phBetting'), CLOSED: t('phClosed'), REVEAL_D1: t('phReveal'), MOVING: t('phMoving'), RESULT: t('phResult') }[H.phase] || '';
+}
+
+function updateGame() {
+  const head = document.getElementById('g-head');
+  if (!head) return;
+  const pillCls = { BETTING: 'teal', CLOSED: 'gold', REVEAL_D1: 'gold', MOVING: 'gold', RESULT: 'sky' }[H.phase];
+  const dieHtml = v => `<div class="die ${v ? '' : 'wait'} ${!v && H.phase === 'REVEAL_D1' ? 'roll' : ''}">${v || '?'}</div>`;
+  head.innerHTML = `
+    <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+      <div class="round-box"><span class="lbl">${esc(t('round'))}</span><span class="val">${H.round}<span class="muted" style="font-size:22px"> / ${H.maxRounds}</span></span></div>
+      <span class="pill ${pillCls}"><span class="dot ${H.phase === 'BETTING' ? 'pulse' : ''}"></span>${esc(phaseLabel())}</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:16px">
+      ${['REVEAL_D1', 'MOVING', 'RESULT'].includes(H.phase) ? `<div class="dice-row">${dieHtml(H.die1)}${dieHtml(H.die2)}${H.die1 && H.die2 ? `<span class="big-num">= ${H.die1 + H.die2}</span>` : ''}</div>` : ''}
+      <div class="timer" id="g-timer"></div>
+    </div>`;
+  updateActionPanel();
+  updateReachPanel();
+  updatePlayersPanel();
+  updateOverlay();
+  drawHostBoard();
+}
+
+function updateActionPanel() {
+  const el = document.getElementById('g-action');
+  if (!el) return;
+  const ps = Object.values(H.players);
+  const lockedN = ps.filter(p => p.bet && p.bet.locked).length;
+  let html = '';
+  if (H.phase === 'BETTING') {
+    html = `<div class="phase-title">${esc(t('phBetting'))}</div>
+      <p class="card-sub">${esc(t('lockedCount', { n: lockedN, t: ps.length }))}</p>
+      <button id="g-primary" class="btn btn-primary btn-block btn-xl" style="margin-top:12px" onclick="${H.settings.dice === 'digital' ? 'rollDigital()' : 'closeBets()'}">${esc(H.settings.dice === 'digital' ? t('closeAndRoll') : t('closeBets'))}</button>`;
+  } else if (H.phase === 'CLOSED') {
+    html = H.settings.dice === 'digital'
+      ? `<div class="phase-title">${esc(t('phClosed'))}</div><button id="g-primary" class="btn btn-primary btn-block btn-xl" style="margin-top:10px" onclick="rollDigital()">🎲 ${LANG === 'en' ? 'Roll dice' : 'Lempar dadu'}</button>`
+      : `<div class="phase-title">${esc(t('enterDie1'))}</div><div class="die-pick">${[1, 2, 3, 4, 5, 6].map(v => `<button onclick="setDie1(${v})">${v}</button>`).join('')}</div>`;
+  } else if (H.phase === 'REVEAL_D1') {
+    html = H.settings.dice === 'digital'
+      ? `<div class="phase-title">${esc(t('phReveal'))}…</div><p class="card-sub">${esc(t('die1Is', { d: H.die1 }))}</p>`
+      : `<div class="phase-title">${esc(t('enterDie2'))}</div><p class="card-sub">${esc(t('die1Is', { d: H.die1 }))}</p><div class="die-pick">${[1, 2, 3, 4, 5, 6].map(v => `<button onclick="setDie2(${v})">${v}</button>`).join('')}</div>`;
+  } else if (H.phase === 'MOVING') {
+    html = `<div class="phase-title">${esc(t('phMoving'))}…</div><p class="card-sub">🎲 ${H.die1} + ${H.die2} = ${H.die1 + H.die2}</p>`;
+  } else if (H.phase === 'RESULT') {
+    const last = H.round >= H.maxRounds;
+    html = `<div class="phase-title">${esc(t('phResult'))}</div>
+      <button class="btn btn-primary btn-block btn-xl" style="margin-top:10px" onclick="continueGame()">${esc(last ? t('seeFinal') : t('nextRound', { n: H.round + 1 }))}</button>`;
+  }
+  el.innerHTML = html;
+}
+
+function updateReachPanel() {
+  const el = document.getElementById('g-reach');
+  if (!el) return;
+  if (H.phase === 'RESULT' || H.phase === 'MOVING') {
+    el.classList.add('hidden');
+    return;
+  }
+  el.classList.remove('hidden');
+  const { byChar } = reachable(H.pawnPos);
+  const items = Object.values(byChar).sort((a, b) => (a.char.type === 'risk') - (b.char.type === 'risk') || (a.char.leverage || 0) - (b.char.leverage || 0));
+  const possible = s => H.phase !== 'REVEAL_D1' || (s > H.die1 && s <= H.die1 + 6);
+  el.innerHTML = `<div class="card-title" style="font-size:16px">${esc(t('reachTitle'))}</div>
+    <div class="reach-list">${items.map(it => {
+      const risk = it.char.type === 'risk';
+      const anyPossible = it.steps.some(possible);
+      return `<div class="reach-item ${risk ? 'risk' : ''}" style="${anyPossible ? '' : 'opacity:.3'}">
+        <img class="art" src="${artSrc(it.c)}" alt="">
+        <div class="reach-name">${esc(charName(it.c))}</div>
+        <span class="lev ${risk ? 'risk' : ''}">${risk ? '−' + Math.round(it.char.uninsuredLoss * 100) + '%' : '×' + it.char.leverage}</span>
+        <div class="steps" style="justify-content:center">${it.steps.map(s => `<span class="step ${possible(s) ? '' : 'off'}">${s}</span>`).join('')}</div>
+        ${H.settings.showProb ? `<div class="reach-meta">${Math.round(it.prob * 1000) / 10}%</div>` : ''}
+      </div>`;
+    }).join('')}</div>`;
+}
+
+function updatePlayersPanel() {
+  const el = document.getElementById('g-players');
+  if (!el) return;
+  el.innerHTML = ranked().map((p, i) => {
+    const last = p.ledger[p.ledger.length - 1];
+    let st = '';
+    if (p.capital < H.rules.minBet && H.phase !== 'RESULT') st = `<span class="st muted">${esc(t('broke'))}</span>`;
+    else if (H.phase === 'BETTING') st = p.bet && p.bet.locked ? `<span class="st pos">✓ ${esc(t('locked'))}</span>` : `<span class="st muted">${esc(t('choosing'))}</span>`;
+    else if (H.phase === 'RESULT' && last && last.round === H.round) st = `<span class="st ${last.net > 0 ? 'pos' : last.net < 0 ? 'neg' : 'muted'}">${signed(last.net)}</span>`;
+    else if (p.bet && p.bet.locked) st = `<span class="st muted">🔒</span>`;
+    return `<div class="prow ${H.presence[p.uid] ? '' : 'offline'}">
+      <span class="muted" style="width:22px;font-weight:900">${i + 1}</span>
+      <div class="avatar" style="width:28px;height:28px;font-size:12px;background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>
+      <span class="nm">${esc(p.name)}</span><span class="cap">${fmt(p.capital)}</span>${st}
+    </div>`;
+  }).join('') || `<div class="muted">—</div>`;
+  const sub = document.querySelector('#g-action .card-sub');
+  if (sub && H.phase === 'BETTING') {
+    const ps = Object.values(H.players);
+    sub.textContent = t('lockedCount', { n: ps.filter(p => p.bet && p.bet.locked).length, t: ps.length });
+  }
+}
+
+function updateOverlay() {
+  const el = document.getElementById('g-overlay');
+  if (!el) return;
+  if (H.phase !== 'RESULT' || !H.lastLanded) { el.innerHTML = ''; return; }
+  const { c, tile } = H.lastLanded;
+  const ch = CHARACTERS[c];
+  const risk = ch.type === 'risk';
+  el.innerHTML = `<div class="result-overlay ${risk ? 'risk' : ''}">
+    <img class="art" src="${artSrc(c)}" alt="">
+    <div>
+      <div class="muted" style="font-weight:800">${esc(t('landedOn'))} #${tile}</div>
+      <div style="font:800 30px/1.1 var(--font-head)">${esc(charName(c))} <span class="lev ${risk ? 'risk' : ''}" style="font-size:18px;vertical-align:middle">${risk ? '−' + Math.round(ch.uninsuredLoss * 100) + '%' : '×' + ch.leverage}</span></div>
+      ${risk ? `<div class="neg" style="font-weight:800">${esc(t('eelHit'))}</div>` : ''}
+    </div></div>`;
+}
+
+function drawHostBoard() {
+  const cv = document.getElementById('host-canvas');
+  if (!cv) return;
+  drawBoard(cv, {
+    pawnPos: H.animPos !== null ? H.animPos : H.pawnPos,
+    phase: H.phase, die1: H.die1, moving: H.phase === 'MOVING'
+  });
+}
+boardRedrawers.add(() => drawHostBoard());
+window.addEventListener('resize', () => drawHostBoard());
+
+// ---------- Rules modal (applies next round) ----------
+function openRulesModal() {
+  const r = H.nextRules || H.rules;
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = `<div class="modal-card" onclick="event.stopPropagation()">
+    <div class="card-title">⚙️ ${esc(t('table'))}</div><p class="card-sub">${esc(t('rulesNext'))}</p>
+    <div class="rules-grid">
+      <div class="field"><label>${esc(t('minBet'))}</label><input id="r-min" type="number" step="10" min="10" value="${r.minBet}"></div>
+      <div class="field"><label>${esc(t('maxBet'))}</label><input id="r-max" type="number" step="10" min="10" value="${r.maxBet}"></div>
+      <div class="field"><label>${esc(t('chipStep'))}</label><select id="r-step">${[10, 20, 50].map(v => `<option ${r.chipStep === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div class="field"><label>${esc(t('slots'))}</label><select id="r-slots">${[1, 2].map(v => `<option ${r.maxBetsPerRound === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+      <button class="btn btn-ghost" onclick="this.closest('.modal').remove()">${esc(t('cancel'))}</button>
+      <button class="btn btn-primary" onclick="saveRulesModal(this)">${esc(t('save'))}</button>
+    </div></div>`;
+  m.onclick = () => m.remove();
+  document.body.appendChild(m);
+}
+function saveRulesModal(btn) {
+  const n = id => parseInt(document.getElementById(id).value, 10);
+  const minBet = Math.max(10, n('r-min') || 10);
+  H.nextRules = { minBet, maxBet: Math.max(minBet, n('r-max') || 150), chipStep: n('r-step') || 10, maxBetsPerRound: n('r-slots') || 1 };
+  btn.closest('.modal').remove();
+  toast(t('rulesNext'), 'ok');
+}
+
+// ---------- Report ----------
+function reportHtml() {
+  const rk = ranked();
+  const workshop = H.settings.mode === 'workshop';
+  const medals = ['🥇', '🥈', '🥉'];
+  const podOrder = [1, 0, 2].filter(i => rk[i]);
+  return `<div class="host-wrap">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div><div class="card-title" style="font-size:30px">🏁 ${esc(t('finalTitle'))}</div><p class="card-sub">${esc(NET.room)} • ${H.round} ${esc(t('round').toLowerCase())}</p></div>
+      <div style="display:flex;gap:10px"><button class="btn btn-ghost" onclick="exportCsv()">📥 ${esc(t('csv'))}</button><button class="btn btn-primary" onclick="playAgain()">↻ ${esc(t('playAgain'))}</button></div>
+    </div>
+    <div class="podium">${podOrder.map(i => {
+      const p = rk[i];
+      return `<div class="pod ${i === 0 ? 'first' : ''}"><div class="medal">${medals[i]}</div>
+        <div class="avatar" style="margin:6px auto;width:54px;height:54px;font-size:22px;background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>
+        <div style="font:800 20px var(--font-head)">${esc(p.name)}</div>
+        <div class="gold big-num">${fmt(p.capital)}</div><div class="muted" style="font-weight:800">${signed(p.capital - START_CAPITAL)}</div></div>`;
+    }).join('')}</div>
+    <div class="card card-pad" style="overflow:auto">
+      <table class="rep"><thead><tr><th>#</th><th>${esc(t('thName'))}</th><th class="r">${esc(t('thCap'))}</th><th class="r">${esc(t('thGrowth'))}</th><th class="r">${esc(t('thRisk'))}</th><th class="r">${esc(t('thIns'))}</th><th>${esc(t('thArch'))}</th>${workshop ? '<th>BaZi / Astro</th>' : ''}</tr></thead>
+      <tbody>${rk.map((p, i) => {
+        const a = analyze(p);
+        const meta = workshop ? astroMeta(p.birthDate) : null;
+        const g = (p.capital - START_CAPITAL) / START_CAPITAL * 100;
+        return `<tr><td class="gold" style="font-weight:900">${i + 1}</td><td style="font-weight:800">${esc(p.name)}</td>
+          <td class="r" style="font-weight:900">${fmt(p.capital)}</td><td class="r ${g >= 0 ? 'pos' : 'neg'}">${g >= 0 ? '+' : ''}${g.toFixed(1)}%</td>
+          <td class="r">${a.avgRisk.toFixed(1)}%</td><td class="r">${a.insRate === null ? '—' : Math.round(a.insRate) + '%'}</td>
+          <td><span class="arch" style="background:${ARCH[a.key].color}22;color:${ARCH[a.key].color};border:1px solid ${ARCH[a.key].color}66">${esc(archName(a.key))}</span><div class="muted" style="font-size:12px;margin-top:3px">${esc(archDesc(a.key))}</div></td>
+          ${workshop ? `<td class="muted" style="font-size:12px">${meta ? esc(meta.yearStem + ' • ' + meta.sun) : '—'}${p.birthCity ? '<br>' + esc(p.birthCity) : ''}</td>` : ''}</tr>`;
+      }).join('')}</tbody></table>
+    </div>
+  </div>`;
+}
+
+function exportCsv() {
+  const rows = [['Rank', 'Name', 'Email', 'Final Capital', 'Growth %', 'Avg Risk %', 'Eel Protection %', 'Archetype']];
+  ranked().forEach((p, i) => {
+    const a = analyze(p);
+    rows.push([i + 1, p.name, p.email || '', p.capital, ((p.capital - START_CAPITAL) / 10).toFixed(1), a.avgRisk.toFixed(1), a.insRate === null ? '' : Math.round(a.insRate), archName(a.key)]);
+  });
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `Dbooming_${NET.room}.csv`;
+  a.click();
+}
+
+// =====================================================================
+// Boot
+// =====================================================================
+async function hostBoot() {
+  let snap = null;
+  try { snap = JSON.parse(localStorage.getItem('dbooming_host_snapshot') || 'null'); } catch (e) {}
+  if (snap && snap.room && snap.phase && !['LOBBY', 'ENDED'].includes(snap.phase) && Date.now() - (snap.savedAt || 0) < 6 * 3600 * 1000) {
+    let meta = null;
+    try { NET.room = snap.room; meta = await NET.api.get(R('meta')); } catch (e) {}
+    if (meta && meta.hostUid === NET.uid) {
+      const root = document.getElementById('host-app');
+      root.innerHTML = hostTopbar() + `<div class="host-wrap"><div class="banner" style="margin-top:40px">
+        <div style="font-weight:800">${esc(t('resumeQ', { r: snap.room, n: snap.round }))}</div>
+        <div style="display:flex;gap:10px"><button class="btn btn-ghost" id="rs-no">${esc(t('discard'))}</button><button class="btn btn-primary" id="rs-yes">${esc(t('resume'))}</button></div></div></div>`;
+      document.getElementById('rs-yes').onclick = () => resumeSnapshot(snap);
+      document.getElementById('rs-no').onclick = async () => { clearSnapshot(); await hostOpenRoom(newRoomCode()); renderHost(); };
+      return;
+    }
+    clearSnapshot();
+  }
+  await hostOpenRoom(newRoomCode());
+  renderHost();
+}
