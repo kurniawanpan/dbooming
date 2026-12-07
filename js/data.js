@@ -111,7 +111,12 @@ const T = {
   noteWin: ['Menang {c} (+{a})', 'Won {c} (+{a})'], noteMiss: ['Meleset (−{a})', 'Missed (−{a})'], notePass: ['Tidak bertaruh', 'No bet'],
   noteEel: ['{c}: −{p}% (−{a})', '{c}: −{p}% (−{a})'], noteIns: ['asuransi −{a}', 'insurance −{a}'], noteInsured: ['🛡', '🛡'],
   joinedToast: ['📱 {n} bergabung', '📱 {n} joined'],
-  startCapital: ['Modal awal: {c} pts', 'Starting capital: {c} pts']
+  startCapital: ['Modal awal: {c} pts', 'Starting capital: {c} pts'],
+  fullscreen: ['Layar penuh', 'Full screen'],
+  lateClosed: ['Permainan sudah dimulai. Room ini dikunci untuk peserta baru — tunggu sesi berikutnya.', 'The game has already started. This room is closed to new players — wait for the next session.'],
+  lateRejected: ['{n} mencoba bergabung, tetapi room sudah dikunci', '{n} tried to join, but the room is locked'],
+  iosTip: ['Tips iPhone: ketuk Bagikan → "Tambahkan ke Layar Utama" agar tampil layar penuh.', 'iPhone tip: tap Share → "Add to Home Screen" for full screen.'],
+  roomLocked: ['🔒 Room dikunci selama permainan', '🔒 Room locked during the game']
 };
 function t(key, vars) {
   const e = T[key];
@@ -182,4 +187,21 @@ const sfx = {
   eel: () => { tone(220, 'sawtooth', 0.25, 0.12); tone(165, 'sawtooth', 0.45, 0.12, 0.2); },
   tick: () => tone(1400, 'square', 0.03, 0.03)
 };
+// ---------------- full screen ----------------
+const fsSupported = () => Boolean(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+const isFullscreen = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+const isStandalone = () => window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || window.navigator.standalone === true;
+const isIOS = () => /iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 && !fsSupported());
+function enterFullscreen() {
+  if (isFullscreen() || isStandalone() || !fsSupported()) return;
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  try { const p = req.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+}
+function toggleFullscreen() {
+  if (isFullscreen()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+  else enterFullscreen();
+}
+const fsButton = () => fsSupported() && !isStandalone() ? `<button class="icon-btn" onclick="toggleFullscreen()" title="${t('fullscreen')}">⛶</button>` : '';
+
 function toggleSound() { SOUND = !SOUND; try { localStorage.setItem('dbooming_sound', SOUND ? 'on' : 'off'); } catch (e) {} return SOUND; }

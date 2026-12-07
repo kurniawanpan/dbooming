@@ -136,6 +136,7 @@ function pToggleBoard() {
 }
 
 async function pJoin() {
+  enterFullscreen();
   const name = document.getElementById('j-name').value.trim().slice(0, 40);
   if (!name) { toast(t('yourName') + '?', 'bad'); return; }
   const workshop = P.config && P.config.mode === 'workshop';
@@ -194,8 +195,9 @@ function joinHtml() {
   else if (!P.meta) status = `<div class="pill coral">${esc(t('roomNotFound'))}</div>`;
   else status = `<div class="pill teal"><span class="dot"></span>${esc(NET.room)}</div>`;
   const roomOk = P.meta && P.meta.hostUid;
+  const lateLocked = roomOk && P.meta.status && P.meta.status !== 'lobby';
   return `
-    <div style="display:flex;justify-content:flex-end;padding:12px 14px 0">${langSeg('pLang')}</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;padding:12px 14px 0">${fsButton()}${langSeg('pLang')}</div>
     <div class="join-hero">
       <div class="art-row">${['TERI', 'PENYU', 'PAUS_BESAR', 'KEPITING'].map(c => `<img class="art" src="${artSrc(c)}" alt="">`).join('')}</div>
       <h1>D'BOOMING<br><span>TAKE RISK TO WIN</span></h1>
@@ -204,7 +206,7 @@ function joinHtml() {
     </div>
     <div class="p-body">
       <div class="card card-pad" style="display:flex;flex-direction:column;gap:12px">
-        ${roomOk ? `
+        ${lateLocked ? `<div style="text-align:center"><div style="font-size:40px">🔒</div><p style="font-weight:800">${esc(t('lateClosed'))}</p></div>` : roomOk ? `
           <div class="card-title">${esc(t('joinTitle'))}</div>
           <div class="field"><label>${esc(t('yourName'))}</label><input id="j-name" maxlength="40" autocomplete="nickname" placeholder="${esc(t('namePh'))}" onkeydown="if(event.key==='Enter')pJoin()"></div>
           ${workshop ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -216,6 +218,7 @@ function joinHtml() {
           <div class="field"><label>${esc(t('roomCode'))}</label>
             <div style="display:flex;gap:8px"><input id="j-room" value="${esc(NET.room || 'DBM-')}" style="text-transform:uppercase;font-weight:900;letter-spacing:2px;text-align:center"><button class="btn btn-ghost" onclick="pFindRoom()">${esc(t('findRoom'))}</button></div></div>`}
       </div>
+      ${isIOS() && !isStandalone() ? `<div class="muted" style="font-size:12px;font-weight:700;text-align:center">📲 ${esc(t('iosTip'))}</div>` : ''}
     </div>`;
 }
 
@@ -229,6 +232,7 @@ function headerHtml() {
       <div style="min-width:0"><div class="p-name">${esc(P.profile.name)}</div><div class="p-meta">${esc(sub)}</div></div>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
+      ${fsButton()}
       <div class="p-cap"><div class="p-meta">${esc(t('capital'))}</div><div class="num">${fmt(cap)}</div></div>
     </div></div></div>`;
 }
@@ -251,15 +255,16 @@ function bodyHtml() {
   }
   if (status === 'ended' || g.phase === 'ENDED') return endedHtml();
 
-  let html = '';
-  html += phaseBanner();
-  html += boardBlock();
-  if (g.phase === 'BETTING' && myCapital() < rules().minBet) html += `<div class="outcome lose"><p style="font-weight:800">${esc(t('brokeMsg'))}</p></div>`;
-  else if (g.phase === 'BETTING') html += bettingHtml();
-  else if (g.phase === 'CLOSED' || g.phase === 'REVEAL_D1' || g.phase === 'MOVING' || P.animating) html += choiceSummary();
-  else if (g.phase === 'RESULT') html += resultHtml();
-  html += standingsHtml() + historyHtml();
-  return html;
+  let main = '';
+  if (g.phase === 'BETTING' && myCapital() < rules().minBet) main += `<div class="outcome lose"><p style="font-weight:800">${esc(t('brokeMsg'))}</p></div>`;
+  else if (g.phase === 'BETTING') main += bettingHtml();
+  else if (g.phase === 'CLOSED' || g.phase === 'REVEAL_D1' || g.phase === 'MOVING' || P.animating) main += choiceSummary();
+  else if (g.phase === 'RESULT') main += resultHtml();
+  main += standingsHtml() + historyHtml();
+  // phone: one column • tablet/landscape: board left, decisions right
+  return phaseBanner() + `<div class="p-cols ${P.showBoard ? 'with-board' : ''}">
+    <div class="p-col-board">${boardBlock()}</div>
+    <div class="p-col-main">${main}</div></div>`;
 }
 
 function phaseBanner() {

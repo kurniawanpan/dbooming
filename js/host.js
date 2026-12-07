@@ -69,13 +69,18 @@ function onRoster(v) {
     if (!r || typeof r !== 'object') continue;
     const name = String(r.name || 'Pemain').slice(0, 40);
     if (!H.players[uid]) {
+      if (active) {
+        // room locked once the game has started: reject newcomers
+        NET.api.remove(R('roster/' + uid)).catch(() => {});
+        toast(t('lateRejected', { n: name }));
+        continue;
+      }
       H.players[uid] = {
         uid, name, email: String(r.email || '').slice(0, 80), birthDate: r.birthDate || '', birthCity: String(r.birthCity || '').slice(0, 60),
         joinedAt: r.joinedAt || Date.now(), capital: START_CAPITAL, ledger: [], bet: null
       };
       sfx.join();
       toast(t('joinedToast', { n: name }), 'ok');
-      if (active) NET.api.set(R('scores/' + uid), { capital: START_CAPITAL, round: H.round, net: 0 });
     } else {
       H.players[uid].name = name;
     }
@@ -321,6 +326,7 @@ function hostTopbar() {
         ${NET.room ? `<span class="pill sky">${esc(NET.room)}</span>` : ''}
         <div class="seg"><button class="${LANG === 'id' ? 'on' : ''}" onclick="hostLang('id')">ID</button><button class="${LANG === 'en' ? 'on' : ''}" onclick="hostLang('en')">EN</button></div>
         <button class="icon-btn" id="snd" onclick="this.textContent = toggleSound() ? '🔊' : '🔇'">${SOUND ? '🔊' : '🔇'}</button>
+        ${fsButton()}
         ${inGame ? `<button class="icon-btn" onclick="openRulesModal()" title="${esc(t('table'))}">⚙️</button><button class="icon-btn" onclick="endGame(true)">⏹ ${esc(t('endGame'))}</button>` : ''}
       </div>
     </div>`;
