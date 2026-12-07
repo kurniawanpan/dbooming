@@ -1,4 +1,4 @@
-/* D'booming v6 — HOST (facilitator / projector screen) */
+/* CASHINO ROYALE — HOST (facilitator / projector screen) */
 'use strict';
 
 const DEFAULT_SETTINGS = { mode: 'school', dice: 'digital', timer: 45, showProb: true, insMode: 'percent' };
@@ -281,7 +281,7 @@ function settleRound(d1, d2, startPos, hadEel) {
   publishResults();
   publishGame({ startPos, landed: { tile, c } });
   saveSnapshot();
-  CHARACTERS[c].type === 'risk' ? sfx.eel() : sfx.win();
+  ({ risk: sfx.eel, safe: sfx.safe }[CHARACTERS[c].type] || sfx.win)();
   renderHost();
 }
 
@@ -331,9 +331,9 @@ function hostTopbar() {
   return `
     <div class="topbar">
       <div class="brand">
-        <div class="brand-logo">D'</div>
+        <img class="brand-logo" src="assets/emblem.webp" alt="">
         <div style="min-width:0">
-          <div class="brand-title">D'BOOMING: <span>TAKE RISK TO WIN</span></div>
+          <div class="brand-title">CASHINO ROYALE <span>— TAKE RISK TO WIN</span></div>
           <div class="brand-sub">${esc(t('appSub'))} • ${esc(t('credit'))}</div>
         </div>
       </div>
@@ -590,16 +590,17 @@ function updateReachPanel() {
   if (H.phase === 'RESULT' || H.phase === 'MOVING') { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   const { byChar } = reachable(H.pawnPos);
-  const items = Object.values(byChar).sort((a, b) => (a.char.type === 'risk') - (b.char.type === 'risk') || (a.char.leverage || 0) - (b.char.leverage || 0));
+  const rank = x => ({ animal: 0, safe: 1, risk: 2 }[x.char.type]);
+  const items = Object.values(byChar).sort((a, b) => rank(a) - rank(b) || (a.char.leverage || 0) - (b.char.leverage || 0));
   const possible = s => H.phase !== 'REVEAL_D1' || (s > H.die1 && s <= H.die1 + 6);
   el.innerHTML = `<div class="card-title" style="font-size:16px">${esc(t('reachTitle'))}</div>
     <div class="reach-list">${items.map(it => {
-      const risk = it.char.type === 'risk';
+      const risk = it.char.type === 'risk', safe = it.char.type === 'safe';
       const anyPossible = it.steps.some(possible);
-      return `<div class="reach-item ${risk ? 'risk' : ''}" style="${anyPossible ? '' : 'opacity:.3'}">
+      return `<div class="reach-item ${risk ? 'risk' : ''} ${safe ? 'safe' : ''}" style="${anyPossible ? '' : 'opacity:.3'}">
         <img class="art" src="${artSrc(it.c)}" alt="">
         <div class="reach-name">${esc(charName(it.c))}</div>
-        <span class="lev ${risk ? 'risk' : ''}">${risk ? '−' + Math.round(it.char.uninsuredLoss * 100) + '%' : '×' + it.char.leverage}</span>
+        <span class="lev ${risk ? 'risk' : ''} ${safe ? 'safe' : ''}">${(it.char.type === 'risk' ? '−' + Math.round(it.char.uninsuredLoss * 100) + '%' : it.char.type === 'safe' ? 'REFUND' : '×' + it.char.leverage)}</span>
         <div class="steps" style="justify-content:center">${it.steps.map(s => `<span class="step ${possible(s) ? '' : 'off'}">${s}</span>`).join('')}</div>
         ${H.settings.showProb ? `<div class="reach-meta">${Math.round(it.prob * 1000) / 10}%</div>` : ''}
       </div>`;
@@ -640,14 +641,14 @@ function updateOverlay() {
   if (H.phase !== 'RESULT' || !H.lastLanded) { el.innerHTML = ''; return; }
   const { c, tile } = H.lastLanded;
   const ch = CHARACTERS[c];
-  const risk = ch.type === 'risk';
+  const risk = ch.type === 'risk', safe = ch.type === 'safe';
   const winners = Object.values(H.players).map(p => ({ p, r: p.ledger[p.ledger.length - 1] })).filter(x => x.r && x.r.round === H.round && x.r.net > 0).sort((a, b) => b.r.net - a.r.net);
-  el.innerHTML = `<div class="result-overlay ${risk ? 'risk' : ''}">
+  el.innerHTML = `<div class="result-overlay ${risk ? 'risk' : ''} ${safe ? 'safe' : ''}">
     <img class="art" src="${artSrc(c)}" alt="">
     <div style="min-width:0">
       <div class="muted" style="font-weight:800">${esc(t('landedOn'))} #${tile}</div>
-      <div style="font:800 30px/1.1 var(--font-head)">${esc(charName(c))} <span class="lev ${risk ? 'risk' : ''}" style="font-size:18px;vertical-align:middle">${risk ? '−' + Math.round(ch.uninsuredLoss * 100) + '%' : '×' + ch.leverage}</span></div>
-      ${risk ? `<div class="neg" style="font-weight:800">${esc(t('eelHit'))}</div>` : (winners.length ? `<div class="pos" style="font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🏆 ${winners.slice(0, 3).map(w => esc(w.p.name) + ' ' + signed(w.r.net)).join(' • ')}</div>` : '')}
+      <div style="font:800 30px/1.1 var(--font-head)">${esc(charName(c))} <span class="lev ${risk ? 'risk' : ''} ${safe ? 'safe' : ''}" style="font-size:18px;vertical-align:middle">${risk ? '−' + Math.round(ch.uninsuredLoss * 100) + '%' : safe ? 'REFUND' : '×' + ch.leverage}</span></div>
+      ${risk ? `<div class="neg" style="font-weight:800">${esc(t('eelHit'))}</div>` : safe ? `<div style="font-weight:800;color:var(--teal)">${esc(t('safeHit'))}</div>` : (winners.length ? `<div class="pos" style="font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🏆 ${winners.slice(0, 3).map(w => esc(w.p.name) + ' ' + signed(w.r.net)).join(' • ')}</div>` : '')}
     </div></div>`;
 }
 
@@ -660,14 +661,14 @@ function updateTrend() {
   const beads = Array.from({ length: H.maxRounds }, (_, i) => {
     const r = tr[i];
     if (!r) return `<div class="bead empty"><span>${i + 1}</span></div>`;
-    const risk = CHARACTERS[r.c].type === 'risk';
-    return `<div class="bead ${risk ? 'risk' : ''} ${r.sum <= 6 ? 'lo' : r.sum >= 8 ? 'hi' : 'sev'}" title="R${r.round}">
+    const risk = CHARACTERS[r.c].type === 'risk', safe = CHARACTERS[r.c].type === 'safe';
+    return `<div class="bead ${risk ? 'risk' : ''} ${safe ? 'safe' : ''} ${r.sum <= 6 ? 'lo' : r.sum >= 8 ? 'hi' : 'sev'}" title="R${r.round}">
       <img src="${artSrc(r.c)}" alt=""><b>${r.sum}</b><small>${r.d1}·${r.d2}</small></div>`;
   }).join('');
   const hitCount = {};
   tr.forEach(r => { hitCount[r.c] = (hitCount[r.c] || 0) + 1; });
   const maxHit = Math.max(1, ...Object.values(hitCount));
-  const hits = Object.keys(CHARACTERS).map(c => `<div class="hit ${CHARACTERS[c].type === 'risk' ? 'risk' : ''}"><img src="${artSrc(c)}" alt=""><div class="hb"><i style="height:${(hitCount[c] || 0) / maxHit * 100}%"></i></div><b>${hitCount[c] || 0}</b></div>`).join('');
+  const hits = Object.keys(CHARACTERS).map(c => `<div class="hit ${CHARACTERS[c].type === 'risk' ? 'risk' : CHARACTERS[c].type === 'safe' ? 'safe' : ''}"><img src="${artSrc(c)}" alt=""><div class="hb"><i style="height:${(hitCount[c] || 0) / maxHit * 100}%"></i></div><b>${hitCount[c] || 0}</b></div>`).join('');
   const totCount = {};
   tr.forEach(r => { totCount[r.sum] = (totCount[r.sum] || 0) + 1; });
   const maxTot = Math.max(1, ...Object.values(totCount), n * 6 / 36);
@@ -796,7 +797,7 @@ function exportCsv() {
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const el = document.createElement('a');
   el.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-  el.download = `Dbooming_${NET.room}.csv`;
+  el.download = `CashinoRoyale_${NET.room}.csv`;
   el.click();
 }
 

@@ -1,24 +1,26 @@
-/* D'booming v4 — data, i18n, helpers, audio */
+/* CASHINO ROYALE — data, i18n, helpers, audio */
 'use strict';
 
 const CHARACTERS = {
-  TERI:        { id: 'TERI',        name: 'Teri',        nameEn: 'Anchovy',     type: 'animal', leverage: 1,  color: '#f6c445' },
-  CUMI:        { id: 'CUMI',        name: 'Cumi',        nameEn: 'Squid',       type: 'animal', leverage: 2,  color: '#d6409f' },
-  KEPITING:    { id: 'KEPITING',    name: 'Kepiting',    nameEn: 'Crab',        type: 'animal', leverage: 3,  color: '#ff8a2a' },
-  LOBSTER:     { id: 'LOBSTER',     name: 'Lobster',     nameEn: 'Lobster',     type: 'animal', leverage: 5,  color: '#ef4444' },
-  PENYU:       { id: 'PENYU',       name: 'Penyu',       nameEn: 'Turtle',      type: 'animal', leverage: 10, color: '#4ade80' },
-  PAUS_KECIL:  { id: 'PAUS_KECIL',  name: 'Paus Kecil',  nameEn: 'Small Whale', type: 'animal', leverage: 20, color: '#8b5cf6' },
-  PAUS_BESAR:  { id: 'PAUS_BESAR',  name: 'Paus Besar',  nameEn: 'Giant Whale', type: 'animal', leverage: 30, color: '#6d28d9' },
-  BELUT_KECIL: { id: 'BELUT_KECIL', name: 'Belut Kecil', nameEn: 'Small Eel',   type: 'risk', cost: 30, insuredLoss: 0.05, uninsuredLoss: 0.30, color: '#22c55e' },
-  BELUT_BESAR: { id: 'BELUT_BESAR', name: 'Belut Besar', nameEn: 'Giant Eel',   type: 'risk', cost: 50, insuredLoss: 0.10, uninsuredLoss: 0.50, color: '#16a34a' }
+  TERI:        { id: 'TERI',        name: 'Bronze Coin',   nameEn: 'Bronze Coin',   type: 'animal', leverage: 1,  color: '#c8834a', desc: ['Arus kas harian — paling sering muncul, terasa aman.', 'Daily cash flow — appears most often, feels safe.'] },
+  CUMI:        { id: 'CUMI',        name: 'Silver Ingot',  nameEn: 'Silver Ingot',  type: 'animal', leverage: 2,  color: '#cfd8e6', desc: ['Simpanan nilai menengah pertama.', 'The first mid-level store of value.'] },
+  KEPITING:    { id: 'KEPITING',    name: 'Emerald',       nameEn: 'Emerald',       type: 'animal', leverage: 3,  color: '#22c55e', desc: ['Aset bertumbuh dengan nilai stabil.', 'A growing asset with steady value.'] },
+  LOBSTER:     { id: 'LOBSTER',     name: 'Sapphire',      nameEn: 'Sapphire',      type: 'animal', leverage: 5,  color: '#3b82f6', desc: ['Peluang langka bernilai tinggi.', 'A rare, high-value opportunity.'] },
+  PENYU:       { id: 'PENYU',       name: 'Ruby',          nameEn: 'Ruby',          type: 'animal', leverage: 10, color: '#ef4444', desc: ['Permata premium yang butuh kesabaran.', 'A premium gem that rewards patience.'] },
+  PAUS_KECIL:  { id: 'PAUS_KECIL',  name: 'Gold Bullion',  nameEn: 'Gold Bullion',  type: 'animal', leverage: 20, color: '#facc15', desc: ['Harta utama brankas (high conviction).', 'The vault\'s core treasure (high conviction).'] },
+  PAUS_BESAR:  { id: 'PAUS_BESAR',  name: 'Royal Diamond', nameEn: 'Royal Diamond', type: 'animal', leverage: 30, color: '#7dd3fc', desc: ['Jackpot tertinggi di pusat brankas.', 'The top jackpot at the heart of the vault.'] },
+  BELUT_KECIL: { id: 'BELUT_KECIL', name: 'Audit Lock',    nameEn: 'Audit Lock',    type: 'risk', cost: 30, insuredLoss: 0.05, uninsuredLoss: 0.30, color: '#f59e0b', desc: ['Market Dip / Pajak Audit — koreksi pasar; bisa diproteksi dengan hedging/asuransi.', 'Market Dip / Tax Audit — a correction you can hedge or insure.'] },
+  BELUT_BESAR: { id: 'BELUT_BESAR', name: 'Vault Breach',  nameEn: 'Vault Breach',  type: 'risk', cost: 50, insuredLoss: 0.10, uninsuredLoss: 0.50, color: '#ef4444', desc: ['Black Swan — krisis mendadak yang memangkas separuh modal tanpa proteksi.', 'Black Swan — a sudden crisis that halves unprotected capital.'] },
+  SAFE:        { id: 'SAFE',        name: 'Safe Haven',    nameEn: 'Safe Haven',    type: 'safe', color: '#2ee6c5', desc: ['Brankas aman — semua taruhan dikembalikan, tanpa krisis.', 'Safe vault — all bets refunded, no crisis.'] }
 };
 const ANIMAL_ORDER = ['TERI', 'CUMI', 'KEPITING', 'LOBSTER', 'PENYU', 'PAUS_KECIL', 'PAUS_BESAR'];
 const artSrc = id => `assets/art/${id}.webp`;
 
-// Peta 50 petak papan asli (urutan jalan pion). [karakter, x, y] relatif terhadap assets/board.webp.
-// Posisi 0 = penanda START (di luar jalur). Langkah 1 = petak #1. Setelah #50 kembali ke #1.
-const BOARD_TILES = [["TERI", 0.8767, 0.4866], ["LOBSTER", 0.9134, 0.5619], ["TERI", 0.8906, 0.6443], ["KEPITING", 0.8477, 0.714], ["TERI", 0.7714, 0.7505], ["PENYU", 0.6605, 0.79], ["CUMI", 0.5817, 0.7352], ["TERI", 0.533, 0.6793], ["KEPITING", 0.5274, 0.6017], ["LOBSTER", 0.5166, 0.4993], ["TERI", 0.5399, 0.4092], ["CUMI", 0.4937, 0.3276], ["TERI", 0.4006, 0.3123], ["KEPITING", 0.3216, 0.3141], ["TERI", 0.25, 0.3826], ["TERI", 0.2041, 0.4479], ["CUMI", 0.1941, 0.5269], ["PENYU", 0.225, 0.6166], ["TERI", 0.2917, 0.5982], ["LOBSTER", 0.3264, 0.5252], ["TERI", 0.4159, 0.5611], ["TERI", 0.4496, 0.6312], ["CUMI", 0.4464, 0.6834], ["BELUT_KECIL", 0.4247, 0.7682], ["TERI", 0.3498, 0.7776], ["KEPITING", 0.274, 0.8038], ["TERI", 0.2119, 0.765], ["CUMI", 0.1216, 0.7381], ["TERI", 0.1328, 0.6658], ["PAUS_KECIL", 0.0717, 0.6028], ["LOBSTER", 0.107, 0.5048], ["KEPITING", 0.0959, 0.4439], ["TERI", 0.1402, 0.3676], ["CUMI", 0.1694, 0.3028], ["TERI", 0.2146, 0.2493], ["PENYU", 0.2869, 0.1983], ["TERI", 0.3609, 0.1863], ["LOBSTER", 0.4151, 0.1297], ["TERI", 0.4968, 0.1592], ["KEPITING", 0.5982, 0.1215], ["CUMI", 0.6482, 0.1918], ["BELUT_BESAR", 0.8106, 0.1289], ["PAUS_BESAR", 0.8659, 0.2723], ["TERI", 0.7366, 0.3676], ["PENYU", 0.6508, 0.4011], ["CUMI", 0.6138, 0.494], ["TERI", 0.6359, 0.5776], ["KEPITING", 0.6996, 0.6548], ["TERI", 0.7871, 0.6228], ["CUMI", 0.8337, 0.5533]].map(([c, x, y], i) => ({ n: i + 1, c, x, y }));
-const START_POINT = { x: 0.813, y: 0.461 };
+// CASHINO ROYALE: meja persegi 52 petak (13 per sisi, searah jarum jam dari START di pojok kanan atas).
+// Urutan = 50 petak papan asli D'booming + 2 petak Safe Haven (#26 dan #52) yang mengembalikan semua taruhan.
+// Posisi 0 = START (penanda di pojok, di luar jalur). Langkah 1 = petak #1. Setelah #52 kembali ke #1.
+const BOARD_TILES = [["TERI", 0.8945, 0.1845, 0.1074, 0.0525], ["LOBSTER", 0.8945, 0.237, 0.1074, 0.0525], ["TERI", 0.8945, 0.2895, 0.1074, 0.0525], ["KEPITING", 0.8945, 0.342, 0.1074, 0.0525], ["TERI", 0.8945, 0.3945, 0.1074, 0.0525], ["PENYU", 0.8945, 0.447, 0.1074, 0.0525], ["CUMI", 0.8945, 0.4995, 0.1074, 0.0525], ["TERI", 0.8945, 0.552, 0.1074, 0.0525], ["KEPITING", 0.8945, 0.6045, 0.1074, 0.0525], ["LOBSTER", 0.8945, 0.657, 0.1074, 0.0525], ["TERI", 0.8945, 0.7095, 0.1074, 0.0525], ["CUMI", 0.8945, 0.7621, 0.1074, 0.0525], ["TERI", 0.8945, 0.8146, 0.1074, 0.0525], ["KEPITING", 0.8146, 0.8945, 0.0525, 0.1074], ["TERI", 0.7621, 0.8945, 0.0525, 0.1074], ["TERI", 0.7095, 0.8945, 0.0525, 0.1074], ["CUMI", 0.657, 0.8945, 0.0525, 0.1074], ["PENYU", 0.6045, 0.8945, 0.0525, 0.1074], ["TERI", 0.552, 0.8945, 0.0525, 0.1074], ["LOBSTER", 0.4995, 0.8945, 0.0525, 0.1074], ["TERI", 0.447, 0.8945, 0.0525, 0.1074], ["TERI", 0.3945, 0.8945, 0.0525, 0.1074], ["CUMI", 0.342, 0.8945, 0.0525, 0.1074], ["BELUT_KECIL", 0.2895, 0.8945, 0.0525, 0.1074], ["TERI", 0.237, 0.8945, 0.0525, 0.1074], ["SAFE", 0.1845, 0.8945, 0.0525, 0.1074], ["KEPITING", 0.1045, 0.8146, 0.1074, 0.0525], ["TERI", 0.1045, 0.7621, 0.1074, 0.0525], ["CUMI", 0.1045, 0.7095, 0.1074, 0.0525], ["TERI", 0.1045, 0.657, 0.1074, 0.0525], ["PAUS_KECIL", 0.1045, 0.6045, 0.1074, 0.0525], ["LOBSTER", 0.1045, 0.552, 0.1074, 0.0525], ["KEPITING", 0.1045, 0.4995, 0.1074, 0.0525], ["TERI", 0.1045, 0.447, 0.1074, 0.0525], ["CUMI", 0.1045, 0.3945, 0.1074, 0.0525], ["TERI", 0.1045, 0.342, 0.1074, 0.0525], ["PENYU", 0.1045, 0.2895, 0.1074, 0.0525], ["TERI", 0.1045, 0.237, 0.1074, 0.0525], ["LOBSTER", 0.1045, 0.1845, 0.1074, 0.0525], ["TERI", 0.1845, 0.1045, 0.0525, 0.1074], ["KEPITING", 0.237, 0.1045, 0.0525, 0.1074], ["CUMI", 0.2895, 0.1045, 0.0525, 0.1074], ["BELUT_BESAR", 0.342, 0.1045, 0.0525, 0.1074], ["PAUS_BESAR", 0.3945, 0.1045, 0.0525, 0.1074], ["TERI", 0.447, 0.1045, 0.0525, 0.1074], ["PENYU", 0.4995, 0.1045, 0.0525, 0.1074], ["CUMI", 0.552, 0.1045, 0.0525, 0.1074], ["TERI", 0.6045, 0.1045, 0.0525, 0.1074], ["KEPITING", 0.657, 0.1045, 0.0525, 0.1074], ["TERI", 0.7095, 0.1045, 0.0525, 0.1074], ["CUMI", 0.7621, 0.1045, 0.0525, 0.1074], ["SAFE", 0.8146, 0.1045, 0.0525, 0.1074]].map(([c, x, y, w, h], i) => ({ n: i + 1, c, x, y, w, h }));
+const START_POINT = { x: 0.8945, y: 0.128 };
 const TILE_COUNT = BOARD_TILES.length;
 const DICE_WAYS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
 const START_CAPITAL = 1000;
@@ -41,13 +43,14 @@ function reachable(fromPos) {
   }
   return { byChar, tiles };
 }
-const evPerPoint = (p, lev) => p * lev - (1 - p);
+// Expected value per point staked. q = chance of a Safe Haven refund (stake comes back, no loss)
+const evPerPoint = (p, lev, q = 0) => p * lev - (1 - p - q);
 
 // ---------------- i18n ----------------
 let LANG = (() => { try { return localStorage.getItem('dbooming_lang') || 'id'; } catch (e) { return 'id'; } })();
 const T = {
-  appSub: ['Simulasi Keputusan & Manajemen Risiko', 'Decision & Risk Management Simulation'],
-  credit: ['Karya Philip Triatna, Julie Tane & Krishnamurti', 'By Philip Triatna, Julie Tane & Krishnamurti'],
+  appSub: ['Financial, Decision & Risk Simulation', 'Financial, Decision & Risk Simulation'],
+  credit: ['Diadaptasi dari D\'booming karya Philip Triatna, Julie Tane & Krishnamurti', 'Adapted from D\'booming by Philip Triatna, Julie Tane & Krishnamurti'],
   scanToJoin: ['Scan untuk bergabung', 'Scan to join'],
   roomCode: ['Kode room', 'Room code'],
   tapToZoom: ['ketuk untuk perbesar', 'tap to enlarge'],
@@ -61,7 +64,7 @@ const T = {
   timer: ['Waktu memilih', 'Decision timer'], seconds: ['detik', 'sec'],
   showProb: ['Tampilkan peluang di HP', 'Show odds on phones'], yes: ['Ya', 'Yes'], no: ['Tidak', 'No'],
   table: ['Aturan meja', 'Table rules'], minBet: ['Min', 'Min'], maxBet: ['Maks', 'Max'], chipStep: ['Kelipatan chip', 'Chip step'],
-  slots: ['Jumlah hewan / ronde', 'Animals per round'],
+  slots: ['Jumlah aset / ronde', 'Assets per round'],
   startGame: ['Mulai permainan', 'Start game'], needPlayers: ['Butuh minimal 1 peserta', 'Need at least 1 player'],
   round: ['Ronde', 'Round'],
   phBetting: ['Peserta memilih', 'Players choosing'], phClosed: ['Taruhan ditutup', 'Bets closed'],
@@ -78,10 +81,13 @@ const T = {
   locked: ['Terkunci', 'Locked'], choosing: ['Memilih…', 'Choosing…'], broke: ['Modal habis', 'Out of capital'],
   timeUp: ['Waktu habis — taruhan ditutup.', "Time's up — bets closed."],
   landedOn: ['Pion mendarat di', 'Landed on'],
-  eelHit: ['Bencana Belut! Taruhan hangus, modal dipotong.', 'Eel disaster! Bets lost, capital cut.'],
+  eelHit: ['Krisis! Taruhan hangus, modal semua pemain dipotong.', 'Crisis! Bets lost, everyone\'s capital cut.'],
+  safeHit: ['Safe Haven! Semua taruhan dikembalikan.', 'Safe Haven! All bets refunded.'],
+  noteSafe: ['Safe Haven: taruhan kembali', 'Safe Haven: bets refunded'],
+  safeReach: ['🛡 Safe Haven di langkah {s}: jika pion berhenti di sana, semua taruhan kembali utuh.', '🛡 Safe Haven at step {s}: if the pawn stops there, all bets are refunded.'],
   finalTitle: ['Hasil Akhir', 'Final Results'], playAgain: ['Main lagi', 'Play again'], csv: ['Unduh CSV', 'Download CSV'],
   thName: ['Nama', 'Name'], thCap: ['Modal akhir', 'Final capital'], thGrowth: ['Tumbuh', 'Growth'], thRisk: ['Rata² risiko', 'Avg risk'],
-  thIns: ['Proteksi Belut', 'Eel protection'], thArch: ['Arketipe', 'Archetype'],
+  thIns: ['Proteksi risiko', 'Risk protection'], thArch: ['Arketipe', 'Archetype'],
   resumeQ: ['Ada permainan yang belum selesai di room {r} (ronde {n}). Lanjutkan?', 'Unfinished game in room {r} (round {n}). Resume?'],
   resume: ['Lanjutkan', 'Resume'], discard: ['Buat room baru', 'Start fresh'],
   online: ['Online', 'Online'], localMode: ['Mode lokal (1 browser)', 'Local mode (1 browser)'],
@@ -92,10 +98,10 @@ const T = {
   youreIn: ['Kamu sudah masuk!', "You're in!"], waitHost: ['Tunggu guru memulai permainan. Lihat layar depan.', 'Wait for the host to start. Watch the main screen.'],
   capital: ['Modal', 'Capital'], rank: ['Peringkat', 'Rank'],
   showBoard: ['🗺 Tampilkan papan', '🗺 Show board'], hideBoard: ['🗺 Sembunyikan papan', '🗺 Hide board'],
-  pickAnimal: ['1. Pilih hewan', '1. Pick an animal'], pickHint: ['Menang jika pion berhenti di petak hewan itu', 'Win if the pawn stops on that animal'],
-  slotInfo: ['{n}/{m} hewan', '{n}/{m} animals'],
+  pickAnimal: ['1. Pilih aset', '1. Pick an asset'], pickHint: ['Menang jika pion berhenti di petak aset itu', 'Win if the pawn stops on that asset'],
+  slotInfo: ['{n}/{m} aset', '{n}/{m} assets'],
   betOn: ['Taruhan untuk', 'Bet on'], ifWin: ['Jika menang', 'If it wins'], clear: ['Hapus', 'Clear'],
-  insurance: ['2. Asuransi Belut', '2. Eel insurance'], insHint: ['Belut ada di jangkauan. Lindungi modalmu?', 'An eel is in reach. Protect your capital?'],
+  insurance: ['2. Asuransi / hedging', '2. Insurance / hedging'], insHint: ['Ada petak krisis di jangkauan. Lindungi modalmu?', 'A crisis tile is in reach. Protect your capital?'],
   buyIns: ['Beli {c} pts', 'Buy {c} pts'], insured: ['✓ Terlindungi', '✓ Protected'],
   insInfo: ['Tanpa asuransi −{u}% • Dengan asuransi −{i}%', 'Uninsured −{u}% • Insured −{i}%'],
   total: ['Total dipasang', 'Total staked'], lockBtn: ['🔒 Kunci', '🔒 Lock in'], unlockBtn: ['✓ Terkunci · ubah', '✓ Locked · edit'],
@@ -104,8 +110,8 @@ const T = {
   waitingNext: ['Menunggu ronde berikutnya…', 'Waiting for the next round…'],
   standings: ['Klasemen', 'Standings'], history: ['Riwayat saya', 'My history'],
   gameOver: ['Permainan selesai', 'Game over'], finalRank: ['Peringkat akhir', 'Final rank'],
-  notEnough: ['Modal tidak cukup', 'Not enough capital'], maxSlots: ['Maksimal {m} hewan per ronde', 'Max {m} animal(s) per round'],
-  pickFirst: ['Pilih kartu hewan dulu', 'Pick an animal card first'],
+  notEnough: ['Modal tidak cukup', 'Not enough capital'], maxSlots: ['Maksimal {m} aset per ronde', 'Max {m} asset(s) per round'],
+  pickFirst: ['Pilih kartu aset dulu', 'Pick an asset card first'],
   kicked: ['Kamu dikeluarkan dari room oleh guru.', 'You were removed from the room.'],
   brokeMsg: ['Modalmu tidak cukup untuk bertaruh. Kamu tetap ikut menonton.', 'Not enough capital to bet. You can keep watching.'],
   noteWin: ['Menang {c} (+{a})', 'Won {c} (+{a})'], noteMiss: ['Meleset (−{a})', 'Missed (−{a})'], notePass: ['Tidak bertaruh', 'No bet'],
@@ -119,16 +125,16 @@ const T = {
   roomLocked: ['🔒 Room dikunci selama permainan', '🔒 Room locked during the game'],
   phRolling: ['Dadu dilempar', 'Dice rolling'],
   rulesChanged: ['⚡ Aturan meja berubah!', '⚡ Table rules changed!'],
-  rulesNow: ['Min {min} • Maks {max} • {s} hewan/ronde', 'Min {min} • Max {max} • {s} animal(s)/round'],
+  rulesNow: ['Min {min} • Maks {max} • {s} aset/ronde', 'Min {min} • Max {max} • {s} asset(s)/round'],
   insMode: ['Biaya asuransi', 'Insurance price'], insPercent: ['% modal (3% / 5%)', '% of capital (3% / 5%)'], insFixed: ['Tetap 30 / 50 (aturan asli)', 'Fixed 30 / 50 (original)'],
   schedule: ['Jadwal aturan meja per ronde', 'Table-rule schedule by round'], fromRound: ['Mulai ronde', 'From round'],
   addStage: ['+ Tahap', '+ Stage'], preset3: ['Preset 3 babak', '3-stage preset'],
   scheduleHint: ['Aturan berganti otomatis di ronde yang ditentukan — proyektor & HP memberi pengumuman.', 'Rules switch automatically at the set rounds — projector & phones announce it.'],
   music: ['Musik', 'Music'],
   showProbFull: ['Tampilkan peluang & EV di HP', 'Show odds & EV on phones'],
-  showProbHint: ['Peluang (%) dan nilai harapan (EV) per 100 poin di setiap kartu hewan.', 'Probability (%) and expected value (EV) per 100 pts on each animal card.'],
+  showProbHint: ['Peluang (%) dan nilai harapan (EV) per 100 poin di setiap kartu aset.', 'Probability (%) and expected value (EV) per 100 pts on each asset card.'],
   trendTitle: ['📊 Papan Tren', '📊 Trend Board'], rounds: ['ronde', 'rounds'],
-  hits: ['Hewan yang keluar', 'Animals landed'], totals: ['Total dadu', 'Dice totals'], expected: ['harapan', 'expected'],
+  hits: ['Aset yang keluar', 'Assets landed'], totals: ['Total dadu', 'Dice totals'], expected: ['harapan', 'expected'],
   small: ['Kecil 2–6', 'Low 2–6'], seven: ['Tujuh', 'Seven'], bigT: ['Besar 8–12', 'High 8–12'],
   fallacy: ['Setiap lemparan dadu independen — tren masa lalu tidak mengubah peluang ronde berikutnya.', 'Every roll is independent — past trends do not change the next round\'s odds.'],
   detail: ['Analisis', 'Analysis'], printAll: ['Cetak laporan', 'Print report'], analysisTitle: ['🧠 Analisis keputusan', '🧠 Decision analysis'],
@@ -171,6 +177,7 @@ function noteText(n) {
   if (n.kind === 'win') parts.push(t('noteWin', { c: charName(n.c), a: fmt(n.gain) }));
   else if (n.kind === 'miss') parts.push(t('noteMiss', { a: fmt(n.lost) }));
   else if (n.kind === 'pass') parts.push(t('notePass'));
+  else if (n.kind === 'safe') parts.push('🛡 ' + t('noteSafe'));
   else if (n.kind === 'eel') parts.push((n.insured ? '🛡 ' : '💥 ') + t('noteEel', { c: charName(n.c), p: Math.round(n.rate * 100), a: fmt(n.penalty) }));
   if (n.insCost) parts.push(t('noteIns', { a: n.insCost }));
   return parts.join(' • ');
@@ -201,6 +208,7 @@ const sfx = {
   suspense: () => { tone(330, 'sawtooth', 0.25, 0.05); tone(349, 'sawtooth', 0.35, 0.05, 0.15); },
   hop: i => tone(520 + i * 25, 'triangle', 0.05, 0.06),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 'triangle', i === 3 ? 0.3 : 0.14, 0.12, i * 0.1)),
+  safe: () => { tone(523, 'sine', 0.18, 0.09); tone(659, 'sine', 0.18, 0.09, 0.12); tone(784, 'triangle', 0.35, 0.09, 0.24); },
   eel: () => { tone(220, 'sawtooth', 0.25, 0.12); tone(165, 'sawtooth', 0.45, 0.12, 0.2); },
   tick: () => tone(1400, 'square', 0.03, 0.03),
   rattle: () => { for (let i = 0; i < 9; i++) noiseHit(0.035, 2600 + Math.random() * 2400, 0.05 + Math.random() * 0.05, i * 0.13 + Math.random() * 0.05); },

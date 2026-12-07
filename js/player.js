@@ -1,4 +1,4 @@
-/* D'booming v6 — PLAYER (phone) */
+/* CASHINO ROYALE — PLAYER (phone) */
 'use strict';
 
 const P = {
@@ -98,7 +98,7 @@ function landedSfx() {
   if (!g || g.phase !== 'RESULT') return;
   const c = tileChar(g.pawnPos);
   const mine = P.score && P.score.round === g.round ? P.score.net : 0;
-  if (CHARACTERS[c].type === 'risk' || mine < 0) sfx.eel(); else sfx.win();
+  if (CHARACTERS[c].type === 'safe') sfx.safe(); else if (CHARACTERS[c].type === 'risk' || mine < 0) sfx.eel(); else sfx.win();
 }
 
 // ---------------- actions ----------------
@@ -230,9 +230,8 @@ function joinHtml() {
   return `
     <div style="display:flex;justify-content:flex-end;gap:8px;padding:12px 14px 0">${fsButton()}${langSeg('pLang')}</div>
     <div class="join-hero">
-      <div class="art-row">${['TERI', 'PENYU', 'PAUS_BESAR', 'KEPITING'].map(c => `<img class="art" src="${artSrc(c)}" alt="">`).join('')}</div>
-      <h1>D'BOOMING<br><span>TAKE RISK TO WIN</span></h1>
-      <div class="muted" style="font-weight:800;margin-bottom:12px">${esc(t('appSub'))}</div>
+      <img class="join-logo" src="assets/logo.webp" alt="CASHINO ROYALE — Financial, Decision & Risk Simulation">
+      <div class="join-tag">TAKE RISK TO WIN</div>
       ${status}
     </div>
     <div class="p-body">
@@ -320,12 +319,13 @@ function bettingHtml() {
   const animals = Object.values(byChar).filter(x => x.char.type === 'animal').sort((a, b) => a.char.leverage - b.char.leverage);
   const eels = Object.values(byChar).filter(x => x.char.type === 'risk');
   const editable = canEdit();
+  const q = byChar.SAFE ? byChar.SAFE.prob : 0;
   const nBets = Object.keys(P.bet.bets).length;
   let html = `<div class="sec-title"><span>${esc(t('pickAnimal'))}</span><small>${esc(t('slotInfo', { n: nBets, m: r.maxBetsPerRound }))}</small></div>
     <div class="muted" style="font-size:12px;font-weight:700;margin:-6px 2px 0">${esc(t('pickHint'))}</div>
     <div class="animal-grid">${animals.map(a => {
       const bet = P.bet.bets[a.c] || 0;
-      const ev = evPerPoint(a.prob, a.char.leverage) * 100;
+      const ev = evPerPoint(a.prob, a.char.leverage, q) * 100;
       return `<button class="acard ${P.selected === a.c ? 'sel' : ''} ${bet ? 'has-bet' : ''} ${!editable && !bet ? 'dim' : ''}" onclick="pSelect('${a.c}')">
         ${bet ? `<span class="bet-badge">${fmt(bet)}</span>` : ''}<span class="lev">×${a.char.leverage}</span>
         <img class="art" src="${artSrc(a.c)}" alt="">
@@ -334,6 +334,7 @@ function bettingHtml() {
         ${showProb ? `<div class="prob">${(a.prob * 100).toFixed(1)}% • <span class="${ev >= 0 ? 'pos' : 'neg'}">EV ${ev >= 0 ? '+' : ''}${ev.toFixed(0)}</span></div>` : ''}
       </button>`;
     }).join('')}</div>`;
+  if (byChar.SAFE) html += `<div class="safe-note">${esc(t('safeReach', { s: byChar.SAFE.steps.join(', ') }))}</div>`;
 
   if (eels.length) {
     html += `<div class="sec-title"><span>${esc(t('insurance'))}</span></div><div class="muted" style="font-size:12px;font-weight:700;margin:-6px 2px 0">${esc(t('insHint'))}</div>`;
@@ -378,7 +379,7 @@ function resultHtml() {
   return `<div class="outcome ${cls}">
     <div class="muted" style="font-weight:800">${esc(t('landedOn'))} #${g.pawnPos}</div>
     <img class="art" src="${artSrc(c)}" alt="">
-    <div style="font:800 24px var(--font-head)">${esc(charName(c))} ${ch.type === 'risk' ? '' : `<span class="lev">×${ch.leverage}</span>`}</div>
+    <div style="font:800 24px var(--font-head)">${esc(charName(c))} ${ch.type === 'animal' ? `<span class="lev">×${ch.leverage}</span>` : ''}</div>
     ${net !== null ? `<div class="delta ${net > 0 ? 'pos' : net < 0 ? 'neg' : 'muted'}">${signed(net)}</div><div class="muted" style="font-weight:800">${esc(noteText(P.score.note))}</div>` : `<div class="muted">…</div>`}
     <div class="muted" style="font-size:12px;margin-top:8px">${esc(t('waitingNext'))}</div>
   </div>`;

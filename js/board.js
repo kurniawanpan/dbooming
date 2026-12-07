@@ -1,4 +1,4 @@
-/* D'booming v4 — board renderer (original board art + spotlight on reachable tiles) */
+/* CASHINO ROYALE — board renderer (square vault table + spotlight on reachable tiles) */
 'use strict';
 
 const boardImg = new Image();
@@ -8,9 +8,13 @@ boardImg.onload = () => { boardReady = true; boardRedrawers.forEach(fn => fn());
 boardImg.src = 'assets/board.webp';
 
 function tilePoint(pos, size) {
-  if (!pos) return { x: START_POINT.x * size, y: START_POINT.y * size };
+  if (!pos) return { x: START_POINT.x * size, y: START_POINT.y * size, w: 0.1 * size, h: 0.1 * size };
   const t = BOARD_TILES[wrapTile(pos) - 1];
-  return { x: t.x * size, y: t.y * size };
+  return { x: t.x * size, y: t.y * size, w: t.w * size, h: t.h * size };
+}
+function tileRect(ctx, p, grow = 0) {
+  const w = p.w + grow * 2, h = p.h + grow * 2, r = Math.min(w, h) * 0.16;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p.x - w / 2, p.y - h / 2, w, h, r) : ctx.rect(p.x - w / 2, p.y - h / 2, w, h);
 }
 
 // view = { pawnPos, phase, die1, focusChar, moving }
@@ -48,29 +52,28 @@ function drawBoard(canvas, view) {
     const holes = hl.map(h => h.tile).concat(pos ? [pos] : []);
     holes.forEach(tile => {
       const p = tilePoint(tile, size);
-      const g = o.createRadialGradient(p.x, p.y, R * 0.7, p.x, p.y, R * 1.3);
-      g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      o.fillStyle = g; o.beginPath(); o.arc(p.x, p.y, R * 1.3, 0, Math.PI * 2); o.fill();
+      o.fillStyle = '#000'; tileRect(o, p, size * 0.002); o.fill();
     });
-    if (!pos) { const p = tilePoint(0, size); o.beginPath(); o.arc(p.x, p.y, R, 0, Math.PI * 2); o.fill(); }
+    if (!pos) { const p = tilePoint(0, size); o.fillStyle = '#000'; o.beginPath(); o.arc(p.x, p.y, R, 0, Math.PI * 2); o.fill(); }
     ctx.drawImage(off, 0, 0, size, size);
 
     hl.forEach(h => {
       const p = tilePoint(h.tile, size);
       const c = CHARACTERS[tileChar(h.tile)];
-      const risk = c.type === 'risk';
+      const risk = c.type === 'risk', safe = c.type === 'safe';
       const focus = view.focusChar && view.focusChar === c.id;
       const faded = view.focusChar && !focus;
       ctx.save();
       ctx.globalAlpha = faded ? 0.45 : 1;
       ctx.lineWidth = Math.max(2.5, size * (focus ? 0.009 : 0.006));
-      ctx.strokeStyle = risk ? '#ff5d73' : (focus ? '#2ee6c5' : '#ffd54a');
+      ctx.strokeStyle = risk ? '#ff5d73' : safe ? '#7cf5de' : (focus ? '#2ee6c5' : '#ffd54a');
       ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = focus ? 18 : 10;
-      ctx.beginPath(); ctx.arc(p.x, p.y, R * (focus ? 1.08 : 1), 0, Math.PI * 2); ctx.stroke();
+      tileRect(ctx, p, focus ? size * 0.004 : 0); ctx.stroke();
       ctx.shadowBlur = 0;
-      const bx = p.x + R * 0.74, by = p.y - R * 0.74, br = Math.max(8, size * 0.019);
+      const br = Math.max(8, size * 0.017);
+      const bx = p.x + p.w / 2 - br * 0.55, by = p.y - p.h / 2 + br * 0.55;
       ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2);
-      ctx.fillStyle = risk ? '#e11d48' : (focus ? '#0fb39a' : '#f59e0b'); ctx.fill();
+      ctx.fillStyle = risk ? '#e11d48' : safe ? '#0f9488' : (focus ? '#0fb39a' : '#f59e0b'); ctx.fill();
       ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(br * 1.1)}px 'Baloo 2', Nunito, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -84,9 +87,9 @@ function drawBoard(canvas, view) {
     const c = CHARACTERS[tileChar(pos)];
     ctx.save();
     ctx.lineWidth = Math.max(4, size * 0.011);
-    ctx.strokeStyle = c.type === 'risk' ? '#ff5d73' : '#3ddc84';
+    ctx.strokeStyle = c.type === 'risk' ? '#ff5d73' : c.type === 'safe' ? '#7cf5de' : '#3ddc84';
     ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 24;
-    ctx.beginPath(); ctx.arc(p.x, p.y, R * 1.2, 0, Math.PI * 2); ctx.stroke();
+    tileRect(ctx, p, size * 0.006); ctx.stroke();
     ctx.restore();
   }
 
@@ -104,7 +107,7 @@ function drawBoard(canvas, view) {
   ctx.shadowBlur = 0; ctx.lineWidth = 2.5; ctx.strokeStyle = '#0f172a'; ctx.stroke();
   ctx.fillStyle = '#0f172a'; ctx.font = `900 ${Math.round(pr * 0.95)}px 'Baloo 2', Nunito, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText("D'", pp.x, pp.y - lift + 1);
+  ctx.fillText('♛', pp.x, pp.y - lift + pr * 0.08);
   ctx.restore();
 }
 

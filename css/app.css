@@ -1,8 +1,8 @@
 /* D'booming: Take Risk to Win — Digital Edition v4 */
 :root {
-  --bg-0: #041027;
-  --bg-1: #071a3d;
-  --bg-2: #0b2652;
+  --bg-0: #03141f;
+  --bg-1: #05243a;
+  --bg-2: #0a3150;
   --card: rgba(255, 255, 255, 0.06);
   --card-2: rgba(255, 255, 255, 0.10);
   --line: rgba(255, 255, 255, 0.12);
@@ -51,12 +51,7 @@ html[data-mode="host"] #player-app { display: none !important; }
   position: sticky; top: 0; z-index: 30;
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.brand-logo {
-  width: 40px; height: 40px; border-radius: 12px; flex: none;
-  background: linear-gradient(135deg, var(--gold), var(--gold-2));
-  display: grid; place-items: center; color: #10203f; font: 800 20px var(--font-head);
-  box-shadow: 0 6px 18px rgba(255, 159, 28, 0.35);
-}
+.brand-logo { width: 44px; height: 44px; border-radius: 12px; flex: none; object-fit: cover; box-shadow: 0 0 0 1px rgba(214,174,84,.6), 0 6px 18px rgba(0,0,0,.4); }
 .brand-title { font: 800 20px/1 var(--font-head); letter-spacing: 0.2px; white-space: nowrap; }
 .brand-title span { color: var(--gold); }
 .brand-sub { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -510,3 +505,23 @@ html[data-mode="player"] body { padding-left: env(safe-area-inset-left); padding
   .print-page .ast-title, .print-page .psy-t.gold { color: #9a6b00 !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* =====================================================================
+   CASHINO ROYALE rebrand
+   ===================================================================== */
+.join-logo { width: min(330px, 82vw); height: auto; display: block; margin: 0 auto 2px; filter: drop-shadow(0 10px 24px rgba(0,0,0,.45)); }
+.join-tag { font: 800 15px var(--font-head); letter-spacing: 4px; color: var(--gold); margin: 2px 0 12px; }
+.lev.safe { background: var(--teal); color: #03251f; }
+.reach-item.safe { border-color: rgba(46,230,197,.55); background: rgba(46,230,197,.08); }
+.result-overlay.safe { border-color: var(--teal); }
+.bead.safe { background: rgba(46,230,197,0.28); border-color: #2ee6c5; }
+.hit.safe .hb i { background: linear-gradient(180deg, #8ff7e6, #0f9488); }
+.hits { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.safe-note { font-size: 12px; font-weight: 800; color: var(--teal); background: rgba(46,230,197,.08); border: 1px solid rgba(46,230,197,.35); border-radius: 12px; padding: 8px 10px; }
+.board-frame { background: #05243a; }
+@media (min-width: 760px) { .join-logo { width: 420px; } }
+/* square table: keep overlays inside the felt so the ring of tiles stays visible */
+.board-frame .result-overlay { top: 50%; bottom: auto; transform: translate(-50%, -50%); width: min(70%, 540px); animation: riseC 0.45s cubic-bezier(.2,1.4,.4,1); }
+@keyframes riseC { from { transform: translate(-50%, calc(-50% + 30px)); opacity: 0; } to { transform: translate(-50%, -50%); opacity: 1; } }
+.board-frame .rules-banner { top: 14%; }
+.board-dice { background: radial-gradient(circle at 50% 50%, rgba(2,10,28,0.55), rgba(2,10,28,0.1) 45%, transparent 60%); }

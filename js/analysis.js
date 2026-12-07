@@ -34,13 +34,14 @@ function analyzeDeep(rows) {
   betRounds.forEach(r => {
     const { byChar } = reachable(r.startPos ?? 0);
     const animals = Object.values(byChar).filter(x => x.char.type === 'animal');
-    const best = animals.sort((a, b) => evPerPoint(b.prob, b.char.leverage) - evPerPoint(a.prob, a.char.leverage))[0];
+    const q = byChar.SAFE ? byChar.SAFE.prob : 0;
+    const best = animals.sort((a, b) => evPerPoint(b.prob, b.char.leverage, q) - evPerPoint(a.prob, a.char.leverage, q))[0];
     for (const [c, amt] of Object.entries(r.bets)) {
       pts += amt;
       if (CHARACTERS[c].leverage >= 10) longPts += amt;
       if (c === 'TERI') teriPts += amt;
     }
-    if (best && evPerPoint(best.prob, best.char.leverage) > 0) { bestOpp++; if (r.bets[best.c]) bestHits++; }
+    if (best && evPerPoint(best.prob, best.char.leverage, q) > 0) { bestOpp++; if (r.bets[best.c]) bestHits++; }
   });
   out.longshot = pts ? longPts / pts * 100 : 0;
   out.favourite = pts ? teriPts / pts * 100 : 0;
@@ -132,8 +133,8 @@ const PSY = {
   consistent: ['Konsisten mengatur besar taruhan; tidak mudah terombang-ambing.', 'Consistent position sizing; not easily swayed.'],
   deliberate: ['Mengambil waktu untuk menimbang sebelum mengunci keputusan.', 'Takes time to weigh options before locking in.'],
   dqLow: ['Hanya {0}% keputusan yang secara matematis lebih baik daripada tidak bertaruh — banyak pilihan "terasa menarik" tapi merugi jangka panjang.', 'Only {0}% of decisions beat passing mathematically — many choices "felt good" but lose long-term.'],
-  longshot: ['{0}% taruhanmu di pengali besar (Penyu/Paus) — tanda longshot bias: tertarik hadiah besar walau peluangnya kecil.', '{0}% of your stakes went to big multipliers — a sign of longshot bias.'],
-  favourite: ['{0}% taruhanmu di Teri — terasa "aman" karena sering muncul, padahal ×1 hampir selalu merugi jangka panjang.', '{0}% of your stakes were on Anchovy — feels "safe" because it appears often, yet ×1 almost always loses long-term.'],
+  longshot: ['{0}% taruhanmu di pengali besar (Ruby/Gold/Diamond) — tanda longshot bias: tertarik hadiah besar walau peluangnya kecil.', '{0}% of your stakes went to big multipliers — a sign of longshot bias.'],
+  favourite: ['{0}% taruhanmu di Bronze Coin — terasa "aman" karena sering muncul, padahal ×1 hampir selalu merugi jangka panjang.', '{0}% of your stakes were on Bronze Coin — feels "safe" because it appears often, yet ×1 almost always loses long-term.'],
   chase: ['Menaikkan taruhan setelah kalah ({0}×) — pola loss chasing, keputusan yang digerakkan emosi.', 'Raised stakes right after losing ({0}×) — a loss-chasing pattern driven by emotion.'],
   houseMoney: ['Setelah menang, taruhan cenderung membesar — "house money effect": merasa sedang beruntung.', 'Stakes grew after wins — the "house money effect": feeling lucky.'],
   prospect: ['Lebih nekat saat sedang rugi ({0}% modal) dibanding saat untung ({1}%) — sesuai Prospect Theory: manusia mengambil risiko lebih besar untuk menghindari rugi.', 'Riskier when behind ({0}% of capital) than when ahead ({1}%) — classic Prospect Theory.'],
@@ -143,7 +144,7 @@ const PSY = {
   fast: ['Memutuskan sangat cepat (median < 6 detik) — intuitif, tapi berisiko terburu-buru.', 'Decides very fast (median < 6 s) — intuitive but may be rushed.'],
   hesitant: ['{0}× kehabisan waktu tanpa keputusan — ragu-ragu bisa sama mahalnya dengan salah pilih.', 'Ran out of time {0}× — hesitation can be as costly as a wrong pick.'],
   frozen: ['Hampir tidak pernah bertaruh — menghindari risiko total juga berarti melewatkan peluang bagus.', 'Rarely bet at all — total risk avoidance also means missing good opportunities.'],
-  qOdds: ['Saat memilih hewan, apa yang paling kamu perhatikan: besar hadiahnya atau peluangnya? Bagaimana kalau keduanya dikalikan?', 'When picking an animal, did you look at the prize or the odds? What if you multiply both?'],
+  qOdds: ['Saat memilih aset, apa yang paling kamu perhatikan: besar hadiahnya atau peluangnya? Bagaimana kalau keduanya dikalikan?', 'When picking an asset, did you look at the prize or the odds? What if you multiply both?'],
   qSafe: ['Apa arti "aman" bagimu? Apakah pilihan yang sering menang selalu pilihan yang menguntungkan?', 'What does "safe" mean to you? Is the option that wins often always the profitable one?'],
   qEmotion: ['Ingat ronde setelah kamu kalah/menang besar: apa yang kamu rasakan, dan bagaimana itu mengubah taruhanmu?', 'Recall the round after a big loss/win: what did you feel, and how did it change your bet?'],
   qRisk: ['Kapan asuransi layak dibeli? Coba bandingkan harga premi dengan (peluang × kerugian yang dihindari).', 'When is insurance worth it? Compare the premium with (probability × loss avoided).'],

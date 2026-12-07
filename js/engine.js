@@ -1,4 +1,4 @@
-/* D'booming v6 — game rules: settlement, validation, behaviour analysis */
+/* CASHINO ROYALE — game rules: settlement, validation, behaviour analysis */
 'use strict';
 
 // Insurance premium: 'fixed' = original board rule (30 / 50 pts); 'percent' = 3% / 5% of current capital (realistic)
@@ -45,6 +45,11 @@ function outcomeFor(capBefore, bets, ins, landedChar, mode) {
     const note = won > 0 ? { kind: 'win', c: landedChar, gain } : (stake > 0 ? { kind: 'miss', lost: stake - won } : { kind: 'pass' });
     if (prem) note.insCost = prem;
     return { net: gain - (stake - won) - prem, invested, note };
+  }
+  if (c.type === 'safe') { // Safe Haven: every bet comes back; only the insurance premium is spent
+    const note = { kind: 'safe' };
+    if (prem) note.insCost = prem;
+    return { net: -prem, invested, note };
   }
   const insured = Boolean(ins[landedChar]);
   const rate = insured ? c.insuredLoss : c.uninsuredLoss;
