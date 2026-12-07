@@ -1,11 +1,18 @@
-/* D'booming v4 — game rules: settlement, validation, behaviour analysis */
+/* D'booming v6 — game rules: settlement, validation, behaviour analysis */
 'use strict';
 
-const insCost = ins => (ins && ins.BELUT_KECIL ? CHARACTERS.BELUT_KECIL.cost : 0) + (ins && ins.BELUT_BESAR ? CHARACTERS.BELUT_BESAR.cost : 0);
+// Insurance premium: 'fixed' = original board rule (30 / 50 pts); 'percent' = 3% / 5% of current capital (realistic)
+const INS_PCT = { BELUT_KECIL: 0.03, BELUT_BESAR: 0.05 };
+function premium(id, capital, mode) {
+  if (mode === 'percent') return Math.max(5, Math.round(capital * INS_PCT[id]));
+  return CHARACTERS[id].cost;
+}
+const insCost = (ins, capital, mode) => (ins && ins.BELUT_KECIL ? premium('BELUT_KECIL', capital, mode) : 0) + (ins && ins.BELUT_BESAR ? premium('BELUT_BESAR', capital, mode) : 0);
 const betTotal = bets => Object.values(bets || {}).reduce((a, b) => a + (Number(b) || 0), 0);
 
 // Validate a bet coming from a phone against table rules, reach and capital. Returns clean bet or null.
 function sanitizeBet(raw, capital, rules, byChar) {
+  const mode = rules.insMode;
   if (!raw) return null;
   const bets = {};
   let count = 0;
@@ -20,41 +27,52 @@ function sanitizeBet(raw, capital, rules, byChar) {
     BELUT_KECIL: Boolean(raw.insurance && raw.insurance.BELUT_KECIL && byChar.BELUT_KECIL),
     BELUT_BESAR: Boolean(raw.insurance && raw.insurance.BELUT_BESAR && byChar.BELUT_BESAR)
   };
-  if (betTotal(bets) + insCost(insurance) > capital) return null;
+  if (betTotal(bets) + insCost(insurance, capital, mode) > capital) return null;
   return { bets, insurance, locked: Boolean(raw.locked) };
 }
 
-// Settle one player for the landed tile. Rules (confirmed by Mr. Wang):
-// - Animal tile: bet on that animal pays stake × leverage profit (stake returned); other animal bets lost; insurance premium paid.
-// - Eel tile: ALL animal bets + premium lost, then disaster: −% of remaining capital (small % if insured for that eel).
-function settlePlayer(p, landedChar, ctx) {
-  const capBefore = p.capital;
-  const bets = p.bet ? p.bet.bets : {};
-  const ins = p.bet ? p.bet.insurance : {};
+// Outcome for one landing character. Rules (confirmed by Mr. Wang):
+// - Animal tile: bet on that animal pays stake × leverage profit (stake returned); other animal bets lost; premium paid.
+// - Eel tile: ALL animal bets + premium lost, then disaster for EVERY player: −% of remaining capital (small % if insured for that eel).
+function outcomeFor(capBefore, bets, ins, landedChar, mode) {
   const stake = betTotal(bets);
-  const premium = insCost(ins);
-  const invested = stake + premium;
+  const prem = insCost(ins, capBefore, mode);
+  const invested = stake + prem;
   const c = CHARACTERS[landedChar];
-  let net = 0, note;
   if (c.type === 'animal') {
     const won = bets[landedChar] || 0;
-    const lost = stake - won;
     const gain = won * c.leverage;
-    net = gain - lost - premium;
-    note = won > 0 ? { kind: 'win', c: landedChar, gain } : (stake > 0 ? { kind: 'miss', lost } : { kind: 'pass' });
-  } else {
-    const insured = Boolean(ins[landedChar]);
-    const rate = insured ? c.insuredLoss : c.uninsuredLoss;
-    const penalty = Math.round(Math.max(0, capBefore - invested) * rate);
-    net = -invested - penalty;
-    note = { kind: 'eel', c: landedChar, insured, rate, penalty };
+    const note = won > 0 ? { kind: 'win', c: landedChar, gain } : (stake > 0 ? { kind: 'miss', lost: stake - won } : { kind: 'pass' });
+    if (prem) note.insCost = prem;
+    return { net: gain - (stake - won) - prem, invested, note };
   }
-  if (premium) note.insCost = premium;
-  p.capital = Math.max(0, capBefore + net);
+  const insured = Boolean(ins[landedChar]);
+  const rate = insured ? c.insuredLoss : c.uninsuredLoss;
+  const penalty = Math.round(Math.max(0, capBefore - invested) * rate);
+  const note = { kind: 'eel', c: landedChar, insured, rate, penalty };
+  if (prem) note.insCost = prem;
+  return { net: -invested - penalty, invested, note };
+}
+
+// ctx: { round, d1, d2, tile, startPos, hadEel, mode, popular, decideSec }
+function settlePlayer(p, landedChar, ctx) {
+  const capBefore = p.capital;
+  const bets = (p.bet && p.bet.bets) || {};
+  const ins = (p.bet && p.bet.insurance) || {};
+  const res = outcomeFor(capBefore, bets, ins, landedChar, ctx.mode);
+  // Expected net of this decision over all 11 possible dice totals (decision quality, independent of luck)
+  let expNet = 0;
+  for (let s = 2; s <= 12; s++) expNet += DICE_WAYS[s] / 36 * outcomeFor(capBefore, bets, ins, tileChar(wrapTile(ctx.startPos + s)), ctx.mode).net;
+  // Same expectation if the player had simply passed (no bet, no insurance) — the baseline
+  let expPass = 0;
+  for (let s = 2; s <= 12; s++) expPass += DICE_WAYS[s] / 36 * outcomeFor(capBefore, {}, {}, tileChar(wrapTile(ctx.startPos + s)), ctx.mode).net;
+  p.capital = Math.max(0, capBefore + res.net);
   const row = {
-    round: ctx.round, d1: ctx.d1, d2: ctx.d2, sum: ctx.d1 + ctx.d2, tile: ctx.tile, c: landedChar,
-    bets: clean(bets) || {}, insurance: clean(ins) || {}, hadEel: ctx.hadEel,
-    capBefore, invested, net: p.capital - capBefore, endCapital: p.capital, note
+    round: ctx.round, d1: ctx.d1, d2: ctx.d2, sum: ctx.d1 + ctx.d2, tile: ctx.tile, c: landedChar, startPos: ctx.startPos,
+    bets: clean(bets) || {}, insurance: clean(ins) || {}, hadEel: ctx.hadEel, mode: ctx.mode || 'fixed',
+    capBefore, invested: res.invested, net: p.capital - capBefore, endCapital: p.capital, note: res.note,
+    expNet: Math.round(expNet * 10) / 10, expPass: Math.round(expPass * 10) / 10,
+    popular: ctx.popular || null, decideSec: (p.bet && p.bet.decideSec != null) ? p.bet.decideSec : null
   };
   p.ledger.push(row);
   return row;

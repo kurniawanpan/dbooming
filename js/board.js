@@ -30,7 +30,7 @@ function drawBoard(canvas, view) {
   const R = size * 0.043;
   const pos = view.pawnPos || 0;
   let hl = [];
-  if (view.phase === 'BETTING' || view.phase === 'CLOSED') {
+  if (view.phase === 'BETTING' || view.phase === 'CLOSED' || view.phase === 'ROLLING') {
     for (let s = 2; s <= 12; s++) hl.push({ step: s, tile: wrapTile(pos + s) });
   } else if (view.phase === 'REVEAL_D1' && view.die1) {
     for (let d = 1; d <= 6; d++) hl.push({ step: view.die1 + d, tile: wrapTile(pos + view.die1 + d) });

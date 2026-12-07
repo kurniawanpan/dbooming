@@ -1,26 +1,34 @@
-/* D'booming v4 — HOST (facilitator / projector screen) */
+/* D'booming v6 — HOST (facilitator / projector screen) */
 'use strict';
 
-const DEFAULT_SETTINGS = { mode: 'school', dice: 'digital', timer: 45, showProb: true };
-const DEFAULT_RULES = { minBet: 10, maxBet: 150, chipStep: 10, maxBetsPerRound: 1 };
+const DEFAULT_SETTINGS = { mode: 'school', dice: 'digital', timer: 45, showProb: true, insMode: 'percent' };
+const PRESET_SCHEDULE = [
+  { from: 1, minBet: 10, maxBet: 150, chipStep: 10, maxBetsPerRound: 1 },
+  { from: 6, minBet: 20, maxBet: 300, chipStep: 10, maxBetsPerRound: 2 },
+  { from: 11, minBet: 50, maxBet: 500, chipStep: 50, maxBetsPerRound: 2 }
+];
 
 const H = {
-  phase: 'LOBBY', round: 0, maxRounds: 15, pawnPos: 0, die1: null, die2: null, timerEndsAt: null,
-  settings: { ...DEFAULT_SETTINGS }, rules: { ...DEFAULT_RULES }, nextRules: null,
+  phase: 'LOBBY', round: 0, maxRounds: 15, pawnPos: 0, die1: null, die2: null, timerEndsAt: null, roundStart: 0,
+  settings: { ...DEFAULT_SETTINGS }, schedule: PRESET_SCHEDULE.map(r => ({ ...r })), rules: null, rulesChanged: false,
   players: {}, presence: {}, trend: [], lastLanded: null,
-  unsubs: [], betUnsub: null, timerInt: null, animPos: null, view: null
+  unsubs: [], betUnsub: null, timerInt: null, animPos: null, view: null, dicePrev: null
 };
 
 try { Object.assign(H.settings, JSON.parse(localStorage.getItem('dbooming_host_settings') || '{}')); } catch (e) {}
-try { Object.assign(H.rules, JSON.parse(localStorage.getItem('dbooming_host_rules') || '{}')); } catch (e) {}
-const saveSettings = () => { try { localStorage.setItem('dbooming_host_settings', JSON.stringify(H.settings)); localStorage.setItem('dbooming_host_rules', JSON.stringify(H.rules)); } catch (e) {} };
+try { const sc = JSON.parse(localStorage.getItem('dbooming_host_schedule') || 'null'); if (Array.isArray(sc) && sc.length) H.schedule = sc; } catch (e) {}
+const saveSettings = () => { try { localStorage.setItem('dbooming_host_settings', JSON.stringify(H.settings)); localStorage.setItem('dbooming_host_schedule', JSON.stringify(H.schedule)); } catch (e) {} };
+
+function rulesForRound(r) {
+  const rows = [...H.schedule].sort((a, b) => a.from - b.from);
+  let cur = rows[0];
+  for (const row of rows) if (row.from <= r) cur = row;
+  return { minBet: cur.minBet, maxBet: Math.max(cur.minBet, cur.maxBet), chipStep: cur.chipStep, maxBetsPerRound: cur.maxBetsPerRound, insMode: H.settings.insMode };
+}
 
 const playersArr = () => Object.values(H.players).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
 const ranked = () => Object.values(H.players).sort((a, b) => b.capital - a.capital || (a.joinedAt || 0) - (b.joinedAt || 0));
-const joinUrl = () => {
-  const base = location.href.split('#')[0].split('?')[0];
-  return `${base}?room=${encodeURIComponent(NET.room)}&join=1`;
-};
+const joinUrl = () => `${location.href.split('#')[0].split('?')[0]}?room=${encodeURIComponent(NET.room)}&join=1`;
 
 // =====================================================================
 // Room lifecycle
@@ -54,11 +62,10 @@ function hostCloseRoom() {
 
 async function changeRoom() {
   if (H.phase !== 'LOBBY') return;
-  const old = NET.room;
   try { const m = await NET.api.get(R('meta')); if (m && m.hostUid === NET.uid) await NET.api.remove(R()); } catch (e) {}
   H.players = {};
   await hostOpenRoom(newRoomCode());
-  if (old !== NET.room) renderHost();
+  renderHost();
   sfx.tap();
 }
 
@@ -69,15 +76,14 @@ function onRoster(v) {
     if (!r || typeof r !== 'object') continue;
     const name = String(r.name || 'Pemain').slice(0, 40);
     if (!H.players[uid]) {
-      if (active) {
-        // room locked once the game has started: reject newcomers
+      if (active) { // room locked once the game has started
         NET.api.remove(R('roster/' + uid)).catch(() => {});
         toast(t('lateRejected', { n: name }));
         continue;
       }
       H.players[uid] = {
         uid, name, email: String(r.email || '').slice(0, 80), birthDate: r.birthDate || '', birthCity: String(r.birthCity || '').slice(0, 60),
-        joinedAt: r.joinedAt || Date.now(), capital: START_CAPITAL, ledger: [], bet: null
+        joinedAt: r.joinedAt || Date.now(), capital: START_CAPITAL, ledger: [], bet: null, lockSec: null
       };
       sfx.join();
       toast(t('joinedToast', { n: name }), 'ok');
@@ -97,23 +103,21 @@ function kickPlayer(uid) {
 }
 
 // =====================================================================
-// Publishing (host is the single source of truth)
+// Publishing (host = single source of truth)
 // =====================================================================
 function publishConfig() {
-  return NET.api.set(R('config'), { mode: H.settings.mode, showProb: H.settings.showProb, dice: H.settings.dice, maxRounds: H.maxRounds });
+  return NET.api.set(R('config'), { mode: H.settings.mode, showProb: H.settings.showProb, dice: H.settings.dice, insMode: H.settings.insMode, maxRounds: H.maxRounds });
 }
 
 function publishGame(extra = {}) {
   const g = {
     round: H.round, roundKey: 'r' + H.round, maxRounds: H.maxRounds, phase: H.phase, pawnPos: H.pawnPos,
-    die1: H.die1, die2: H.die2, timerEndsAt: H.timerEndsAt, rules: H.rules, ...extra
+    die1: H.die1, die2: H.die2, timerEndsAt: H.timerEndsAt, roundStartAt: H.roundStart, rules: H.rules, rulesChanged: H.rulesChanged, ...extra
   };
   return NET.api.set(R('game'), g).catch(e => console.warn('publish game', e));
 }
 
-function standings() {
-  return ranked().map((p, i) => ({ rank: i + 1, uid: p.uid, name: p.name, capital: p.capital }));
-}
+const standings = () => ranked().map((p, i) => ({ rank: i + 1, uid: p.uid, name: p.name, capital: p.capital }));
 
 function publishResults() {
   const upd = { standings: standings() };
@@ -129,9 +133,9 @@ function publishResults() {
 function saveSnapshot() {
   try {
     const players = {};
-    for (const [uid, p] of Object.entries(H.players)) players[uid] = { ...p, bet: null };
+    for (const [uid, p] of Object.entries(H.players)) players[uid] = { ...p, bet: null, lockSec: null };
     localStorage.setItem('dbooming_host_snapshot', JSON.stringify({
-      room: NET.room, phase: H.phase, round: H.round, pawnPos: H.pawnPos, settings: H.settings, rules: H.rules,
+      room: NET.room, phase: H.phase, round: H.round, pawnPos: H.pawnPos, settings: H.settings, schedule: H.schedule,
       players, trend: H.trend, savedAt: Date.now()
     }));
   } catch (e) {}
@@ -144,10 +148,9 @@ const clearSnapshot = () => { try { localStorage.removeItem('dbooming_host_snaps
 async function startGame() {
   if (!Object.keys(H.players).length) { toast(t('needPlayers'), 'bad'); return; }
   saveSettings();
-  H.round = 0; H.pawnPos = 0; H.trend = []; H.lastLanded = null;
-  for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.ledger = []; p.bet = null; }
+  H.round = 0; H.pawnPos = 0; H.trend = []; H.lastLanded = null; H.rules = null;
   const scores = {};
-  for (const p of Object.values(H.players)) scores[p.uid] = { capital: START_CAPITAL, round: 0, net: 0 };
+  for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.ledger = []; p.bet = null; scores[p.uid] = { capital: START_CAPITAL, round: 0, net: 0 }; }
   await NET.api.update(R(), { 'meta/status': 'playing', ledger: null, bets: null, scores, standings: standings() }).catch(e => console.warn(e));
   await publishConfig();
   sfx.lock();
@@ -155,18 +158,22 @@ async function startGame() {
 }
 
 function nextRound() {
-  if (H.nextRules) { H.rules = { ...H.nextRules }; H.nextRules = null; saveSettings(); }
   H.round++;
+  const prev = H.rules;
+  H.rules = rulesForRound(H.round);
+  H.rulesChanged = Boolean(prev) && ['minBet', 'maxBet', 'chipStep', 'maxBetsPerRound'].some(k => prev[k] !== H.rules[k]);
   H.phase = 'BETTING';
   H.die1 = H.die2 = null;
   H.lastLanded = null;
-  H.timerEndsAt = NET.api.serverNow() + H.settings.timer * 1000;
-  for (const p of Object.values(H.players)) p.bet = null;
+  H.roundStart = NET.api.serverNow();
+  H.timerEndsAt = H.roundStart + H.settings.timer * 1000;
+  for (const p of Object.values(H.players)) { p.bet = null; p.lockSec = null; }
   watchBets();
   publishGame();
   saveSnapshot();
   startTimer();
   renderHost();
+  if (H.rulesChanged) { sfx.rulesChange(); toast(t('rulesChanged') + ' ' + t('rulesNow', { min: H.rules.minBet, max: H.rules.maxBet, s: H.rules.maxBetsPerRound }), 'ok'); }
 }
 
 function watchBets() {
@@ -177,13 +184,13 @@ function watchBets() {
     const all = v || {};
     for (const p of Object.values(H.players)) {
       p.bet = sanitizeBet(all[p.uid], p.capital, H.rules, byChar);
+      if (p.bet && p.bet.locked && p.lockSec == null) p.lockSec = Math.round((NET.api.serverNow() - H.roundStart) / 100) / 10;
+      if (!p.bet || !p.bet.locked) p.lockSec = null;
     }
     refreshPlayers();
     const ps = Object.values(H.players);
-    if (ps.length && ps.every(p => (p.bet && p.bet.locked) || p.capital < H.rules.minBet)) {
-      const btn = document.getElementById('g-primary');
-      if (btn) btn.classList.add('pulse');
-    }
+    const btn = document.getElementById('g-primary');
+    if (btn) btn.classList.toggle('pulse', ps.length > 0 && ps.every(p => (p.bet && p.bet.locked) || p.capital < H.rules.minBet));
   });
 }
 
@@ -193,11 +200,12 @@ function startTimer() {
     const el = document.getElementById('g-timer');
     if (H.phase !== 'BETTING') { clearInterval(H.timerInt); if (el) el.textContent = ''; return; }
     const left = Math.max(0, Math.ceil((H.timerEndsAt - NET.api.serverNow()) / 1000));
+    Music.setIntensity(1 - left / H.settings.timer);
     if (el) {
       el.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
       el.classList.toggle('low', left <= 5);
+      if (left <= 5 && left > 0 && el.dataset.last !== String(left)) { el.dataset.last = String(left); sfx.tick(); }
     }
-    if (left <= 5 && left > 0 && el && el.dataset.last !== String(left)) { el.dataset.last = String(left); sfx.tick(); }
     if (left <= 0) { closeBets(); toast(t('timeUp')); }
   }, 250);
 }
@@ -215,15 +223,18 @@ function closeBets(thenRoll = false) {
   else renderHost();
 }
 
+// Digital: both dice are thrown together; die 1 settles first (board narrows), die 2 keeps spinning a moment longer
 function rollDigital() {
   if (H.phase === 'BETTING') { closeBets(true); return; }
   if (H.phase !== 'CLOSED') return;
   const d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6);
-  H.phase = 'REVEAL_D1'; H.die1 = d1; H.die2 = null;
-  publishGame();
-  sfx.suspense();
-  renderHost();
-  setTimeout(() => startMove(d1, d2), 2000);
+  H.phase = 'ROLLING'; H.die1 = null; H.die2 = null;
+  publishGame(); renderHost();
+  setTimeout(() => {
+    H.phase = 'REVEAL_D1'; H.die1 = d1;
+    publishGame(); sfx.suspense(); renderHost();
+    setTimeout(() => startMove(d1, d2), 1700);
+  }, 1400);
 }
 
 function setDie1(v) {
@@ -242,20 +253,31 @@ function startMove(d1, d2) {
   publishGame({ startPos });
   renderHost();
   H.animPos = startPos;
-  animatePawn(startPos, d1 + d2, pos => { H.animPos = pos; drawHostBoard(); }, () => {
+  setTimeout(() => animatePawn(startPos, d1 + d2, pos => { H.animPos = pos; drawHostBoard(); }, () => {
     H.animPos = null;
     settleRound(d1, d2, startPos, hadEel);
-  });
+  }), 900);
+}
+
+function popularAnimal() {
+  const count = {};
+  for (const p of Object.values(H.players)) for (const c of Object.keys((p.bet && p.bet.bets) || {})) count[c] = (count[c] || 0) + 1;
+  const best = Object.entries(count).sort((a, b) => b[1] - a[1]);
+  return best.length && best[0][1] >= 2 && (!best[1] || best[1][1] < best[0][1]) ? best[0][0] : null;
 }
 
 function settleRound(d1, d2, startPos, hadEel) {
   const tile = wrapTile(startPos + d1 + d2);
   const c = tileChar(tile);
-  for (const p of Object.values(H.players)) settlePlayer(p, c, { round: H.round, d1, d2, tile, hadEel });
+  const popular = popularAnimal();
+  for (const p of Object.values(H.players)) {
+    if (p.bet) p.bet.decideSec = p.lockSec;
+    settlePlayer(p, c, { round: H.round, d1, d2, tile, startPos, hadEel, mode: H.rules.insMode, popular });
+  }
   H.pawnPos = tile;
   H.phase = 'RESULT';
   H.lastLanded = { tile, c, d1, d2 };
-  H.trend.push({ round: H.round, sum: d1 + d2, c });
+  H.trend.push({ round: H.round, d1, d2, sum: d1 + d2, c, tile });
   publishResults();
   publishGame({ startPos, landed: { tile, c } });
   saveSnapshot();
@@ -284,26 +306,20 @@ function endGame(confirmFirst = false) {
 }
 
 async function playAgain() {
-  H.phase = 'LOBBY'; H.round = 0; H.pawnPos = 0; H.trend = []; H.lastLanded = null; H.die1 = H.die2 = null;
+  H.phase = 'LOBBY'; H.round = 0; H.pawnPos = 0; H.trend = []; H.lastLanded = null; H.die1 = H.die2 = null; H.rules = null;
   for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.ledger = []; p.bet = null; }
   await NET.api.update(R(), { 'meta/status': 'lobby', game: null, scores: null, ledger: null, bets: null, standings: null }).catch(e => console.warn(e));
   renderHost();
 }
 
 async function resumeSnapshot(snap) {
-  Object.assign(H, { phase: snap.phase, round: snap.round, pawnPos: snap.pawnPos, trend: snap.trend || [], settings: { ...H.settings, ...snap.settings }, rules: { ...H.rules, ...snap.rules } });
+  Object.assign(H, { phase: snap.phase, round: snap.round, pawnPos: snap.pawnPos, trend: snap.trend || [], settings: { ...H.settings, ...snap.settings } });
+  if (Array.isArray(snap.schedule) && snap.schedule.length) H.schedule = snap.schedule;
   await hostOpenRoom(snap.room);
-  for (const [uid, p] of Object.entries(snap.players || {})) {
-    H.players[uid] = { ...p, ledger: p.ledger || [], bet: null };
-  }
-  if (H.phase === 'BETTING' || H.phase === 'CLOSED' || H.phase === 'REVEAL_D1' || H.phase === 'MOVING') {
-    // restart the decision window of the current round (no result was settled yet)
-    H.round--;
-    nextRound();
-  } else {
-    publishGame(H.phase === 'RESULT' ? { landed: { tile: H.pawnPos, c: tileChar(H.pawnPos) } } : {});
-    renderHost();
-  }
+  for (const [uid, p] of Object.entries(snap.players || {})) H.players[uid] = { ...p, ledger: p.ledger || [], bet: null };
+  H.rules = rulesForRound(Math.max(1, H.round));
+  if (['BETTING', 'CLOSED', 'ROLLING', 'REVEAL_D1', 'MOVING'].includes(H.phase)) { H.round--; H.rules = H.round ? rulesForRound(H.round) : null; nextRound(); }
+  else { publishGame(H.phase === 'RESULT' ? { landed: { tile: H.pawnPos, c: tileChar(H.pawnPos) } } : {}); renderHost(); }
 }
 
 // =====================================================================
@@ -325,14 +341,19 @@ function hostTopbar() {
         <span class="pill ${online ? 'teal' : 'gold'}"><span class="dot"></span>${online ? t('online') : t('localMode')}</span>
         ${NET.room ? `<span class="pill sky">${esc(NET.room)}</span>` : ''}
         <div class="seg"><button class="${LANG === 'id' ? 'on' : ''}" onclick="hostLang('id')">ID</button><button class="${LANG === 'en' ? 'on' : ''}" onclick="hostLang('en')">EN</button></div>
-        <button class="icon-btn" id="snd" onclick="this.textContent = toggleSound() ? '🔊' : '🔇'">${SOUND ? '🔊' : '🔇'}</button>
+        <button class="icon-btn" title="${esc(t('music'))}" onclick="Music.toggle(); this.style.opacity = Music.enabled ? 1 : .4" style="opacity:${Music.enabled ? 1 : 0.4}">🎵</button>
+        <button class="icon-btn" onclick="this.textContent = toggleSound() ? '🔊' : '🔇'">${SOUND ? '🔊' : '🔇'}</button>
         ${fsButton()}
         ${inGame ? `<button class="icon-btn" onclick="openRulesModal()" title="${esc(t('table'))}">⚙️</button><button class="icon-btn" onclick="endGame(true)">⏹ ${esc(t('endGame'))}</button>` : ''}
       </div>
     </div>`;
 }
 
-function hostLang(l) { setLang(l); renderHost(); }
+function hostLang(l) { setLang(l); H.view = null; renderHost(); }
+
+function hostMood() {
+  return { LOBBY: 'lobby', BETTING: 'tension', CLOSED: 'reveal', ROLLING: 'reveal', REVEAL_D1: 'reveal', MOVING: 'reveal', RESULT: 'victory', ENDED: 'victory' }[H.phase];
+}
 
 function renderHost() {
   const root = document.getElementById('host-app');
@@ -340,12 +361,13 @@ function renderHost() {
   if (view === 'lobby') root.innerHTML = hostTopbar() + lobbyHtml();
   else if (view === 'report') root.innerHTML = hostTopbar() + reportHtml();
   else {
-    if (H.view !== 'game' || !document.getElementById('g-board')) root.innerHTML = hostTopbar() + gameSkeleton();
+    if (H.view !== 'game' || !document.getElementById('g-board')) { root.innerHTML = hostTopbar() + gameSkeleton(); H.dicePrev = null; }
     else root.querySelector('.topbar').outerHTML = hostTopbar();
     updateGame();
   }
   H.view = view;
   if (view === 'lobby') { renderQr(); refreshPlayers(); }
+  Music.play(hostMood());
 }
 
 // ---------- Lobby ----------
@@ -353,7 +375,35 @@ function optBtns(key, opts) {
   return `<div class="opt-group">${opts.map(([v, label]) => `<button class="opt ${String(H.settings[key]) === String(v) ? 'on' : ''}" onclick="setSetting('${key}', ${JSON.stringify(v).replace(/"/g, '&quot;')})">${esc(label)}</button>`).join('')}</div>`;
 }
 function setSetting(k, v) { H.settings[k] = v; saveSettings(); publishConfig(); renderHost(); sfx.tap(); }
-function setRule(k, v) { const n = parseInt(v, 10); if (!isNaN(n)) { H.rules[k] = n; if (H.rules.maxBet < H.rules.minBet) H.rules.maxBet = H.rules.minBet; saveSettings(); } }
+
+function setStage(i, k, v) {
+  const n = parseInt(v, 10);
+  if (isNaN(n)) return;
+  H.schedule[i][k] = k === 'from' ? Math.max(1, Math.min(15, n)) : n;
+  if (k === 'minBet' && H.schedule[i].maxBet < n) H.schedule[i].maxBet = n;
+  if (H.schedule.every(r => r.from !== 1)) H.schedule[0].from = 1;
+  saveSettings();
+}
+function addStage() {
+  const last = [...H.schedule].sort((a, b) => a.from - b.from).pop();
+  H.schedule.push({ ...last, from: Math.min(15, last.from + 5) });
+  saveSettings(); renderHost();
+}
+function removeStage(i) { if (H.schedule.length > 1) { H.schedule.splice(i, 1); if (H.schedule.every(r => r.from !== 1)) H.schedule[0].from = 1; saveSettings(); renderHost(); } }
+function presetStages() { H.schedule = PRESET_SCHEDULE.map(r => ({ ...r })); saveSettings(); renderHost(); sfx.tap(); }
+
+function scheduleHtml() {
+  const sel = (i, k, opts, v) => `<select class="num-input" onchange="setStage(${i}, '${k}', this.value)">${opts.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  const num = (i, k, v, step = 10) => `<input class="num-input" type="number" step="${step}" min="${k === 'from' ? 1 : 10}" ${k === 'from' ? 'max="15"' : ''} value="${v}" onchange="setStage(${i}, '${k}', this.value)">`;
+  return `<div class="sched">
+    <div class="sched-row head"><span>${esc(t('fromRound'))}</span><span>${esc(t('minBet'))}</span><span>${esc(t('maxBet'))}</span><span>${esc(t('chipStep'))}</span><span>${esc(t('slots'))}</span><span></span></div>
+    ${H.schedule.map((r, i) => `<div class="sched-row">
+      ${num(i, 'from', r.from, 1)}${num(i, 'minBet', r.minBet)}${num(i, 'maxBet', r.maxBet)}${sel(i, 'chipStep', [10, 20, 50, 100], r.chipStep)}${sel(i, 'maxBetsPerRound', [1, 2, 3], r.maxBetsPerRound)}
+      <button class="kick" onclick="removeStage(${i})" ${H.schedule.length > 1 ? '' : 'disabled style="opacity:.2"'}>✕</button></div>`).join('')}
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost" style="padding:8px 12px" onclick="addStage()">${esc(t('addStage'))}</button><button class="btn btn-ghost" style="padding:8px 12px" onclick="presetStages()">${esc(t('preset3'))}</button></div>
+    <div class="muted" style="font-size:12px;font-weight:700;margin-top:6px">${esc(t('scheduleHint'))}</div>
+  </div>`;
+}
 
 function lobbyHtml() {
   return `
@@ -381,18 +431,14 @@ function lobbyHtml() {
             <div><div class="setting-label">${esc(t('context'))}</div>${optBtns('mode', [['school', t('school')], ['workshop', t('workshop')]])}</div>
             <div><div class="setting-label">${esc(t('dice'))}</div>${optBtns('dice', [['digital', '🎲 ' + t('digital')], ['physical', '✋ ' + t('physical')]])}</div>
             <div><div class="setting-label">${esc(t('timer'))}</div>${optBtns('timer', [[30, '30 ' + t('seconds')], [45, '45'], [60, '60'], [90, '90']])}</div>
-            <div><div class="setting-label">${esc(t('showProb'))}</div>${optBtns('showProb', [[true, t('yes')], [false, t('no')]])}</div>
+            <div><div class="setting-label">${esc(t('insMode'))}</div>${optBtns('insMode', [['percent', t('insPercent')], ['fixed', t('insFixed')]])}</div>
+            <div><div class="setting-label">${esc(t('showProbFull'))}</div>${optBtns('showProb', [[true, t('yes')], [false, t('no')]])}<div class="muted" style="font-size:12px;font-weight:700;margin-top:6px">${esc(t('showProbHint'))}</div></div>
           </div>
-          <div class="setting-label" style="margin-top:16px">${esc(t('table'))}</div>
-          <div class="opt-group" style="align-items:center;gap:12px">
-            <label class="muted" style="font-weight:800">${esc(t('minBet'))} <input class="num-input" type="number" step="10" min="10" value="${H.rules.minBet}" onchange="setRule('minBet', this.value)"></label>
-            <label class="muted" style="font-weight:800">${esc(t('maxBet'))} <input class="num-input" type="number" step="10" min="10" value="${H.rules.maxBet}" onchange="setRule('maxBet', this.value)"></label>
-            <label class="muted" style="font-weight:800">${esc(t('chipStep'))} <select class="num-input" onchange="setRule('chipStep', this.value)">${[10, 20, 50].map(v => `<option ${H.rules.chipStep === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-            <label class="muted" style="font-weight:800">${esc(t('slots'))} <select class="num-input" onchange="setRule('maxBetsPerRound', this.value)">${[1, 2].map(v => `<option ${H.rules.maxBetsPerRound === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-          </div>
+          <div class="setting-label" style="margin-top:16px">${esc(t('schedule'))}</div>
+          ${scheduleHtml()}
         </div>
         <div class="start-row">
-          <span class="muted" style="font-weight:800">${esc(t('startCapital', { c: fmt(START_CAPITAL) }))} • 15 ${esc(t('round').toLowerCase())}</span>
+          <span class="muted" style="font-weight:800">${esc(t('startCapital', { c: fmt(START_CAPITAL) }))} • 15 ${esc(t('rounds'))}</span>
           <button class="btn btn-primary btn-xl" id="start-btn" onclick="startGame()">▶ ${esc(t('startGame'))}</button>
         </div>
       </div>
@@ -423,8 +469,8 @@ function openQrModal() {
 function copyJoin(btn) {
   const url = joinUrl();
   const done = () => { btn.textContent = t('copied'); setTimeout(() => { btn.textContent = t('copy'); }, 1500); sfx.tap(); };
-  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done).catch(() => { document.getElementById('join-url').select(); document.execCommand('copy'); done(); });
-  else { document.getElementById('join-url').select(); document.execCommand('copy'); done(); }
+  const fallback = () => { document.getElementById('join-url').select(); document.execCommand('copy'); done(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done).catch(fallback); else fallback();
 }
 
 function refreshPlayers() {
@@ -448,8 +494,13 @@ function gameSkeleton() {
   <div class="host-wrap">
     <div class="game-head" id="g-head"></div>
     <div class="game-grid">
-      <div class="card board-card">
-        <div class="board-frame" id="g-board"><canvas id="host-canvas"></canvas><div id="g-overlay"></div></div>
+      <div class="board-col">
+        <div class="card board-card">
+          <div class="board-frame" id="g-board"><canvas id="host-canvas"></canvas>
+            <div id="g-dice" class="board-dice hidden">${diceHtml(118)}</div>
+            <div id="g-overlay"></div><div id="g-banner"></div></div>
+        </div>
+        <div class="casino" id="g-trend"></div>
       </div>
       <div class="side">
         <div class="card action-card" id="g-action"></div>
@@ -460,29 +511,43 @@ function gameSkeleton() {
   </div>`;
 }
 
-function phaseLabel() {
-  return { BETTING: t('phBetting'), CLOSED: t('phClosed'), REVEAL_D1: t('phReveal'), MOVING: t('phMoving'), RESULT: t('phResult') }[H.phase] || '';
-}
+const phaseLabel = () => ({ BETTING: t('phBetting'), CLOSED: t('phClosed'), ROLLING: t('phRolling'), REVEAL_D1: t('phReveal'), MOVING: t('phMoving'), RESULT: t('phResult') }[H.phase] || '');
 
 function updateGame() {
   const head = document.getElementById('g-head');
   if (!head) return;
-  const pillCls = { BETTING: 'teal', CLOSED: 'gold', REVEAL_D1: 'gold', MOVING: 'gold', RESULT: 'sky' }[H.phase];
-  const dieHtml = v => `<div class="die ${v ? '' : 'wait'} ${!v && H.phase === 'REVEAL_D1' ? 'roll' : ''}">${v || '?'}</div>`;
+  const pillCls = { BETTING: 'teal', CLOSED: 'gold', ROLLING: 'gold', REVEAL_D1: 'gold', MOVING: 'gold', RESULT: 'sky' }[H.phase];
+  const r = H.rules || rulesForRound(H.round || 1);
   head.innerHTML = `
-    <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
       <div class="round-box"><span class="lbl">${esc(t('round'))}</span><span class="val">${H.round}<span class="muted" style="font-size:22px"> / ${H.maxRounds}</span></span></div>
       <span class="pill ${pillCls}"><span class="dot ${H.phase === 'BETTING' ? 'pulse' : ''}"></span>${esc(phaseLabel())}</span>
+      <span class="pill">🎰 ${esc(t('rulesNow', { min: r.minBet, max: r.maxBet, s: r.maxBetsPerRound }))}</span>
+      <span class="pill">${esc(t('roomLocked'))}</span>
     </div>
     <div style="display:flex;align-items:center;gap:16px">
-      ${['REVEAL_D1', 'MOVING', 'RESULT'].includes(H.phase) ? `<div class="dice-row">${dieHtml(H.die1)}${dieHtml(H.die2)}${H.die1 && H.die2 ? `<span class="big-num">= ${H.die1 + H.die2}</span>` : ''}</div>` : ''}
+      ${H.die1 && H.die2 && ['MOVING', 'RESULT'].includes(H.phase) ? `<div class="dice-row"><div class="die">${H.die1}</div><div class="die">${H.die2}</div><span class="big-num">= ${H.die1 + H.die2}</span></div>` : ''}
       <div class="timer" id="g-timer"></div>
     </div>`;
   updateActionPanel();
   updateReachPanel();
   updatePlayersPanel();
   updateOverlay();
+  updateDice();
+  updateTrend();
   drawHostBoard();
+}
+
+function updateDice() {
+  const wrap = document.getElementById('g-dice');
+  if (!wrap) return;
+  const show = ['ROLLING', 'REVEAL_D1', 'MOVING'].includes(H.phase);
+  wrap.classList.toggle('hidden', !show);
+  if (!show) { H.dicePrev = H.phase; wrap.classList.remove('fade'); return; }
+  diceSync(wrap, H.phase, H.die1, H.die2, H.dicePrev);
+  H.dicePrev = H.phase;
+  if (H.phase === 'MOVING') setTimeout(() => { if (H.phase === 'MOVING') wrap.classList.add('fade'); }, 900);
+  else wrap.classList.remove('fade');
 }
 
 function updateActionPanel() {
@@ -490,6 +555,7 @@ function updateActionPanel() {
   if (!el) return;
   const ps = Object.values(H.players);
   const lockedN = ps.filter(p => p.bet && p.bet.locked).length;
+  const en = LANG === 'en';
   let html = '';
   if (H.phase === 'BETTING') {
     html = `<div class="phase-title">${esc(t('phBetting'))}</div>
@@ -497,8 +563,10 @@ function updateActionPanel() {
       <button id="g-primary" class="btn btn-primary btn-block btn-xl" style="margin-top:12px" onclick="${H.settings.dice === 'digital' ? 'rollDigital()' : 'closeBets()'}">${esc(H.settings.dice === 'digital' ? t('closeAndRoll') : t('closeBets'))}</button>`;
   } else if (H.phase === 'CLOSED') {
     html = H.settings.dice === 'digital'
-      ? `<div class="phase-title">${esc(t('phClosed'))}</div><button id="g-primary" class="btn btn-primary btn-block btn-xl" style="margin-top:10px" onclick="rollDigital()">🎲 ${LANG === 'en' ? 'Roll dice' : 'Lempar dadu'}</button>`
+      ? `<div class="phase-title">${esc(t('phClosed'))}</div><button id="g-primary" class="btn btn-primary btn-block btn-xl" style="margin-top:10px" onclick="rollDigital()">🎲 ${en ? 'Roll dice' : 'Lempar dadu'}</button>`
       : `<div class="phase-title">${esc(t('enterDie1'))}</div><div class="die-pick">${[1, 2, 3, 4, 5, 6].map(v => `<button onclick="setDie1(${v})">${v}</button>`).join('')}</div>`;
+  } else if (H.phase === 'ROLLING') {
+    html = `<div class="phase-title">🎲 ${esc(t('phRolling'))}…</div>`;
   } else if (H.phase === 'REVEAL_D1') {
     html = H.settings.dice === 'digital'
       ? `<div class="phase-title">${esc(t('phReveal'))}…</div><p class="card-sub">${esc(t('die1Is', { d: H.die1 }))}</p>`
@@ -507,7 +575,10 @@ function updateActionPanel() {
     html = `<div class="phase-title">${esc(t('phMoving'))}…</div><p class="card-sub">🎲 ${H.die1} + ${H.die2} = ${H.die1 + H.die2}</p>`;
   } else if (H.phase === 'RESULT') {
     const last = H.round >= H.maxRounds;
+    const nextRules = !last && rulesForRound(H.round + 1);
+    const willChange = nextRules && ['minBet', 'maxBet', 'chipStep', 'maxBetsPerRound'].some(k => nextRules[k] !== H.rules[k]);
     html = `<div class="phase-title">${esc(t('phResult'))}</div>
+      ${willChange ? `<div class="pill gold" style="margin-top:6px;white-space:normal">⚡ ${esc(t('round'))} ${H.round + 1}: ${esc(t('rulesNow', { min: nextRules.minBet, max: nextRules.maxBet, s: nextRules.maxBetsPerRound }))}</div>` : ''}
       <button class="btn btn-primary btn-block btn-xl" style="margin-top:10px" onclick="continueGame()">${esc(last ? t('seeFinal') : t('nextRound', { n: H.round + 1 }))}</button>`;
   }
   el.innerHTML = html;
@@ -516,10 +587,7 @@ function updateActionPanel() {
 function updateReachPanel() {
   const el = document.getElementById('g-reach');
   if (!el) return;
-  if (H.phase === 'RESULT' || H.phase === 'MOVING') {
-    el.classList.add('hidden');
-    return;
-  }
+  if (H.phase === 'RESULT' || H.phase === 'MOVING') { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   const { byChar } = reachable(H.pawnPos);
   const items = Object.values(byChar).sort((a, b) => (a.char.type === 'risk') - (b.char.type === 'risk') || (a.char.leverage || 0) - (b.char.leverage || 0));
@@ -541,10 +609,11 @@ function updateReachPanel() {
 function updatePlayersPanel() {
   const el = document.getElementById('g-players');
   if (!el) return;
+  const minBet = (H.rules || {}).minBet || 10;
   el.innerHTML = ranked().map((p, i) => {
     const last = p.ledger[p.ledger.length - 1];
     let st = '';
-    if (p.capital < H.rules.minBet && H.phase !== 'RESULT') st = `<span class="st muted">${esc(t('broke'))}</span>`;
+    if (p.capital < minBet && H.phase !== 'RESULT') st = `<span class="st muted">${esc(t('broke'))}</span>`;
     else if (H.phase === 'BETTING') st = p.bet && p.bet.locked ? `<span class="st pos">✓ ${esc(t('locked'))}</span>` : `<span class="st muted">${esc(t('choosing'))}</span>`;
     else if (H.phase === 'RESULT' && last && last.round === H.round) st = `<span class="st ${last.net > 0 ? 'pos' : last.net < 0 ? 'neg' : 'muted'}">${signed(last.net)}</span>`;
     else if (p.bet && p.bet.locked) st = `<span class="st muted">🔒</span>`;
@@ -562,44 +631,82 @@ function updatePlayersPanel() {
 }
 
 function updateOverlay() {
-  const el = document.getElementById('g-overlay');
+  const el = document.getElementById('g-overlay'), ban = document.getElementById('g-banner');
+  if (ban) {
+    ban.innerHTML = H.phase === 'BETTING' && H.rulesChanged
+      ? `<div class="rules-banner">${esc(t('rulesChanged'))}<small>${esc(t('rulesNow', { min: H.rules.minBet, max: H.rules.maxBet, s: H.rules.maxBetsPerRound }))}</small></div>` : '';
+  }
   if (!el) return;
   if (H.phase !== 'RESULT' || !H.lastLanded) { el.innerHTML = ''; return; }
   const { c, tile } = H.lastLanded;
   const ch = CHARACTERS[c];
   const risk = ch.type === 'risk';
+  const winners = Object.values(H.players).map(p => ({ p, r: p.ledger[p.ledger.length - 1] })).filter(x => x.r && x.r.round === H.round && x.r.net > 0).sort((a, b) => b.r.net - a.r.net);
   el.innerHTML = `<div class="result-overlay ${risk ? 'risk' : ''}">
     <img class="art" src="${artSrc(c)}" alt="">
-    <div>
+    <div style="min-width:0">
       <div class="muted" style="font-weight:800">${esc(t('landedOn'))} #${tile}</div>
       <div style="font:800 30px/1.1 var(--font-head)">${esc(charName(c))} <span class="lev ${risk ? 'risk' : ''}" style="font-size:18px;vertical-align:middle">${risk ? '−' + Math.round(ch.uninsuredLoss * 100) + '%' : '×' + ch.leverage}</span></div>
-      ${risk ? `<div class="neg" style="font-weight:800">${esc(t('eelHit'))}</div>` : ''}
+      ${risk ? `<div class="neg" style="font-weight:800">${esc(t('eelHit'))}</div>` : (winners.length ? `<div class="pos" style="font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🏆 ${winners.slice(0, 3).map(w => esc(w.p.name) + ' ' + signed(w.r.net)).join(' • ')}</div>` : '')}
     </div></div>`;
+}
+
+// ---------- Casino-style trend board ----------
+function updateTrend() {
+  const el = document.getElementById('g-trend');
+  if (!el) return;
+  const tr = H.trend;
+  const n = tr.length;
+  const beads = Array.from({ length: H.maxRounds }, (_, i) => {
+    const r = tr[i];
+    if (!r) return `<div class="bead empty"><span>${i + 1}</span></div>`;
+    const risk = CHARACTERS[r.c].type === 'risk';
+    return `<div class="bead ${risk ? 'risk' : ''} ${r.sum <= 6 ? 'lo' : r.sum >= 8 ? 'hi' : 'sev'}" title="R${r.round}">
+      <img src="${artSrc(r.c)}" alt=""><b>${r.sum}</b><small>${r.d1}·${r.d2}</small></div>`;
+  }).join('');
+  const hitCount = {};
+  tr.forEach(r => { hitCount[r.c] = (hitCount[r.c] || 0) + 1; });
+  const maxHit = Math.max(1, ...Object.values(hitCount));
+  const hits = Object.keys(CHARACTERS).map(c => `<div class="hit ${CHARACTERS[c].type === 'risk' ? 'risk' : ''}"><img src="${artSrc(c)}" alt=""><div class="hb"><i style="height:${(hitCount[c] || 0) / maxHit * 100}%"></i></div><b>${hitCount[c] || 0}</b></div>`).join('');
+  const totCount = {};
+  tr.forEach(r => { totCount[r.sum] = (totCount[r.sum] || 0) + 1; });
+  const maxTot = Math.max(1, ...Object.values(totCount), n * 6 / 36);
+  const tots = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(s => {
+    const exp = n * DICE_WAYS[s] / 36;
+    return `<div class="tot"><div class="tb"><i style="height:${(totCount[s] || 0) / maxTot * 100}%"></i>${n ? `<em style="bottom:${exp / maxTot * 100}%"></em>` : ''}</div><b>${s}</b><small>${totCount[s] || 0}</small></div>`;
+  }).join('');
+  const lo = tr.filter(r => r.sum <= 6).length, sev = tr.filter(r => r.sum === 7).length, hi = tr.filter(r => r.sum >= 8).length;
+  el.innerHTML = `
+    <div class="casino-head"><span>${esc(t('trendTitle'))}</span><span class="muted">${n} / ${H.maxRounds} ${esc(t('rounds'))}</span></div>
+    <div class="beads">${beads}</div>
+    <div class="casino-grid">
+      <div><div class="casino-sub">${esc(t('hits'))}</div><div class="hits">${hits}</div></div>
+      <div><div class="casino-sub">${esc(t('totals'))} <span class="muted">— ${esc(t('expected'))} ┄</span></div><div class="tots">${tots}</div>
+        <div class="lohi"><span class="lo">${esc(t('small'))}: <b>${lo}</b></span><span class="sev">${esc(t('seven'))}: <b>${sev}</b></span><span class="hi">${esc(t('bigT'))}: <b>${hi}</b></span></div></div>
+    </div>
+    <div class="fallacy">💡 ${esc(t('fallacy'))}</div>`;
 }
 
 function drawHostBoard() {
   const cv = document.getElementById('host-canvas');
   if (!cv) return;
-  drawBoard(cv, {
-    pawnPos: H.animPos !== null ? H.animPos : H.pawnPos,
-    phase: H.phase, die1: H.die1, moving: H.phase === 'MOVING'
-  });
+  drawBoard(cv, { pawnPos: H.animPos !== null ? H.animPos : H.pawnPos, phase: H.phase, die1: H.die1, moving: H.phase === 'MOVING' });
 }
 boardRedrawers.add(() => drawHostBoard());
 window.addEventListener('resize', () => drawHostBoard());
 
-// ---------- Rules modal (applies next round) ----------
+// ---------- Table rules mid-game (applies from next round) ----------
 function openRulesModal() {
-  const r = H.nextRules || H.rules;
+  const r = rulesForRound(H.round + 1);
   const m = document.createElement('div');
   m.className = 'modal';
   m.innerHTML = `<div class="modal-card" onclick="event.stopPropagation()">
-    <div class="card-title">⚙️ ${esc(t('table'))}</div><p class="card-sub">${esc(t('rulesNext'))}</p>
+    <div class="card-title">⚙️ ${esc(t('table'))} — ${esc(t('fromRound'))} ${H.round + 1}</div><p class="card-sub">${esc(t('rulesNext'))}</p>
     <div class="rules-grid">
       <div class="field"><label>${esc(t('minBet'))}</label><input id="r-min" type="number" step="10" min="10" value="${r.minBet}"></div>
       <div class="field"><label>${esc(t('maxBet'))}</label><input id="r-max" type="number" step="10" min="10" value="${r.maxBet}"></div>
-      <div class="field"><label>${esc(t('chipStep'))}</label><select id="r-step">${[10, 20, 50].map(v => `<option ${r.chipStep === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-      <div class="field"><label>${esc(t('slots'))}</label><select id="r-slots">${[1, 2].map(v => `<option ${r.maxBetsPerRound === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div class="field"><label>${esc(t('chipStep'))}</label><select id="r-step">${[10, 20, 50, 100].map(v => `<option ${r.chipStep === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div class="field"><label>${esc(t('slots'))}</label><select id="r-slots">${[1, 2, 3].map(v => `<option ${r.maxBetsPerRound === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     </div>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
       <button class="btn btn-ghost" onclick="this.closest('.modal').remove()">${esc(t('cancel'))}</button>
@@ -611,8 +718,12 @@ function openRulesModal() {
 function saveRulesModal(btn) {
   const n = id => parseInt(document.getElementById(id).value, 10);
   const minBet = Math.max(10, n('r-min') || 10);
-  H.nextRules = { minBet, maxBet: Math.max(minBet, n('r-max') || 150), chipStep: n('r-step') || 10, maxBetsPerRound: n('r-slots') || 1 };
+  const row = { from: H.round + 1, minBet, maxBet: Math.max(minBet, n('r-max') || 150), chipStep: n('r-step') || 10, maxBetsPerRound: n('r-slots') || 1 };
+  H.schedule = H.schedule.filter(s => s.from !== row.from);
+  H.schedule.push(row);
+  saveSettings();
   btn.closest('.modal').remove();
+  updateActionPanel();
   toast(t('rulesNext'), 'ok');
 }
 
@@ -624,8 +735,8 @@ function reportHtml() {
   const podOrder = [1, 0, 2].filter(i => rk[i]);
   return `<div class="host-wrap">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-      <div><div class="card-title" style="font-size:30px">🏁 ${esc(t('finalTitle'))}</div><p class="card-sub">${esc(NET.room)} • ${H.round} ${esc(t('round').toLowerCase())}</p></div>
-      <div style="display:flex;gap:10px"><button class="btn btn-ghost" onclick="exportCsv()">📥 ${esc(t('csv'))}</button><button class="btn btn-primary" onclick="playAgain()">↻ ${esc(t('playAgain'))}</button></div>
+      <div><div class="card-title" style="font-size:30px">🏁 ${esc(t('finalTitle'))}</div><p class="card-sub">${esc(NET.room)} • ${H.round} ${esc(t('rounds'))}</p></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="window.print()">🖨 ${esc(t('printAll'))}</button><button class="btn btn-ghost" onclick="exportCsv()">📥 ${esc(t('csv'))}</button><button class="btn btn-primary" onclick="playAgain()">↻ ${esc(t('playAgain'))}</button></div>
     </div>
     <div class="podium">${podOrder.map(i => {
       const p = rk[i];
@@ -635,38 +746,65 @@ function reportHtml() {
         <div class="gold big-num">${fmt(p.capital)}</div><div class="muted" style="font-weight:800">${signed(p.capital - START_CAPITAL)}</div></div>`;
     }).join('')}</div>
     <div class="card card-pad" style="overflow:auto">
-      <table class="rep"><thead><tr><th>#</th><th>${esc(t('thName'))}</th><th class="r">${esc(t('thCap'))}</th><th class="r">${esc(t('thGrowth'))}</th><th class="r">${esc(t('thRisk'))}</th><th class="r">${esc(t('thIns'))}</th><th>${esc(t('thArch'))}</th>${workshop ? '<th>BaZi / Astro</th>' : ''}</tr></thead>
+      <table class="rep"><thead><tr><th>#</th><th>${esc(t('thName'))}</th><th class="r">${esc(t('thCap'))}</th><th class="r">${esc(t('thGrowth'))}</th><th class="r">EV ✓</th><th class="r">${esc(t('thRisk'))}</th><th>${esc(t('thArch'))}</th><th></th></tr></thead>
       <tbody>${rk.map((p, i) => {
-        const a = analyze(p);
-        const meta = workshop ? astroMeta(p.birthDate) : null;
+        const a = analyzeDeep(p.ledger);
         const g = (p.capital - START_CAPITAL) / START_CAPITAL * 100;
         return `<tr><td class="gold" style="font-weight:900">${i + 1}</td><td style="font-weight:800">${esc(p.name)}</td>
           <td class="r" style="font-weight:900">${fmt(p.capital)}</td><td class="r ${g >= 0 ? 'pos' : 'neg'}">${g >= 0 ? '+' : ''}${g.toFixed(1)}%</td>
-          <td class="r">${a.avgRisk.toFixed(1)}%</td><td class="r">${a.insRate === null ? '—' : Math.round(a.insRate) + '%'}</td>
-          <td><span class="arch" style="background:${ARCH[a.key].color}22;color:${ARCH[a.key].color};border:1px solid ${ARCH[a.key].color}66">${esc(archName(a.key))}</span><div class="muted" style="font-size:12px;margin-top:3px">${esc(archDesc(a.key))}</div></td>
-          ${workshop ? `<td class="muted" style="font-size:12px">${meta ? esc(meta.yearStem + ' • ' + meta.sun) : '—'}${p.birthCity ? '<br>' + esc(p.birthCity) : ''}</td>` : ''}</tr>`;
+          <td class="r">${a.dq == null ? '—' : Math.round(a.dq) + '%'}</td><td class="r">${(a.avgStake || 0).toFixed(1)}%</td>
+          <td><span class="arch" style="background:${ARCH[a.key].color}22;color:${ARCH[a.key].color};border:1px solid ${ARCH[a.key].color}66">${esc(archName(a.key))}</span></td>
+          <td><button class="btn btn-ghost" style="padding:7px 12px;white-space:nowrap" onclick="openPlayerDetail('${esc(p.uid)}')">🧠 ${esc(t('detail'))}${workshop ? ' + 🧭' : ''}</button></td></tr>`;
       }).join('')}</tbody></table>
     </div>
+    <div id="print-area" class="print-only">${rk.map(p => playerDetailHtml(p, true)).join('')}</div>
   </div>`;
 }
 
+function playerDetailHtml(p, forPrint = false) {
+  const a = analyzeDeep(p.ledger);
+  const astro = H.settings.mode === 'workshop' ? astroProfile(p) : null;
+  return `<div class="detail ${forPrint ? 'print-page' : ''}">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+      <div class="avatar" style="width:46px;height:46px;font-size:18px;background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>
+      <div><div style="font:800 22px var(--font-head)">${esc(p.name)}</div><div class="muted" style="font-weight:800">${fmt(p.capital)} pts • ${signed(p.capital - START_CAPITAL)}</div></div>
+    </div>
+    <div class="ast-title">${esc(t('analysisTitle'))}</div>
+    ${analysisHtml(a)}
+    ${astro ? `<div class="ast-title" style="margin-top:14px">${esc(t('myAstro'))}</div>${astroHtml(astro, a.lean || 0)}` : ''}
+  </div>`;
+}
+
+function openPlayerDetail(uid) {
+  const p = H.players[uid];
+  if (!p) return;
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = `<div class="modal-card wide" onclick="event.stopPropagation()">${playerDetailHtml(p)}
+    <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-ghost" onclick="this.closest('.modal').remove()">${esc(t('close'))}</button></div></div>`;
+  m.onclick = () => m.remove();
+  document.body.appendChild(m);
+}
+
 function exportCsv() {
-  const rows = [['Rank', 'Name', 'Email', 'Final Capital', 'Growth %', 'Avg Risk %', 'Eel Protection %', 'Archetype']];
+  const rows = [['Rank', 'Name', 'Email', 'Final Capital', 'Growth %', 'Decision quality (EV) %', 'Avg Risk %', 'Longshot %', 'Conformity %', 'Median decide sec', 'Luck vs skill', 'Archetype', 'Birth date', 'Birth city']];
   ranked().forEach((p, i) => {
-    const a = analyze(p);
-    rows.push([i + 1, p.name, p.email || '', p.capital, ((p.capital - START_CAPITAL) / 10).toFixed(1), a.avgRisk.toFixed(1), a.insRate === null ? '' : Math.round(a.insRate), archName(a.key)]);
+    const a = analyzeDeep(p.ledger);
+    const { city } = splitCityTime(p.birthCity);
+    rows.push([i + 1, p.name, p.email || '', p.capital, ((p.capital - START_CAPITAL) / 10).toFixed(1), a.dq == null ? '' : Math.round(a.dq), (a.avgStake || 0).toFixed(1), Math.round(a.longshot || 0), a.conformity == null ? '' : Math.round(a.conformity), a.speed == null ? '' : a.speed, Math.round(a.luck || 0), archName(a.key), p.birthDate || '', city]);
   });
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = `Dbooming_${NET.room}.csv`;
-  a.click();
+  const el = document.createElement('a');
+  el.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+  el.download = `Dbooming_${NET.room}.csv`;
+  el.click();
 }
 
 // =====================================================================
 // Boot
 // =====================================================================
 async function hostBoot() {
+  Music.setRole('host');
   let snap = null;
   try { snap = JSON.parse(localStorage.getItem('dbooming_host_snapshot') || 'null'); } catch (e) {}
   if (snap && snap.room && snap.phase && !['LOBBY', 'ENDED'].includes(snap.phase) && Date.now() - (snap.savedAt || 0) < 6 * 3600 * 1000) {

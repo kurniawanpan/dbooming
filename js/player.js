@@ -1,10 +1,10 @@
-/* D'booming v4 — PLAYER (phone) */
+/* D'booming v6 — PLAYER (phone) */
 'use strict';
 
 const P = {
   meta: undefined, config: null, game: null, score: null, standings: [], ledger: {}, profile: undefined,
   bet: null, selected: null, showBoard: (() => { try { return localStorage.getItem('dbooming_showboard') === '1'; } catch (e) { return false; } })(),
-  animating: false, animPos: null, unsubs: [], timerInt: null, lastRoundKey: null, lastPhase: null, pushTimer: null
+  animating: false, animPos: null, unsubs: [], timerInt: null, lastRoundKey: null, lastPhase: null, pushTimer: null, dicePrev: null
 };
 const emptyBet = () => ({ bets: {}, insurance: { BELUT_KECIL: false, BELUT_BESAR: false }, locked: false });
 P.bet = emptyBet();
@@ -12,10 +12,15 @@ P.bet = emptyBet();
 function playerBoot() {
   const params = new URLSearchParams(location.search);
   NET.room = (params.get('room') || params.get('play') || '').trim().toUpperCase() || null;
+  Music.setRole('player');
+  const layer = document.createElement('div');
+  layer.id = 'p-dice'; layer.className = 'p-dice hidden';
+  layer.innerHTML = diceHtml(86);
+  document.body.appendChild(layer);
   renderPlayer();
   if (!NET.room) return;
   const sub = (p, cb) => P.unsubs.push(NET.api.on(R(p), cb));
-  sub('meta', v => { P.meta = v; renderPlayer(); });
+  sub('meta', v => { P.meta = v; renderPlayer(); playerMood(); });
   sub('config', v => { P.config = v; renderPlayer(); });
   sub('roster/' + NET.uid, v => {
     const had = P.profile;
@@ -39,7 +44,10 @@ function playerBoot() {
 function onGame(g) {
   const prev = P.game;
   P.game = g;
+  syncPlayerDice();
+  playerMood();
   if (!g) { renderPlayer(); return; }
+  if (g.phase === 'BETTING' && g.rulesChanged && (!prev || prev.roundKey !== g.roundKey)) sfx.rulesChange();
   if (g.roundKey !== P.lastRoundKey) {
     P.lastRoundKey = g.roundKey;
     P.bet = emptyBet();
@@ -64,6 +72,27 @@ function onGame(g) {
   if (g.phase === 'REVEAL_D1' && (!prev || prev.phase !== 'REVEAL_D1')) sfx.suspense();
   renderPlayer();
 }
+function syncPlayerDice() {
+  const layer = document.getElementById('p-dice'), g = P.game;
+  if (!layer) return;
+  const ph = g ? g.phase : null;
+  const show = ['ROLLING', 'REVEAL_D1', 'MOVING'].includes(ph);
+  if (!show) { layer.classList.add('hidden'); layer.classList.remove('fade'); P.dicePrev = ph; return; }
+  layer.classList.remove('hidden');
+  diceSync(layer, ph, g.die1, g.die2, P.dicePrev);
+  if (ph === 'MOVING' && P.dicePrev !== 'MOVING') setTimeout(() => { if (P.game && P.game.phase === 'MOVING') layer.classList.add('fade'); }, 1100);
+  if (ph !== 'MOVING') layer.classList.remove('fade');
+  P.dicePrev = ph;
+}
+
+function playerMood() {
+  const g = P.game, st = P.meta && P.meta.status;
+  if (!P.meta) { Music.play(null); return; }
+  if (st === 'lobby' || !g) { Music.play('lobby'); return; }
+  if (st === 'ended' || g.phase === 'ENDED') { Music.play('victory'); return; }
+  Music.play({ BETTING: 'tension', CLOSED: 'reveal', ROLLING: 'reveal', REVEAL_D1: 'reveal', MOVING: 'reveal', RESULT: 'victory' }[g.phase] || null);
+}
+
 function landedSfx() {
   const g = P.game;
   if (!g || g.phase !== 'RESULT') return;
@@ -74,8 +103,9 @@ function landedSfx() {
 
 // ---------------- actions ----------------
 const myCapital = () => (P.score && typeof P.score.capital === 'number') ? P.score.capital : START_CAPITAL;
-const rules = () => (P.game && P.game.rules) || { minBet: 10, maxBet: 150, chipStep: 10, maxBetsPerRound: 1 };
-const myStake = () => betTotal(P.bet.bets) + insCost(P.bet.insurance);
+const rules = () => (P.game && P.game.rules) || { minBet: 10, maxBet: 150, chipStep: 10, maxBetsPerRound: 1, insMode: (P.config && P.config.insMode) || 'percent' };
+const insPrice = id => premium(id, myCapital(), rules().insMode);
+const myStake = () => betTotal(P.bet.bets) + insCost(P.bet.insurance, myCapital(), rules().insMode);
 const canEdit = () => P.game && P.game.phase === 'BETTING' && !P.bet.locked && P.meta && P.meta.status === 'playing' && myCapital() >= rules().minBet;
 
 function pushBet() {
@@ -117,7 +147,7 @@ function pChip(delta) {
 function pIns(id) {
   if (!canEdit()) return;
   const on = !P.bet.insurance[id];
-  if (on && myStake() + CHARACTERS[id].cost > myCapital()) { toast(t('notEnough'), 'bad'); return; }
+  if (on && myStake() + insPrice(id) > myCapital()) { toast(t('notEnough'), 'bad'); return; }
   P.bet.insurance[id] = on;
   sfx.chip(); pushBet(); renderPlayer();
 }
@@ -146,7 +176,8 @@ async function pJoin() {
   if (workshop) {
     const bd = document.getElementById('j-bd').value, bc = document.getElementById('j-bc').value.trim().slice(0, 60);
     if (!bd || !bc) { toast(t('birthDate') + ' / ' + t('birthCity') + '?', 'bad'); return; }
-    data.birthDate = bd; data.birthCity = bc;
+    const bt = ((document.getElementById('j-bt') || {}).value || '').trim();
+    data.birthDate = bd; data.birthCity = (bt ? bc.replace(/\|/g, ' ').slice(0, 54) + '|' + bt : bc.replace(/\|/g, ' '));
   }
   try { await NET.api.set(R('roster/' + NET.uid), data); sfx.join(); }
   catch (e) { toast(e.code || e.message, 'bad'); }
@@ -169,7 +200,7 @@ function renderPlayer() {
   if (!P.profile) {
     // keep typed values when re-rendering the join form
     const keep = {};
-    ['j-name', 'j-email', 'j-bd', 'j-bc', 'j-room'].forEach(id => { const el = document.getElementById(id); if (el) keep[id] = el.value; });
+    ['j-name', 'j-email', 'j-bd', 'j-bt', 'j-bc', 'j-room'].forEach(id => { const el = document.getElementById(id); if (el) keep[id] = el.value; });
     root.innerHTML = joinHtml();
     Object.entries(keep).forEach(([id, v]) => { const el = document.getElementById(id); if (el && v) el.value = v; });
     if (focusId && document.getElementById(focusId)) document.getElementById(focusId).focus();
@@ -211,7 +242,8 @@ function joinHtml() {
           <div class="field"><label>${esc(t('yourName'))}</label><input id="j-name" maxlength="40" autocomplete="nickname" placeholder="${esc(t('namePh'))}" onkeydown="if(event.key==='Enter')pJoin()"></div>
           ${workshop ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div class="field"><label>${esc(t('birthDate'))} *</label><input id="j-bd" type="date"></div>
-            <div class="field"><label>${esc(t('birthCity'))} *</label><input id="j-bc" maxlength="60"></div></div>
+            <div class="field"><label>${esc(t('birthTime'))}</label><input id="j-bt" type="time"></div></div>
+            <div class="field"><label>${esc(t('birthCity'))} *</label><input id="j-bc" maxlength="54" placeholder="Denpasar"></div>
             <div class="field"><label>${esc(t('email'))}</label><input id="j-email" type="email" maxlength="80"></div>` : ''}
           <button class="btn btn-teal btn-block btn-xl" onclick="pJoin()">${esc(t('joinBtn'))}</button>`
         : `
@@ -232,6 +264,7 @@ function headerHtml() {
       <div style="min-width:0"><div class="p-name">${esc(P.profile.name)}</div><div class="p-meta">${esc(sub)}</div></div>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
+      <button class="icon-btn" title="${esc(t('music'))}" onclick="Music.toggle(); this.style.opacity = Music.enabled ? 1 : .4" style="opacity:${Music.enabled ? 1 : 0.4}">🎵</button>
       ${fsButton()}
       <div class="p-cap"><div class="p-meta">${esc(t('capital'))}</div><div class="num">${fmt(cap)}</div></div>
     </div></div></div>`;
@@ -258,7 +291,7 @@ function bodyHtml() {
   let main = '';
   if (g.phase === 'BETTING' && myCapital() < rules().minBet) main += `<div class="outcome lose"><p style="font-weight:800">${esc(t('brokeMsg'))}</p></div>`;
   else if (g.phase === 'BETTING') main += bettingHtml();
-  else if (g.phase === 'CLOSED' || g.phase === 'REVEAL_D1' || g.phase === 'MOVING' || P.animating) main += choiceSummary();
+  else if (['CLOSED', 'ROLLING', 'REVEAL_D1', 'MOVING'].includes(g.phase) || P.animating) main += choiceSummary();
   else if (g.phase === 'RESULT') main += resultHtml();
   main += standingsHtml() + historyHtml();
   // phone: one column • tablet/landscape: board left, decisions right
@@ -269,9 +302,14 @@ function bodyHtml() {
 
 function phaseBanner() {
   const g = P.game;
-  if (g.phase === 'BETTING') return `<div class="phase-banner betting"><span>● ${esc(P.bet.locked ? t('locked') : t('phBetting'))}</span><span class="t" id="p-timer"></span></div>`;
+  if (g.phase === 'BETTING') {
+    const r = rules();
+    return (g.rulesChanged ? `<div class="rules-banner small">${esc(t('rulesChanged'))}<small>${esc(t('rulesNow', { min: r.minBet, max: r.maxBet, s: r.maxBetsPerRound }))}</small></div>` : '') +
+      `<div class="phase-banner betting"><span>● ${esc(P.bet.locked ? t('locked') : t('phBetting'))}</span><span class="t" id="p-timer"></span></div>`;
+  }
+  if (g.phase === 'ROLLING') return `<div class="phase-banner closed"><span>🎲 ${esc(t('phRolling'))}…</span><span>🔒</span></div>`;
   if (g.phase === 'CLOSED') return `<div class="phase-banner closed"><span>🔒 ${esc(t('betsClosed'))}</span><span>🎲 …</span></div>`;
-  if (g.phase === 'REVEAL_D1') return `<div class="phase-banner closed"><span>🎲 ${esc(t('die1Is', { d: g.die1 }))}</span><span class="die roll" style="width:40px;height:40px;font-size:22px">?</span></div>`;
+  if (g.phase === 'REVEAL_D1') return `<div class="phase-banner closed"><span>🎲 ${esc(t('die1Is', { d: g.die1 }))}</span><span>🎲 ?</span></div>`;
   if (g.phase === 'MOVING' || P.animating) return `<div class="phase-banner closed"><span>🎲 ${g.die1} + ${g.die2} = <b>${g.die1 + g.die2}</b></span><span>${esc(t('phMoving'))}…</span></div>`;
   return `<div class="phase-banner result"><span>${esc(t('phResult'))} • ${esc(t('round'))} ${g.round}</span><span>🎲 ${g.die1}+${g.die2}=${(g.die1 || 0) + (g.die2 || 0)}</span></div>`;
 }
@@ -306,7 +344,7 @@ function bettingHtml() {
         <div style="min-width:0"><div class="nm">${esc(charName(e.c))}</div>
           <div class="steps">${e.steps.map(s => `<span class="step">${s}</span>`).join('')}${showProb ? `<span class="muted" style="font-size:12px;font-weight:800;margin-left:4px">${(e.prob * 100).toFixed(1)}%</span>` : ''}</div>
           <div class="info">${esc(t('insInfo', { u: Math.round(e.char.uninsuredLoss * 100), i: Math.round(e.char.insuredLoss * 100) }))}</div></div>
-        <span class="ins-toggle">${esc(on ? t('insured') : t('buyIns', { c: e.char.cost }))}</span>
+        <span class="ins-toggle">${esc(on ? t('insured') : t('buyIns', { c: insPrice(e.c) }))}</span>
       </button>`;
     }).join('');
   }
@@ -327,7 +365,7 @@ function choiceSummary() {
       return `<div class="lrow"><span style="display:flex;align-items:center;gap:8px"><img class="art" src="${artSrc(c)}" style="width:44px;height:44px">${esc(charName(c))} ×${CHARACTERS[c].leverage}</span>
         <span style="text-align:right"><b class="gold">${fmt(amt)}</b>${g.phase === 'REVEAL_D1' ? `<div style="font-size:12px;font-weight:900" class="${alive ? 'pos' : 'neg'}">${esc(alive ? t('stillPossible') : t('impossible'))}</div>` : ''}</span></div>`;
     }).join('')}
-    ${insList.map(c => `<div class="lrow"><span>🛡 ${esc(charName(c))}</span><b>${CHARACTERS[c].cost}</b></div>`).join('')}
+    ${insList.map(c => `<div class="lrow"><span>🛡 ${esc(charName(c))}</span><b>${fmt(insPrice(c))}</b></div>`).join('')}
   </div>`;
 }
 
@@ -356,7 +394,19 @@ function endedHtml() {
       <div style="font-weight:800">${esc(t('finalRank'))}: <span class="gold">#${myRank || '—'}</span></div>
       ${fin && ARCH[fin.arch] ? `<div style="margin-top:10px"><span class="arch" style="background:${ARCH[fin.arch].color}22;color:${ARCH[fin.arch].color};border:1px solid ${ARCH[fin.arch].color}66;font-size:14px">${esc(archName(fin.arch))}</span>
         <p class="muted" style="font-weight:700">${esc(archDesc(fin.arch))}</p></div>` : ''}
-    </div>` + standingsHtml() + historyHtml(true);
+    </div>` + endAnalysisHtml() + standingsHtml() + historyHtml(true);
+}
+
+function endAnalysisHtml() {
+  const rows = Object.values(P.ledger || {}).filter(r => r && typeof r === 'object').sort((a, b) => a.round - b.round);
+  if (!rows.length) return '';
+  const a = analyzeDeep(rows);
+  let html = `<details class="card list-card fold" open><summary>${esc(t('myAnalysis'))}</summary><div style="padding-top:8px">${analysisHtml(a)}</div></details>`;
+  if (P.config && P.config.mode === 'workshop' && P.profile && P.profile.birthDate) {
+    const astro = astroProfile(P.profile);
+    if (astro) html += `<details class="card list-card fold"><summary>${esc(t('myAstro'))}</summary><div style="padding-top:8px">${astroHtml(astro, a.lean || 0)}</div></details>`;
+  }
+  return html;
 }
 
 function standingsHtml() {
@@ -412,6 +462,8 @@ function tickPlayerTimer() {
   const left = Math.max(0, Math.ceil((g.timerEndsAt - NET.api.serverNow()) / 1000));
   el.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
   el.style.color = left <= 5 ? 'var(--coral)' : '';
+  const total = Math.max(1, (g.timerEndsAt - (g.roundStartAt || g.timerEndsAt - 45000)) / 1000);
+  Music.setIntensity(1 - left / total);
 }
 
 function drawPlayerBoard() {

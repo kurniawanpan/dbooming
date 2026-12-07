@@ -116,7 +116,24 @@ const T = {
   lateClosed: ['Permainan sudah dimulai. Room ini dikunci untuk peserta baru — tunggu sesi berikutnya.', 'The game has already started. This room is closed to new players — wait for the next session.'],
   lateRejected: ['{n} mencoba bergabung, tetapi room sudah dikunci', '{n} tried to join, but the room is locked'],
   iosTip: ['Tips iPhone: ketuk Bagikan → "Tambahkan ke Layar Utama" agar tampil layar penuh.', 'iPhone tip: tap Share → "Add to Home Screen" for full screen.'],
-  roomLocked: ['🔒 Room dikunci selama permainan', '🔒 Room locked during the game']
+  roomLocked: ['🔒 Room dikunci selama permainan', '🔒 Room locked during the game'],
+  phRolling: ['Dadu dilempar', 'Dice rolling'],
+  rulesChanged: ['⚡ Aturan meja berubah!', '⚡ Table rules changed!'],
+  rulesNow: ['Min {min} • Maks {max} • {s} hewan/ronde', 'Min {min} • Max {max} • {s} animal(s)/round'],
+  insMode: ['Biaya asuransi', 'Insurance price'], insPercent: ['% modal (3% / 5%)', '% of capital (3% / 5%)'], insFixed: ['Tetap 30 / 50 (aturan asli)', 'Fixed 30 / 50 (original)'],
+  schedule: ['Jadwal aturan meja per ronde', 'Table-rule schedule by round'], fromRound: ['Mulai ronde', 'From round'],
+  addStage: ['+ Tahap', '+ Stage'], preset3: ['Preset 3 babak', '3-stage preset'],
+  scheduleHint: ['Aturan berganti otomatis di ronde yang ditentukan — proyektor & HP memberi pengumuman.', 'Rules switch automatically at the set rounds — projector & phones announce it.'],
+  music: ['Musik', 'Music'],
+  showProbFull: ['Tampilkan peluang & EV di HP', 'Show odds & EV on phones'],
+  showProbHint: ['Peluang (%) dan nilai harapan (EV) per 100 poin di setiap kartu hewan.', 'Probability (%) and expected value (EV) per 100 pts on each animal card.'],
+  trendTitle: ['📊 Papan Tren', '📊 Trend Board'], rounds: ['ronde', 'rounds'],
+  hits: ['Hewan yang keluar', 'Animals landed'], totals: ['Total dadu', 'Dice totals'], expected: ['harapan', 'expected'],
+  small: ['Kecil 2–6', 'Low 2–6'], seven: ['Tujuh', 'Seven'], bigT: ['Besar 8–12', 'High 8–12'],
+  fallacy: ['Setiap lemparan dadu independen — tren masa lalu tidak mengubah peluang ronde berikutnya.', 'Every roll is independent — past trends do not change the next round\'s odds.'],
+  detail: ['Analisis', 'Analysis'], printAll: ['Cetak laporan', 'Print report'], analysisTitle: ['🧠 Analisis keputusan', '🧠 Decision analysis'],
+  birthTime: ['Jam lahir (opsional)', 'Birth time (optional)'], close: ['Tutup', 'Close'],
+  myAnalysis: ['🧠 Analisis keputusanmu', '🧠 Your decision analysis'], myAstro: ['🧭 BaZi & Astrologi', '🧭 BaZi & Astrology']
 };
 function t(key, vars) {
   const e = T[key];
@@ -163,7 +180,7 @@ function noteText(n) {
 let SOUND = (() => { try { return localStorage.getItem('dbooming_sound') !== 'off'; } catch (e) { return true; } })();
 let audioCtx = null;
 function tone(freq, type = 'sine', dur = 0.1, vol = 0.08, delay = 0) {
-  if (!SOUND) return;
+  if (!SOUND || (!audioCtx && navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const t0 = audioCtx.currentTime + delay;
@@ -185,8 +202,25 @@ const sfx = {
   hop: i => tone(520 + i * 25, 'triangle', 0.05, 0.06),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 'triangle', i === 3 ? 0.3 : 0.14, 0.12, i * 0.1)),
   eel: () => { tone(220, 'sawtooth', 0.25, 0.12); tone(165, 'sawtooth', 0.45, 0.12, 0.2); },
-  tick: () => tone(1400, 'square', 0.03, 0.03)
+  tick: () => tone(1400, 'square', 0.03, 0.03),
+  rattle: () => { for (let i = 0; i < 9; i++) noiseHit(0.035, 2600 + Math.random() * 2400, 0.05 + Math.random() * 0.05, i * 0.13 + Math.random() * 0.05); },
+  clack: () => { noiseHit(0.09, 1800, 0.25); tone(180, 'sine', 0.08, 0.12); },
+  diceSting: () => { [392, 523, 659].forEach((f, i) => tone(f, 'triangle', 0.25, 0.09, i * 0.05)); },
+  rulesChange: () => [880, 660, 880, 1175].forEach((f, i) => tone(f, 'square', 0.1, 0.05, i * 0.09))
 };
+function noiseHit(dur, freq, vol, delay = 0) {
+  if (!SOUND || (!audioCtx && navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = audioCtx.currentTime + delay;
+    const len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+    src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2; g.gain.value = vol;
+    src.connect(f).connect(g).connect(audioCtx.destination); src.start(t0);
+  } catch (e) {}
+}
 // ---------------- full screen ----------------
 const fsSupported = () => Boolean(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 const isFullscreen = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
