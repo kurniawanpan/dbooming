@@ -43,6 +43,16 @@ function rpCard(label, valueTxt, frac, note, tone = '') {
 }
 
 // ---------- key rounds: what happened + a gentle, hedged "maybe why" ----------
+// small, factual context from that round (time taken, the crowd, stated confidence)
+function momentContext(r) {
+  const bits = [];
+  if (r.decideSec != null && r.decideSec < 5) bits.push(fill(LX('Keputusannya diambil dalam {s} detik.', 'It was decided in {s} seconds.'), { s: Math.round(r.decideSec) }));
+  else if (r.decideSec != null && r.decideSec > 30) bits.push(fill(LX('Butuh {s} detik untuk memutuskan — tampak ditimbang lama.', 'It took {s} seconds to decide — clearly weighed.'), { s: Math.round(r.decideSec) }));
+  if (r.popular && r.bets && r.bets[r.popular]) bits.push(LX('Pilihannya sama dengan pilihan terbanyak di kelas.', 'It matched the most popular pick in the room.'));
+  if (r.conf != null && betTotal(r.bets) > 0) bits.push(fill(LX('Rasa yakin saat itu {c}%.', 'Confidence at the time: {c}%.'), { c: r.conf }));
+  return bits.length ? ' ' + bits.slice(0, 2).join(' ') : '';
+}
+
 function keyMoments(rows) {
   const out = [];
   const add = (r, kind, what, why) => { if (!out.some(m => m.round === r.round)) out.push({ round: r.round, kind, what, why }); };
@@ -60,15 +70,15 @@ function keyMoments(rows) {
     else if (stakeOf(worst) >= 25) why = LX(`Taruhan ronde ini cukup besar (${Math.round(stakeOf(worst))}% modal). Mungkin sedang ingin cepat mengejar hasil.`, `The stake was large this round (${Math.round(stakeOf(worst))}% of capital). Perhaps there was a wish to catch up quickly.`);
     else if (Object.keys(worst.bets || {}).some(c => CHARACTERS[c].leverage >= 10)) why = LX('Memilih pengali besar yang jarang muncul — hadiahnya memang menggoda.', 'Picked a big multiplier that rarely lands — the prize is tempting.');
     else why = LX('Dadu sedang tidak berpihak. Kalah sesekali itu normal, yang penting besar taruhannya terkendali.', 'The dice did not cooperate. Losing sometimes is normal; what matters is keeping the stake under control.');
-    add(worst, 'down', fill(LX('{b}. Pion berhenti di {a} ({d}). Hasil {n}.', '{b}. The pawn stopped on {a} ({d}). Result {n}.'), { b: betTxt(worst), a: charName(worst.c), d: dice(worst), n: signed(worst.net) }), why);
+    add(worst, 'down', fill(LX('{b}. Pion berhenti di {a} ({d}). Hasil {n}.', '{b}. The pawn stopped on {a} ({d}). Result {n}.'), { b: betTxt(worst), a: charName(worst.c), d: dice(worst), n: signed(worst.net) }), why + momentContext(worst));
   }
   // biggest gain
   const best = [...played].sort((a, b) => b.net - a.net)[0];
   if (best && best.net > 0) {
     const goodCall = (best.expNet ?? 0) >= (best.expPass ?? 0);
     add(best, 'up', fill(LX('{b}. Pion berhenti di {a} ({d}). Hasil {n}.', '{b}. The pawn stopped on {a} ({d}). Result {n}.'), { b: betTxt(best), a: charName(best.c), d: dice(best), n: signed(best.net) }),
-      goodCall ? LX('Pilihan ini memang punya peluang dan hadiah yang seimbang — keputusan dan hasil sejalan.', 'This choice had a good balance of chance and prize — decision and result matched.')
-               : LX('Hasilnya bagus, walau secara hitungan peluangnya kecil — ada peran keberuntungan di sini.', 'A good result, although the odds were low — luck played a part here.'));
+      (goodCall ? LX('Pilihan ini memang punya peluang dan hadiah yang seimbang — keputusan dan hasil sejalan.', 'This choice had a good balance of chance and prize — decision and result matched.')
+               : LX('Hasilnya bagus, walau secara hitungan peluangnya kecil — ada peran keberuntungan di sini.', 'A good result, although the odds were low — luck played a part here.')) + momentContext(best));
   }
   // stake jump right after a loss
   for (let i = 1; i < rows.length; i++) {
@@ -175,6 +185,8 @@ function insightReport(rowsIn, opts = {}) {
   const growth = (endW - START_CAPITAL) / START_CAPITAL * 100;
   const bankUsed = rows.some(r => r.save || r.borrow || r.savings || r.loanBal);
   const moments = keyMoments(rows);
+  const pr = personalReview(rows, a, audience, opts.topic);
+  const story = txt => txt ? `<div class="rp-story">${esc(txt)}</div>` : '';
 
   // favourite asset by points
   const by = {};
@@ -236,9 +248,9 @@ function insightReport(rowsIn, opts = {}) {
 
     <div class="rp-sec"><div class="rp-h">💰 ${LX('Keuangan', 'Financial')}</div>
       <div class="rp-chart">${wealthChartSvg(rows, marks)}<div class="rp-note">${esc(LX('Garis emas = kekayaan setelah tiap ronde. Titik hijau naik, merah turun. Titik bercincin = momen penting di bawah.', 'Gold line = wealth after each round. Green dots went up, red went down. Ringed dots = key moments below.'))}</div></div>
-      <div class="rp-grid">${fin}</div></div>
-    <div class="rp-sec"><div class="rp-h">🧠 ${LX('Keputusan', 'Decision')}</div><div class="rp-grid">${dec}</div></div>
-    <div class="rp-sec"><div class="rp-h">🛡 ${LX('Risiko', 'Risk')}</div><div class="rp-grid">${risk}</div></div>
+      <div class="rp-grid">${fin}</div>${story(pr.finance)}</div>
+    <div class="rp-sec"><div class="rp-h">🧠 ${LX('Pengambilan keputusan', 'Decision making')}</div><div class="rp-grid">${dec}</div>${story(pr.decision)}</div>
+    <div class="rp-sec"><div class="rp-h">🛡 ${LX('Manajemen risiko', 'Risk management')}</div><div class="rp-grid">${risk}</div>${story(pr.risk)}</div>
 
     ${moments.length ? `<div class="rp-sec"><div class="rp-h">🔦 ${LX('Momen penting', 'Key moments')}</div>
       <div class="km-list">${moments.map(m => `<div class="km ${m.kind}"><div class="km-r">${KM[m.kind]}<b>R${m.round}</b></div>
@@ -249,9 +261,11 @@ function insightReport(rowsIn, opts = {}) {
       ${a.blind.length ? `<div><div class="rp-h small gold">🔄 ${LX('Pola yang terlihat', 'Patterns we noticed')}</div><ul>${a.blind.map(x => `<li>${esc(obsText(x))}</li>`).join('')}</ul></div>` : ''}
     </div>
 
-    <div class="rp-sec"><div class="rp-h">💬 ${LX('Pertanyaan refleksi', 'Reflection questions')}</div><ol class="rp-q">${reflectionQs(a, audience).map(q => `<li>${esc(q)}</li>`).join('')}</ol></div>
-    <div class="rp-guide"><b>${kids ? '👨‍👩‍👧 ' + LX('Untuk guru & orang tua', 'For teachers & parents') : '🧭 ' + LX('Untuk fasilitator & refleksi pribadi', 'For facilitators & self-reflection')}</b>
-      <ul>${guideTips(a, audience).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    <div class="rp-sec"><div class="rp-h">💬 ${LX('Pertanyaan refleksi', 'Reflection questions')} <span class="rp-topic">${topicIcon(pr.topic)} ${esc(topicLabel(pr.topic, audience))}</span></div>
+      ${opts.topicPicker ? `<div class="topic-pick"><span>${esc(LX('Hubungkan refleksiku dengan:', 'Connect my reflection to:'))}</span>${TOPICS.map(k => `<button class="opt ${k === pr.topic ? 'on' : ''}" onclick="pTopic('${k}')">${topicIcon(k)} ${esc(topicLabel(k, audience))}</button>`).join('')}</div>` : ''}
+      <ol class="rp-q">${pr.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ol></div>
+    <div class="rp-guide"><b>${kids ? '🌱 ' + LX('Langkah kecil untukmu (bisa dibahas dengan guru & orang tua)', 'Small steps for you (to discuss with teachers & parents)') : '🧭 ' + LX('Langkah kecil & refleksi pribadi', 'Small steps & self-reflection')}</b>
+      <ul>${pr.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
     <div class="muted" style="font-size:11px;margin-top:8px">${LX('Catatan ini dibuat dari pilihan-pilihan selama permainan untuk bahan refleksi — bukan penilaian kepribadian, psikologis, atau nasihat keuangan.', 'This is generated from in-game choices as material for reflection — not a personality, psychological or financial assessment.')}</div>
   </div>`;
 }

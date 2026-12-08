@@ -124,7 +124,7 @@ const Music = (() => {
   // ---- optional audio files per mood ----
   const FILES = {};
   let fileMood = null;
-  ['lobby', 'tension', 'reveal', 'victory'].forEach(md => {
+  ['lobby', 'tension', 'reveal', 'result', 'victory'].forEach(md => {
     fetch(`assets/music/${md}.mp3`, { method: 'HEAD' }).then(r => {
       if (!r.ok || !/audio|mpeg|octet/.test(r.headers.get('content-type') || 'audio')) return;
       const a = new Audio(`assets/music/${md}.mp3`); a.loop = true; a.preload = 'auto'; a.volume = 0;
@@ -154,6 +154,7 @@ const Music = (() => {
       return;
     }
     stopFiles(null);
+    if (m === 'result') m = 'victory'; // no file → procedural fallback
     if (!ensure()) return;
     if (ctx.state === 'suspended') { ctx.resume().catch(() => {}); if (ctx.state === 'suspended') return; }
     if (mood === m) return;

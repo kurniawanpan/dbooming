@@ -806,3 +806,84 @@ html[data-mode="player"] body { padding-left: env(safe-area-inset-left); padding
 .adm-sub a { color: var(--teal); }
 .adm-act .btn { white-space: nowrap; }
 @media (max-width: 760px) { .gate-grid { grid-template-columns: 1fr; } .admin-stats { grid-template-columns: 1fr; } }
+
+/* =====================================================================
+   v11 — lobby layout, tooltips, trial rounds, live bets, podium
+   ===================================================================== */
+.lobby-left { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.lobby-right { min-width: 0; }
+.lobby-right .settings { margin-top: 0; }
+.lobby-players-card .player-chips { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-height: 38vh; overflow-y: auto; padding-right: 4px; min-height: 90px; }
+.set-hint { font-size: 12px; font-weight: 700; margin-top: 6px; }
+.trial-set { background: rgba(46,230,197,0.07); border: 1px dashed rgba(46,230,197,0.45); border-radius: 14px; padding: 10px; }
+.tip-float { position: fixed; z-index: 9999; pointer-events: none; opacity: 0; transition: opacity .12s; background: #0b1c3a; color: var(--text); border: 1px solid var(--gold); border-radius: 12px; padding: 9px 12px; font-size: 13px; font-weight: 700; line-height: 1.4; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.sched-row.head span[data-tip] { cursor: help; }
+.howto { margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.howto-step { display: flex; gap: 12px; align-items: flex-start; }
+.howto-n { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 800 18px var(--font-head); background: var(--gold); color: #241500; }
+.howto-h { font: 800 17px/1.2 var(--font-head); }
+.howto-d { font-size: 13.5px; font-weight: 700; color: var(--muted); margin-top: 3px; line-height: 1.45; }
+.howto-art { display: flex; gap: 6px; margin-top: 6px; }
+.howto-art img { width: 40px; height: 40px; object-fit: contain; }
+.howto-goal { font-size: 13.5px; font-weight: 800; padding: 10px 12px; border-radius: 12px; background: rgba(255,200,61,0.10); border: 1px solid rgba(255,200,61,0.35); }
+.howto-trial { font-size: 13.5px; font-weight: 800; padding: 10px 12px; border-radius: 12px; background: rgba(46,230,197,0.10); border: 1px solid rgba(46,230,197,0.4); }
+.bchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.bchip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 2px 3px; border-radius: 999px; font-size: 12px; font-weight: 900; color: var(--gold); background: rgba(255,200,61,0.12); border: 1px solid rgba(255,200,61,0.35); }
+.bchip img { width: 20px; height: 20px; object-fit: contain; }
+.bchip.ins { color: var(--teal); background: rgba(46,230,197,0.12); border-color: rgba(46,230,197,0.4); padding-left: 6px; }
+.bchip.bank { color: var(--sky); background: rgba(76,195,255,0.12); border-color: rgba(76,195,255,0.4); padding-left: 7px; }
+.bchip.loan { color: var(--coral); background: rgba(255,107,107,0.12); border-color: rgba(255,107,107,0.4); padding-left: 7px; }
+.bchip.pass { color: var(--muted); background: rgba(255,255,255,0.06); border-color: var(--line); padding-left: 7px; }
+.brief-card, .lesson-card { background: linear-gradient(160deg, rgba(12,30,60,0.96), rgba(8,22,44,0.96)); border: 2px solid var(--teal); border-radius: 22px; padding: 22px 26px; box-shadow: 0 20px 50px rgba(0,0,0,.55); max-width: 760px; margin: 0 auto; animation: pop .35s ease; pointer-events: auto; }
+.lesson-card { border-color: var(--gold); margin-top: 10px; }
+.brief-card.small, .lesson-card.small { padding: 16px; border-radius: 18px; max-width: none; box-shadow: none; }
+.brief-k { font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: .6px; color: var(--teal); }
+.lesson-card .brief-k { color: var(--gold); }
+.brief-t { font: 800 30px/1.15 var(--font-head); margin: 6px 0 10px; }
+.brief-card.small .brief-t { font-size: 21px; }
+.brief-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 18px; font-weight: 700; line-height: 1.4; }
+.brief-card.small .brief-list, .lesson-card.small .brief-list { font-size: 14.5px; }
+.lesson-tab { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 15px; font-weight: 800; }
+.lesson-tab th { font-size: 11px; color: var(--muted); text-transform: uppercase; text-align: left; padding: 4px 6px; }
+.lesson-tab td { padding: 5px 6px; border-top: 1px solid rgba(255,255,255,.07); }
+.lesson-tab td img { width: 26px; height: 26px; vertical-align: middle; object-fit: contain; }
+.lesson-tab tr.hit td { background: rgba(255,200,61,.14); }
+.lesson-vs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.lesson-vs > div { border-radius: 14px; padding: 12px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.lesson-vs .ok { background: rgba(46,230,197,.12); border: 1px solid rgba(46,230,197,.45); }
+.lesson-vs .bad { background: rgba(255,107,107,.12); border: 1px solid rgba(255,107,107,.45); }
+.lesson-vs b { font: 800 26px var(--font-head); }
+.lesson-vs span { font-size: 13px; font-weight: 800; color: var(--muted); }
+.lesson-vs em { font-style: normal; font: 800 24px var(--font-head); }
+.lesson-vs .ok em { color: var(--teal); } .lesson-vs .bad em { color: var(--coral); }
+.round-box.trial .lbl { color: var(--teal); }
+.phase-banner.trial { background: rgba(46,230,197,.14); border: 1px solid rgba(46,230,197,.45); color: var(--teal); }
+.podium3 { display: grid; grid-template-columns: repeat(3, minmax(0, 260px)); justify-content: center; align-items: end; gap: 14px; margin: 14px auto 22px; }
+.pod3 { display: flex; flex-direction: column; align-items: stretch; text-align: center; }
+.pod3-who { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0 6px 10px; }
+.pod3 .avatar { width: 58px; height: 58px; font-size: 22px; }
+.pod3.p1 .avatar { width: 76px; height: 76px; font-size: 28px; box-shadow: 0 0 0 4px var(--gold), 0 0 30px rgba(255,200,61,.6); }
+.pod3-name { font: 800 20px/1.1 var(--font-head); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pod3-val { font: 800 26px/1 var(--font-head); color: var(--gold); }
+.pod3-d { font-size: 13px; font-weight: 900; }
+.pod3-step { border-radius: 16px 16px 0 0; display: grid; place-items: center; font: 800 44px var(--font-head); color: rgba(36,21,0,.75); background: linear-gradient(180deg, #c9a24a, #7a5a1c); }
+.pod3.p1 .pod3-step { height: 140px; background: linear-gradient(180deg, #ffe08a, #d6ae54 60%, #8a6420); }
+.pod3.p2 .pod3-step { height: 100px; background: linear-gradient(180deg, #eef3fb, #aab7c9 60%, #5d6b80); }
+.pod3.p3 .pod3-step { height: 72px; background: linear-gradient(180deg, #f0b884, #c8834a 60%, #6e4122); }
+.pod3.empty .pod3-step { opacity: .25; }
+.pod3.p1 .medal { font-size: 46px; }
+.podium3.small { gap: 8px; margin: 4px auto 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.podium3.small .pod3-name { font-size: 14px; } .podium3.small .pod3-val { font-size: 18px; }
+.podium3.small .avatar { width: 40px; height: 40px; font-size: 16px; } .podium3.small .pod3.p1 .avatar { width: 50px; height: 50px; }
+.podium3.small .pod3.p1 .pod3-step { height: 80px; } .podium3.small .pod3.p2 .pod3-step { height: 58px; } .podium3.small .pod3.p3 .pod3-step { height: 42px; }
+.podium3.small .pod3-step { font-size: 26px; } .podium3.small .medal { font-size: 26px; }
+@media print { .podium3 { display: none; } }
+.rp-story { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,0.045); border-left: 4px solid var(--gold); font-size: 14.5px; font-weight: 700; line-height: 1.6; }
+.rp-topic { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 900; background: rgba(46,230,197,.14); color: var(--teal); border: 1px solid rgba(46,230,197,.4); vertical-align: middle; }
+.topic-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 10px; }
+.topic-pick > span { font-size: 12px; font-weight: 800; color: var(--muted); margin-right: 4px; }
+.topic-pick .opt { padding: 7px 10px; font-size: 13px; }
+.topic-pick.big .opt { padding: 11px 14px; font-size: 15px; flex: 1 1 140px; }
+.topic-card { border: 2px solid var(--teal); }
+@media print { .topic-pick { display: none; } .rp-story { background: #f6f6f6; color: #111; } }
+.brief-card.small, .lesson-card.small { animation: none; }

@@ -47,6 +47,7 @@
             "birthCity": { ".validate": "newData.isString() && newData.val().length <= 60" },
             "joinedAt":  { ".validate": "newData.isNumber()" },
             "team":      { ".validate": "newData.isString() && newData.val().length <= 120" },
+            "topic":     { ".validate": "newData.isString() && newData.val().length <= 12" },
             "$other":    { ".validate": false }
           }
         },

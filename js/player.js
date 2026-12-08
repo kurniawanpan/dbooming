@@ -18,7 +18,13 @@ function playerBoot() {
   layer.innerHTML = diceHtml(86);
   document.body.appendChild(layer);
   renderPlayer();
-  if (!NET.room) return;
+  if (NET.room) pConnect();
+}
+
+// Subscribe to a room (from the QR link, or right after "Find room" — no page reload)
+function pConnect() {
+  P.unsubs.forEach(u => { try { u(); } catch (e) {} });
+  P.unsubs = []; P.meta = undefined; P.config = null; P.game = null; P.profile = undefined;
   const sub = (p, cb) => P.unsubs.push(NET.api.on(R(p), cb));
   sub('meta', v => { P.meta = v; renderPlayer(); playerMood(); });
   sub('config', v => { P.config = v; renderPlayer(); });
@@ -33,6 +39,8 @@ function playerBoot() {
   sub('scores/' + NET.uid, v => { P.score = v; renderPlayer(); });
   sub('standings', v => { P.standings = Array.isArray(v) ? v.filter(Boolean) : (v ? Object.values(v) : []); renderPlayer(); });
   sub('ledger/' + NET.uid, v => { P.ledger = v || {}; renderPlayer(); });
+  if (P.booted) return;
+  P.booted = true;
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && P.profile) NET.api.set(R('presence/' + NET.uid), true);
   });
@@ -90,7 +98,7 @@ function playerMood() {
   if (!P.meta) { Music.play(null); return; }
   if (st === 'lobby' || !g) { Music.play('lobby'); return; }
   if (st === 'ended' || g.phase === 'ENDED') { Music.play('victory'); return; }
-  Music.play({ BETTING: 'tension', CLOSED: 'reveal', ROLLING: 'reveal', REVEAL_D1: 'reveal', MOVING: 'reveal', RESULT: 'victory' }[g.phase] || null);
+  Music.play({ BRIEF: 'lobby', BETTING: 'tension', CLOSED: 'reveal', ROLLING: 'reveal', REVEAL_D1: 'reveal', MOVING: 'reveal', RESULT: 'result' }[g.phase] || null);
 }
 
 function landedSfx() {
@@ -113,7 +121,7 @@ const insPrice = id => premium(id, cashNow(), rules().insMode, insMult(rules()))
 const myStake = () => betTotal(P.bet.bets) + insCost(P.bet.insurance, cashNow(), rules().insMode, insMult(rules()));
 const canAct = () => myCapital() >= rules().minBet || (bankOn() && (mySavings() > 0 || myLoan() < (rules().maxLoan || 0)));
 const canEdit = () => P.game && P.game.phase === 'BETTING' && !P.bet.locked && P.meta && P.meta.status === 'playing' && canAct();
-const cfg = k => !P.config || P.config[k] !== false;
+const cfg = k => (P.game && P.game.trial && (k === 'showProb' || k === 'revealSteps')) || !P.config || P.config[k] !== false;
 
 function pushBet() {
   if (!P.game) return;
@@ -221,10 +229,16 @@ async function pJoin() {
 
 function pFindRoom() {
   const code = document.getElementById('j-room').value.trim().toUpperCase();
-  if (!code) return;
+  if (!code || code === 'DBM-') return;
   const u = new URL(location.href);
   u.searchParams.set('room', code); u.searchParams.set('join', '1');
-  location.href = u.toString();
+  history.replaceState(null, '', u.toString());
+  NET.room = code;
+  pConnect();
+  renderPlayer();
+  // once the room is found the name form replaces the code field — put the cursor there
+  const focus = () => { const el = document.getElementById('j-name'); if (el) el.focus(); else if (P.meta === undefined) setTimeout(focus, 200); };
+  setTimeout(focus, 200);
 }
 
 function pLang(l) { setLang(l); renderPlayer(); }
@@ -286,7 +300,7 @@ function joinHtml() {
           <button class="btn btn-teal btn-block btn-xl" onclick="pJoin()">${esc(t('joinBtn'))}</button>`
         : `
           <div class="field"><label>${esc(t('roomCode'))}</label>
-            <div style="display:flex;gap:8px"><input id="j-room" value="${esc(NET.room || 'DBM-')}" style="text-transform:uppercase;font-weight:900;letter-spacing:2px;text-align:center"><button class="btn btn-ghost" onclick="pFindRoom()">${esc(t('findRoom'))}</button></div></div>`}
+            <div style="display:flex;gap:8px"><input id="j-room" value="${esc(NET.room || 'DBM-')}" onkeydown="if(event.key==='Enter')pFindRoom()" style="text-transform:uppercase;font-weight:900;letter-spacing:2px;text-align:center"><button class="btn btn-ghost" onclick="pFindRoom()">${esc(t('findRoom'))}</button></div></div>`}
       </div>
       ${isIOS() && !isStandalone() ? `<div class="muted" style="font-size:12px;font-weight:700;text-align:center">📲 ${esc(t('iosTip'))}</div>` : ''}
     </div>`;
@@ -295,7 +309,7 @@ function joinHtml() {
 function headerHtml() {
   const g = P.game, cap = myCapital();
   const myRank = (P.standings.find(s => s.uid === NET.uid) || {}).rank;
-  const sub = g && P.meta && P.meta.status !== 'lobby' ? `${t('round')} ${g.round}/${g.maxRounds}${myRank ? ` • ${t('rank')} #${myRank}` : ''}` : NET.room;
+  const sub = g && P.meta && P.meta.status !== 'lobby' ? (g.trial ? `🎓 ${LX('Latihan', 'Practice')} ${g.trial}/3` : `${t('round')} ${g.round}/${g.maxRounds}${myRank ? ` • ${t('rank')} #${myRank}` : ''}`) : NET.room;
   return `<div class="p-top"><div class="p-top-row">
     <div style="display:flex;align-items:center;gap:10px;min-width:0">
       <div class="avatar" style="background:${avatarColor(P.profile.name)}">${esc(initials(P.profile.name))}</div>
@@ -323,10 +337,11 @@ function bodyHtml() {
       <div class="card-title" style="font-size:24px">${esc(t('youreIn'))}</div>
       <p class="muted" style="font-weight:700">${esc(t('waitHost'))}</p>
       <span class="pill gold">${esc(t('startCapital', { c: fmt(START_CAPITAL) }))}</span>
-    </div><div style="display:flex;justify-content:center">${langSeg('pLang')}</div>`;
+    </div>${howToHtml()}<div style="display:flex;justify-content:center">${langSeg('pLang')}</div>`;
   }
   if (status === 'ended' || g.phase === 'ENDED') return endedHtml();
 
+  if (g.phase === 'BRIEF') return briefHtml(g.trial, true) + standingsHtml();
   let main = '';
   if (g.phase === 'BETTING' && !canAct()) main += `<div class="outcome lose"><p style="font-weight:800">${esc(t('brokeMsg'))}</p></div>`;
   else if (g.phase === 'BETTING') main += bettingHtml();
@@ -344,13 +359,15 @@ function phaseBanner() {
   if (g.phase === 'BETTING') {
     const r = rules();
     return (r.event ? `<div class="event-banner small"><span class="eb-k">📰 ${esc(t('breaking'))}</span><b>${esc(eventTitle(r.event))}</b><small>${esc(eventDesc(r.event))}</small></div>` : '') + (g.rulesChanged ? `<div class="rules-banner small">${esc(t('rulesChanged'))}<small>${esc(t('rulesNow', { min: r.minBet, max: r.maxBet, s: r.maxBetsPerRound }))}</small></div>` : '') +
+      (g.realStart && g.round === 1 ? `<div class="rules-banner small">${esc(LX('Permainan sungguhan dimulai!', 'The real game begins!'))}<small>${esc(LX('Semua kembali ke 1.000 poin.', 'Everyone is back to 1,000 points.'))}</small></div>` : '') +
+      (g.trial ? `<div class="phase-banner trial"><span>🎓 ${esc(LX('Latihan', 'Practice'))} ${g.trial}/3 — ${esc(LX(['', 'peluang & pengali', 'asuransi', 'tabungan & pinjaman'][g.trial], ['', 'odds & multipliers', 'insurance', 'savings & loans'][g.trial]))}</span></div>` : '') +
       `<div class="phase-banner betting"><span>● ${esc(P.bet.locked ? t('locked') : t('phBetting'))}</span><span class="t" id="p-timer"></span></div>`;
   }
   if (g.phase === 'ROLLING') return `<div class="phase-banner closed"><span>🎲 ${esc(t('phRolling'))}…</span><span>🔒</span></div>`;
   if (g.phase === 'CLOSED') return `<div class="phase-banner closed"><span>🔒 ${esc(t('betsClosed'))}</span><span>🎲 …</span></div>`;
   if (g.phase === 'REVEAL_D1') return `<div class="phase-banner closed"><span>🎲 ${esc(t('die1Is', { d: g.die1 }))}</span><span>🎲 ?</span></div>`;
   if (g.phase === 'MOVING' || P.animating) return `<div class="phase-banner closed"><span>🎲 ${g.die1} + ${g.die2} = <b>${g.die1 + g.die2}</b></span><span>${esc(t('phMoving'))}…</span></div>`;
-  return `<div class="phase-banner result"><span>${esc(t('phResult'))} • ${esc(t('round'))} ${g.round}</span><span>🎲 ${g.die1}+${g.die2}=${(g.die1 || 0) + (g.die2 || 0)}</span></div>`;
+  return `<div class="phase-banner result"><span>${esc(t('phResult'))} • ${g.trial ? esc(LX('Latihan', 'Practice')) + ' ' + g.trial + '/3' : esc(t('round')) + ' ' + g.round}</span><span>🎲 ${g.die1}+${g.die2}=${(g.die1 || 0) + (g.die2 || 0)}</span></div>`;
 }
 
 function bettingHtml() {
@@ -430,7 +447,7 @@ function choiceSummary() {
 function resultHtml() {
   const g = P.game;
   const c = tileChar(g.pawnPos), ch = CHARACTERS[c];
-  const mine = P.score && P.score.round === g.round;
+  const mine = P.score && P.score.round === g.round && (P.score.trial || null) === (g.trial || null);
   const net = mine ? P.score.net : null;
   const cls = net === null ? '' : net > 0 ? 'win' : net < 0 ? 'lose' : '';
   return `<div class="outcome ${cls}">
@@ -440,7 +457,7 @@ function resultHtml() {
     ${net !== null ? `<div class="delta ${net > 0 ? 'pos' : net < 0 ? 'neg' : 'muted'}">${signed(net)}</div><div class="muted" style="font-weight:800">${esc(noteText(P.score.note))}</div>` : `<div class="muted">…</div>`}
     ${mine && (P.score.intS || P.score.intL) ? `<div class="muted" style="font-size:12px;font-weight:800">🏦 ${P.score.intS ? '+' + fmt(P.score.intS) + ' ' + esc(t('savings')) : ''}${P.score.intL ? ' • −' + fmt(P.score.intL) + ' ' + esc(t('loan')) : ''}</div>` : ''}
     <div class="muted" style="font-size:12px;margin-top:8px">${esc(t('waitingNext'))}</div>
-  </div>` + (g.quote != null ? quoteCardHtml(g.quote, true) : '') + (g.round < g.maxRounds ? nextStripHtml(g.pawnPos, true) : '');
+  </div>` + (g.trial ? lessonHtml(g.lesson, true) : (g.quote != null ? quoteCardHtml(g.quote, true) : '') + (g.round < g.maxRounds ? nextStripHtml(g.pawnPos, true) : ''));
 }
 
 function endedHtml() {
@@ -453,19 +470,53 @@ function endedHtml() {
       <div style="font-weight:800">${esc(t('finalRank'))}: <span class="gold">#${myRank || '—'}</span></div>
       ${fin && ARCH[fin.arch] ? `<div style="margin-top:10px"><span class="arch" style="background:${ARCH[fin.arch].color}22;color:${ARCH[fin.arch].color};border:1px solid ${ARCH[fin.arch].color}66;font-size:14px">${esc(archName(fin.arch))}</span>
         <p class="muted" style="font-weight:700">${esc(archDesc(fin.arch))}</p></div>` : ''}
-    </div>` + endAnalysisHtml() + standingsHtml() + historyHtml(true);
+    </div>` + (P.standings.length ? `<div class="card card-pad">${podiumHtml(P.standings.slice(0, 3).map(x => ({ name: x.name, value: x.capital })), true)}</div>` : '') + endAnalysisHtml() + standingsHtml() + historyHtml(true);
 }
 
 function endAnalysisHtml() {
   const rows = Object.values(P.ledger || {}).filter(r => r && typeof r === 'object').sort((a, b) => a.round - b.round);
   if (!rows.length) return '';
   const a = analyzeDeep(rows);
-  let html = `<details class="card list-card fold" open><summary>${esc(t('myAnalysis'))}</summary><div style="padding-top:8px">${insightReport(rows, { audience: P.config && P.config.mode === 'workshop' ? 'adult' : 'student', hideStyle: true })}</div></details>`;
+  const aud = P.config && P.config.mode === 'workshop' ? 'adult' : 'student';
+  const topic = myTopic();
+  let html = topic ? '' : `<div class="card card-pad topic-card"><div class="card-title" style="font-size:18px">💬 ${esc(LX('Satu langkah lagi', 'One more step'))}</div>
+    <p class="muted" style="font-weight:700;margin:4px 0 10px">${esc(LX('Pertanyaan refleksimu mau dihubungkan dengan bagian hidup yang mana? Pilih yang paling terasa dekat — tidak ada jawaban benar atau salah.', 'Which part of life should your reflection questions connect to? Pick what feels closest — there is no right or wrong answer.'))}</p>
+    <div class="topic-pick big">${TOPICS.map(k => `<button class="opt" onclick="pTopic('${k}')">${topicIcon(k)} ${esc(topicLabel(k, aud))}</button>`).join('')}</div></div>`;
+  html += `<details class="card list-card fold" open><summary>${esc(t('myAnalysis'))}</summary><div style="padding-top:8px">${insightReport(rows, { audience: aud, hideStyle: true, topic: topic || 'free', topicPicker: true })}</div></details>`;
   if (P.config && P.config.mode === 'workshop' && P.profile && P.profile.birthDate) {
     const astro = astroProfile(P.profile);
     if (astro) html += `<details class="card list-card fold"><summary>${esc(t('myAstro'))}</summary><div style="padding-top:8px">${astroHtml(astro, a.lean || 0)}</div></details>`;
   }
   return html;
+}
+
+// Waiting room: how to play in 3 steps
+function howToHtml() {
+  const trial = P.config && P.config.trial;
+  const steps = [
+    ['🎯', LX('Lihat batu yang bisa dicapai', 'See which gems are reachable'), LX('Tiap ronde, pion bisa berhenti di beberapa kotak. Setiap batu punya peluang (%) dan pengali (×1 sampai ×30). Peluang besar biasanya hadiahnya kecil — dan sebaliknya.', 'Each round the pawn can stop on a few tiles. Each gem has a chance (%) and a multiplier (×1 to ×30). Big chances usually pay little — and the other way round.'), ['TERI', 'CUMI', 'LOBSTER']],
+    ['🪙', LX('Pilih batu & pasang poin', 'Pick a gem & place points'), LX('Ketuk batu, lalu tambah poin dengan chip. Ada Audit Lock / Vault Breach di jalur? Kamu bisa beli asuransi. Kalau tabungan aktif, kamu juga bisa menabung atau meminjam.', 'Tap a gem, then add points with the chips. A crisis tile on the path? You can buy insurance. If the bank is on, you can save or borrow too.'), ['BELUT_KECIL', 'BELUT_BESAR']],
+    ['🔒', LX('Kunci & tunggu dadu', 'Lock & wait for the dice'), LX('Tekan KUNCI sebelum waktu habis. Dadu dilempar di layar depan, pion berjalan — kalau berhenti di batumu, poinmu berlipat sesuai pengalinya.', 'Press LOCK before time runs out. The dice roll on the big screen and the pawn moves — land on your gem and your points multiply.'), ['SAFE']]
+  ];
+  return `<div class="card card-pad howto"><div class="card-title" style="font-size:18px">📘 ${esc(LX('Cara main', 'How to play'))}</div>
+    ${steps.map(([ic, h, d, arts], i) => `<div class="howto-step"><div class="howto-n">${i + 1}</div><div style="min-width:0"><div class="howto-h">${ic} ${esc(h)}</div><div class="howto-d">${esc(d)}</div>
+      <div class="howto-art">${arts.map(c => `<img src="${artSrc(c)}" alt="">`).join('')}</div></div></div>`).join('')}
+    <div class="howto-goal">🏆 ${esc(LX('Tujuan: kekayaan terbesar setelah 15 ronde — tapi yang dinilai juga KUALITAS keputusanmu, bukan cuma keberuntungan.', 'Goal: the highest net worth after 15 rounds — but the quality of your decisions counts too, not just luck.'))}</div>
+    ${trial ? `<div class="howto-trial">🎓 ${esc(LX('Kita mulai dengan 3 ronde latihan. Poin latihan tidak dihitung — santai saja dan coba-coba.', 'We start with 3 practice rounds. Practice points do not count — relax and experiment.'))}</div>` : ''}
+  </div>`;
+}
+
+// Reflection topic chosen by the player (also shared with the host for the printed report)
+function myTopic() {
+  if (P.profile && P.profile.topic) return P.profile.topic;
+  try { return localStorage.getItem('cr_topic_' + NET.room) || ''; } catch (e) { return ''; }
+}
+function pTopic(k) {
+  if (!TOPICS.includes(k)) return;
+  try { localStorage.setItem('cr_topic_' + NET.room, k); } catch (e) {}
+  if (P.profile) P.profile.topic = k;
+  NET.api.update(R('roster/' + NET.uid), { topic: k }).catch(() => {});
+  sfx.tap(); renderPlayer();
 }
 
 function standingsHtml() {
