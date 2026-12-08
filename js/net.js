@@ -86,6 +86,9 @@ function createLocalBackend() {
 // Firebase backend: Realtime Database + Anonymous Auth
 async function createFirebaseBackend(cfg) {
   const F = window.DBFirebase;
+  // Sign-in runs through this site's own /__/auth (proxied to Firebase by vercel.json), so the
+  // redirect sign-in survives browsers that block cross-site storage (Safari, Chrome, in-app browsers).
+  if (['cashino-royale.vercel.app', 'dbooming.vercel.app'].includes(location.hostname)) cfg = Object.assign({}, cfg, { authDomain: location.hostname });
   const app = F.initializeApp(cfg);
   const auth = F.getAuth(app);
   const db = F.getDatabase(app);
