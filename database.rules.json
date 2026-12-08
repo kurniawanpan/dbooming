@@ -1,8 +1,32 @@
 {
   "rules": {
+    "admins": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": false }
+    },
+    "hosts": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('admins/' + auth.uid).val() === true)",
+        ".write": "auth != null && (root.child('admins/' + auth.uid).val() === true || (auth.uid === $uid && auth.token.email_verified === true && (!data.exists() || data.child('status').val() === 'pending')))",
+        ".validate": "newData.hasChildren(['email', 'status', 'name'])",
+        "status":      { ".validate": "newData.isString() && (newData.val() === 'pending' || root.child('admins/' + auth.uid).val() === true)" },
+        "email":       { ".validate": "newData.isString() && (newData.val() === auth.token.email || root.child('admins/' + auth.uid).val() === true)" },
+        "name":        { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
+        "org":         { ".validate": "newData.isString() && newData.val().length <= 80" },
+        "wa":          { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "payer":       { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "paidOn":      { ".validate": "newData.isString() && newData.val().length <= 10" },
+        "ref":         { ".validate": "newData.isString() && newData.val().length <= 12" },
+        "requestedAt": { ".validate": "newData.isNumber()" },
+        "activatedAt": { ".validate": "root.child('admins/' + auth.uid).val() === true" },
+        "activatedBy": { ".validate": "root.child('admins/' + auth.uid).val() === true" },
+        "disabledAt":  { ".validate": "root.child('admins/' + auth.uid).val() === true" },
+        "$other":      { ".validate": false }
+      }
+    },
     "rooms": {
       "$room": {
-        ".write": "auth != null && (data.child('meta/hostUid').val() === auth.uid || (!data.exists() && newData.child('meta/hostUid').val() === auth.uid))",
+        ".write": "auth != null && (data.child('meta/hostUid').val() === auth.uid || (!data.exists() && newData.child('meta/hostUid').val() === auth.uid && (root.child('hosts/' + auth.uid + '/status').val() === 'active' || root.child('admins/' + auth.uid).val() === true)))",
         "meta":      { ".read": "auth != null" },
         "config":    { ".read": "auth != null" },
         "game":      { ".read": "auth != null" },

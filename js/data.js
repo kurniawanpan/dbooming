@@ -24,6 +24,11 @@ const START_POINT = { x: 0.8945, y: 0.128 };
 const TILE_COUNT = BOARD_TILES.length;
 const DICE_WAYS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
 const START_CAPITAL = 1000;
+// Paid HOST access. The MAIN HOST is whoever is listed under admins/{uid} in the database (set once in the
+// Firebase console) — no address is hard-coded here. NET.isAdmin is filled in by hostGate().
+const HOST_PRICE = 100000;
+const HOST_BANK = { bank: 'BCA', number: '6710073706', name: 'Kurniawan Prayitno' };
+const isMainHost = () => Boolean(NET.isAdmin);
 
 function wrapTile(pos) { return ((pos - 1) % TILE_COUNT + TILE_COUNT) % TILE_COUNT + 1; }
 function tileChar(pos) { return pos === 0 ? null : BOARD_TILES[wrapTile(pos) - 1].c; }
@@ -152,9 +157,9 @@ const T = {
   deposit: ['Tabung', 'Save'], withdraw: ['Ambil', 'Withdraw'], borrow: ['Pinjam', 'Borrow'], repay: ['Bayar', 'Repay'],
   cash: ['Kas', 'Cash'], netWorth: ['Kekayaan bersih', 'Net worth'], thisRound: ['ronde ini', 'this round'],
   wisdom: ['Kartu Bijak', 'Wisdom Card'], tapClose: ['Ketuk untuk menutup', 'Tap to close'], breaking: ['BERITA PASAR', 'MARKET NEWS'],
-  reportEmail: ['Laporan ke email guru', 'Email report to teacher'], reportUrl: ['URL Web App (Apps Script)', 'Web App URL (Apps Script)'],
+  reportEmail: ['Laporan otomatis ke email HOST', 'Auto email report to the HOST'], reportUrl: ['URL Web App (Apps Script)', 'Web App URL (Apps Script)'],
   teacherEmail: ['Email guru', 'Teacher email'], sendReport: ['Kirim ke email', 'Email report'],
-  reportSent: ['Laporan dikirim ke {e}', 'Report sent to {e}'], reportNeedUrl: ['Isi URL Apps Script & email guru di pengaturan lobby', 'Fill in the Apps Script URL & teacher email in lobby settings'],
+  reportSent: ['Laporan dikirim ke {e}', 'Report sent to {e}'], reportNeedUrl: ['Laporan email butuh HOST yang login Google (mode online)', 'Email reports need a Google-signed-in HOST (online mode)'],
   reportHint: ['Otomatis terkirim saat permainan selesai. Cara membuat URL: lihat apps-script/README.', 'Sent automatically when the game ends. How to get the URL: see apps-script/README.'], totals: ['Total dadu', 'Dice totals'], expected: ['harapan', 'expected'],
   small: ['Kecil 2–6', 'Low 2–6'], seven: ['Tujuh', 'Seven'], bigT: ['Besar 8–12', 'High 8–12'],
   fallacy: ['Setiap lemparan dadu independen — tren masa lalu tidak mengubah peluang ronde berikutnya.', 'Every roll is independent — past trends do not change the next round\'s odds.'],

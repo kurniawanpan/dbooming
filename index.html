@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=9">
+  <link rel="stylesheet" href="css/app.css?v=10">
   <link rel="preload" href="assets/board.webp" as="image">
   <link rel="preload" href="assets/techwings.webp" as="image">
 </head>
@@ -78,20 +78,21 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="assets/firebase-bundle.js"></script>
   <script src="firebase-config.js"></script>
-  <script src="js/data.js?v=9"></script>
-  <script src="js/net.js?v=9"></script>
-  <script src="js/board.js?v=9"></script>
-  <script src="js/engine.js?v=9"></script>
-  <script src="js/extras.js?v=9"></script>
-  <script src="js/chooser.js?v=9"></script>
+  <script src="js/data.js?v=10"></script>
+  <script src="js/net.js?v=10"></script>
+  <script src="js/board.js?v=10"></script>
+  <script src="js/engine.js?v=10"></script>
+  <script src="js/extras.js?v=10"></script>
+  <script src="js/chooser.js?v=10"></script>
   <script src="assets/astronomy.min.js"></script>
-  <script src="js/astro.js?v=9"></script>
-  <script src="js/analysis.js?v=9"></script>
-  <script src="js/report.js?v=9"></script>
-  <script src="js/dice.js?v=9"></script>
-  <script src="js/music.js?v=9"></script>
-  <script src="js/host.js?v=9"></script>
-  <script src="js/player.js?v=9"></script>
+  <script src="js/astro.js?v=10"></script>
+  <script src="js/analysis.js?v=10"></script>
+  <script src="js/report.js?v=10"></script>
+  <script src="js/dice.js?v=10"></script>
+  <script src="js/music.js?v=10"></script>
+  <script src="js/host.js?v=10"></script>
+  <script src="js/hostgate.js?v=10"></script>
+  <script src="js/player.js?v=10"></script>
   <script>
     (async function main() {
       const isPlayer = document.documentElement.dataset.mode === 'player';
@@ -100,7 +101,8 @@
       await initNet();
       if (isPlayer) { playerBoot(); return; }
       // Root URL: after the intro, let the person choose HOST or JOIN (?host=1 skips the chooser for the projector)
-      if (!/[?&]host=1/.test(location.search)) {
+      const wantAdmin = /[?&]admin=1/.test(location.search);
+      if (!wantAdmin && !/[?&]host=1/.test(location.search)) {
         if (window.splashActive && window.splashActive()) await new Promise(r => window.addEventListener('splashdone', r, { once: true }));
         Music.setRole('host'); Music.play('lobby');
         const role = await showChooser();
@@ -111,7 +113,11 @@
           return;
         }
       }
-      hostBoot();
+      if (window.splashActive && window.splashActive()) await new Promise(r => window.addEventListener('splashdone', r, { once: true }));
+      Music.setRole('host');
+      const gate = await hostGate();          // Google sign-in + paid activation
+      await hostBoot();
+      if (gate.admin && wantAdmin) adminOpen();
     })();
   </script>
 </body>

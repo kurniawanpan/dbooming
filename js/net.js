@@ -54,8 +54,20 @@ function createLocalBackend() {
   if (!uid) { uid = 'u' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('dbooming_local_uid', uid); }
   const onLeave = [];
   window.addEventListener('pagehide', () => { if (onLeave.length) commit(onLeave.map(p => [p, null])); });
-  return {
+  // Simulated Google account for local testing (email kept per tab)
+  let localUser = null;
+  try { localUser = JSON.parse(sessionStorage.getItem('dbooming_local_user') || 'null'); } catch (e) {}
+  const api = {
     kind: 'local', uid,
+    user: () => localUser ? { uid, email: localUser.email, name: localUser.name, anon: false, verified: true } : { uid, anon: true },
+    signInGoogle: async () => {
+      const email = (window.__testEmail || prompt('Email (simulasi Google)', 'host@example.com') || '').trim();
+      if (!email) throw new Error('cancelled');
+      localUser = { email, name: email.split('@')[0] };
+      sessionStorage.setItem('dbooming_local_user', JSON.stringify(localUser));
+    },
+    signOut: async () => { localUser = null; sessionStorage.removeItem('dbooming_local_user'); },
+    idToken: async () => 'local-test-token',
     set: (p, v) => commit([[p, v]]),
     update: (p, obj) => {
       const ks = Object.keys(obj);
@@ -68,6 +80,7 @@ function createLocalBackend() {
     onDisconnectRemove: p => { onLeave.push(p); },
     serverNow: () => Date.now()
   };
+  return api;
 }
 
 // Firebase backend: Realtime Database + Anonymous Auth
@@ -77,13 +90,31 @@ async function createFirebaseBackend(cfg) {
   const auth = F.getAuth(app);
   const db = F.getDatabase(app);
   await auth.authStateReady();
+  try { await F.getRedirectResult(auth); } catch (e) { console.warn('[auth] redirect', e && e.code); }
   if (!auth.currentUser) await F.signInAnonymously(auth);
-  const uid = auth.currentUser.uid;
   let offset = 0;
   F.onValue(F.ref(db, '.info/serverTimeOffset'), s => { offset = s.val() || 0; });
   const r = p => F.ref(db, p);
-  return {
-    kind: 'firebase', uid,
+  const api = {
+    kind: 'firebase',
+    get uid() { return auth.currentUser ? auth.currentUser.uid : null; },
+    user: () => {
+      const u = auth.currentUser;
+      return u ? { uid: u.uid, email: u.email || '', name: u.displayName || '', anon: u.isAnonymous, verified: Boolean(u.emailVerified) } : { uid: null, anon: true };
+    },
+    // Hosts sign in with Google (popup; falls back to a full-page redirect where popups are blocked)
+    signInGoogle: async () => {
+      const provider = new F.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      try { await F.signInWithPopup(auth, provider); }
+      catch (e) {
+        if (/popup-blocked|operation-not-supported|popup-closed-by-browser/.test(e.code || '')) { await F.signInWithRedirect(auth, provider); return; }
+        throw e;
+      }
+      NET.uid = auth.currentUser.uid;
+    },
+    signOut: async () => { await F.signOut(auth); await F.signInAnonymously(auth); NET.uid = auth.currentUser.uid; },
+    idToken: async () => auth.currentUser ? auth.currentUser.getIdToken() : null,
     set: (p, v) => F.set(r(p), clean(v)),
     update: (p, obj) => F.update(r(p), clean(obj)),
     remove: p => F.remove(r(p)),
@@ -92,6 +123,7 @@ async function createFirebaseBackend(cfg) {
     onDisconnectRemove: p => F.onDisconnect(r(p)).remove(),
     serverNow: () => Date.now() + offset
   };
+  return api;
 }
 
 async function initNet() {

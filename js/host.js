@@ -3,7 +3,7 @@
 
 // Apps Script web app (CASHINO ROYALE Report) that emails the end-of-game report
 const REPORT_URL = 'https://script.google.com/macros/s/AKfycbx_zPyaunt1xW5s6FOECPANvv-hdcOrTmcRSHyGPV2O5nSYuT8VHozIOBjDjPzNokQ/exec';
-const DEFAULT_SETTINGS = { mode: 'school', dice: 'digital', timer: 45, showProb: true, revealSteps: true, insMode: 'percent', events: 'some', bank: true, conf: true, quotes: true, reportUrl: REPORT_URL, teacherEmail: '' };
+const DEFAULT_SETTINGS = { mode: 'school', dice: 'digital', timer: 45, showProb: true, revealSteps: true, insMode: 'percent', events: 'some', bank: true, conf: true, quotes: true, reportUrl: REPORT_URL, autoReport: true };
 const BANK = { saveRate: 0.02, loanRate: 0.05, maxLoan: 500 };
 const PRESET_SCHEDULE = [
   { from: 1, minBet: 10, maxBet: 150, chipStep: 10, maxBetsPerRound: 1 },
@@ -19,7 +19,8 @@ const H = {
 };
 
 try { Object.assign(H.settings, JSON.parse(localStorage.getItem('dbooming_host_settings') || '{}')); } catch (e) {}
-if (!H.settings.reportUrl) H.settings.reportUrl = REPORT_URL;
+H.settings.reportUrl = REPORT_URL;
+if (H.settings.autoReport == null) H.settings.autoReport = true;
 try { const sc = JSON.parse(localStorage.getItem('dbooming_host_schedule') || 'null'); if (Array.isArray(sc) && sc.length) H.schedule = sc; } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem('dbooming_host_settings', JSON.stringify(H.settings)); localStorage.setItem('dbooming_host_schedule', JSON.stringify(H.schedule)); } catch (e) {} };
 
@@ -336,7 +337,7 @@ function endGame(confirmFirst = false) {
   clearSnapshot();
   closeQuote();
   renderHost();
-  if (H.settings.reportUrl && H.settings.teacherEmail) sendReport(true);
+  if (H.settings.autoReport !== false) sendReport(true);
 }
 
 async function playAgain() {
@@ -373,6 +374,7 @@ function hostTopbar() {
       </div>
       <div class="top-actions">
         <span class="pill ${online ? 'teal' : 'gold'}"><span class="dot"></span>${online ? t('online') : t('localMode')}</span>
+        ${accountPills()}
         ${NET.room ? `<span class="pill sky">${esc(NET.room)}</span>` : ''}
         <div class="seg"><button class="${LANG === 'id' ? 'on' : ''}" onclick="hostLang('id')">ID</button><button class="${LANG === 'en' ? 'on' : ''}" onclick="hostLang('en')">EN</button></div>
         <button class="icon-btn" title="${esc(t('music'))}" onclick="Music.toggle(); this.style.opacity = Music.enabled ? 1 : .4" style="opacity:${Music.enabled ? 1 : 0.4}">🎵</button>
@@ -381,6 +383,15 @@ function hostTopbar() {
         ${inGame ? `<button class="icon-btn" onclick="openRulesModal()" title="${esc(t('table'))}">⚙️</button><button class="icon-btn" onclick="endGame(true)">⏹ ${esc(t('endGame'))}</button>` : ''}
       </div>
     </div>`;
+}
+
+// Signed-in host account, MAIN HOST shortcut and sign-out (sign-out only between games)
+function accountPills() {
+  const u = NET.api && NET.api.user ? NET.api.user() : null;
+  if (!u || u.anon) return '';
+  return `<span class="pill acct" title="${esc(u.email)}">👤 ${esc(u.email)}</span>` +
+    (isMainHost() ? `<button class="icon-btn" onclick="adminOpen()" title="MAIN HOST">👑</button>` : '') +
+    (['LOBBY', 'ENDED'].includes(H.phase) ? `<button class="icon-btn" onclick="gateSignOut()" title="${esc(LX('Keluar', 'Sign out'))}">⎋</button>` : '');
 }
 
 function hostLang(l) { setLang(l); H.view = null; renderHost(); }
@@ -474,13 +485,11 @@ function lobbyHtml() {
             <div><div class="setting-label">${esc(t('confOpt'))}</div>${optBtns('conf', [[true, t('on')], [false, t('off')]])}</div>
             <div><div class="setting-label">${esc(t('quotesOpt'))}</div>${optBtns('quotes', [[true, t('on')], [false, t('off')]])}</div>
           </div>
-          <details class="report-set" ${H.settings.reportUrl ? 'open' : ''}><summary>📧 ${esc(t('reportEmail'))}</summary>
-            <div class="rules-grid" style="margin-top:8px">
-              <div class="field"><label>${esc(t('reportUrl'))}</label><input value="${esc(H.settings.reportUrl)}" placeholder="https://script.google.com/macros/s/…/exec" onchange="setTextSetting('reportUrl', this.value)"></div>
-              <div class="field"><label>${esc(t('teacherEmail'))}</label><input type="email" value="${esc(H.settings.teacherEmail)}" placeholder="guru@sekolah.sch.id" onchange="setTextSetting('teacherEmail', this.value)"></div>
-            </div>
-            <div class="muted" style="font-size:12px;font-weight:700;margin-top:6px">${esc(t('reportHint'))}</div>
-          </details>
+          <div class="report-set">
+            <div class="setting-label">📧 ${esc(t('reportEmail'))}</div>
+            ${optBtns('autoReport', [[true, t('on')], [false, t('off')]])}
+            <div class="muted" style="font-size:12px;font-weight:700;margin-top:6px">${esc(LX('Saat permainan selesai, laporan (ringkasan + CSV) dikirim otomatis ke email akun HOST: ', 'When the game ends, the report (summary + CSV) is emailed automatically to the HOST account: '))}<b>${esc((NET.api.user ? NET.api.user() : {}).email || '—')}</b></div>
+          </div>
           <div class="setting-label" style="margin-top:16px">${esc(t('schedule'))}</div>
           ${scheduleHtml()}
         </div>
@@ -872,12 +881,15 @@ function exportCsv() {
   el.click();
 }
 
-// Email report through the teacher's own Google Apps Script web app (see apps-script/Code.gs)
+// Email report through the CASHINO ROYALE Apps Script (apps-script/Code.gs). The script checks the host's
+// Google sign-in token and sends only to that host's own verified address.
 async function sendReport(auto = false) {
-  const url = H.settings.reportUrl, to = H.settings.teacherEmail;
-  if (!url || !to) { if (!auto) toast(t('reportNeedUrl'), 'bad'); return; }
+  const u = NET.api.user ? NET.api.user() : null;
+  if (NET.mode !== 'firebase' || !u || u.anon) { if (!auto) toast(t('reportNeedUrl'), 'bad'); return; }
+  const url = REPORT_URL, to = u.email;
   const payload = {
-    app: 'CASHINO ROYALE', room: NET.room, to, lang: LANG, rounds: H.round, mode: H.settings.mode,
+    type: 'report', idToken: await NET.api.idToken(),
+    app: 'CASHINO ROYALE', room: NET.room, lang: LANG, rounds: H.round, mode: H.settings.mode,
     date: new Date().toISOString(), players: reportRows(), csv: csvText(),
     trend: H.trend.map(r => ({ round: r.round, dice: r.d1 + '+' + r.d2, asset: charName(r.c) }))
   };
