@@ -19,10 +19,58 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=7">
+  <link rel="stylesheet" href="css/app.css?v=9">
   <link rel="preload" href="assets/board.webp" as="image">
+  <link rel="preload" href="assets/techwings.webp" as="image">
 </head>
 <body>
+  <!-- TECHWINGS intro splash: logo first, then what the game is (so nobody mistakes it for gambling), then PLAY -->
+  <div id="splash" class="splash">
+    <div class="sp-stage">
+      <div class="sp-logo-wrap">
+        <div class="sp-halo"></div>
+        <img class="sp-logo" src="assets/techwings.webp" alt="TECHWINGS">
+        <div class="sp-shine"></div>
+      </div>
+      <div class="sp-info" id="sp-info"></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var en = (function () { try { return localStorage.getItem('dbooming_lang') === 'en'; } catch (e) { return false; } })();
+      var T = en ? {
+        lead: 'An educational simulation of <b>finance, decision-making and risk</b>.',
+        note: 'This is <b>not gambling</b>: no real money, no real bets, and points cannot be exchanged for anything. Players practise reading probabilities, weighing expected value (EV), protecting capital with insurance, and noticing their own biases — habits that matter for investing and real-life choices.',
+        b1: 'Probability & expected value', b2: 'Risk management & insurance', b3: 'Emotions & bias in decisions',
+        by: 'Made by TECHWINGS for classes & workshops', play: 'PLAY GAMES'
+      } : {
+        lead: 'Simulasi edukatif tentang <b>keuangan, pengambilan keputusan, dan risiko</b>.',
+        note: 'Ini <b>bukan judi</b>: tidak ada uang sungguhan, tidak ada taruhan nyata, dan poin tidak bisa ditukar dengan apa pun. Pemain berlatih membaca peluang, menimbang nilai harapan (EV), melindungi modal dengan asuransi, dan mengenali bias diri — kebiasaan penting untuk investasi dan keputusan hidup nyata.',
+        b1: 'Peluang & nilai harapan', b2: 'Manajemen risiko & asuransi', b3: 'Emosi & bias saat memutuskan',
+        by: 'Dibuat oleh TECHWINGS untuk kelas & workshop', play: 'PLAY GAMES'
+      };
+      document.getElementById('sp-info').innerHTML =
+        '<img class="sp-game" src="assets/logo.webp" alt="CASHINO ROYALE">' +
+        '<p class="sp-lead">' + T.lead + '</p>' +
+        '<div class="sp-pills"><span>🎯 ' + T.b1 + '</span><span>🛡 ' + T.b2 + '</span><span>🧠 ' + T.b3 + '</span></div>' +
+        '<p class="sp-note">' + T.note + '</p>' +
+        '<button class="sp-play" id="sp-play">▶ ' + T.play + '</button>' +
+        '<div class="sp-by">' + T.by + '</div>';
+      var sp = document.getElementById('splash');
+      setTimeout(function () { sp.classList.add('show-info'); }, 3000);
+      var whisper = new Audio('assets/audio/techwings.mp3');
+      whisper.preload = 'auto';
+      document.getElementById('sp-play').addEventListener('click', function () {
+        whisper.volume = 1;
+        whisper.play().catch(function () {});
+        sp.classList.add('replay');
+        if (document.documentElement.dataset.mode === 'player' && window.enterFullscreen && matchMedia('(pointer: coarse)').matches) { try { enterFullscreen(); } catch (e) {} }
+        setTimeout(function () { sp.classList.add('out'); }, 1700);
+        setTimeout(function () { sp.remove(); window.dispatchEvent(new Event('splashdone')); }, 2500);
+      });
+      window.splashActive = function () { return document.body.contains(sp); };
+    })();
+  </script>
   <div id="host-app"></div>
   <div id="player-app"></div>
   <div id="toasts"></div>
@@ -30,25 +78,40 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="assets/firebase-bundle.js"></script>
   <script src="firebase-config.js"></script>
-  <script src="js/data.js?v=7"></script>
-  <script src="js/net.js?v=7"></script>
-  <script src="js/board.js?v=7"></script>
-  <script src="js/engine.js?v=7"></script>
+  <script src="js/data.js?v=9"></script>
+  <script src="js/net.js?v=9"></script>
+  <script src="js/board.js?v=9"></script>
+  <script src="js/engine.js?v=9"></script>
+  <script src="js/extras.js?v=9"></script>
+  <script src="js/chooser.js?v=9"></script>
   <script src="assets/astronomy.min.js"></script>
-  <script src="js/astro.js?v=7"></script>
-  <script src="js/analysis.js?v=7"></script>
-  <script src="js/dice.js?v=7"></script>
-  <script src="js/music.js?v=7"></script>
-  <script src="js/host.js?v=7"></script>
-  <script src="js/player.js?v=7"></script>
+  <script src="js/astro.js?v=9"></script>
+  <script src="js/analysis.js?v=9"></script>
+  <script src="js/report.js?v=9"></script>
+  <script src="js/dice.js?v=9"></script>
+  <script src="js/music.js?v=9"></script>
+  <script src="js/host.js?v=9"></script>
+  <script src="js/player.js?v=9"></script>
   <script>
     (async function main() {
       const isPlayer = document.documentElement.dataset.mode === 'player';
       document.documentElement.lang = LANG;
       const holder = document.getElementById(isPlayer ? 'player-app' : 'host-app');
-      holder.innerHTML = '<div style="display:grid;place-items:center;min-height:70vh"><div class="brand-logo pulse" style="width:64px;height:64px;font-size:30px">D\'</div></div>';
       await initNet();
-      if (isPlayer) playerBoot(); else hostBoot();
+      if (isPlayer) { playerBoot(); return; }
+      // Root URL: after the intro, let the person choose HOST or JOIN (?host=1 skips the chooser for the projector)
+      if (!/[?&]host=1/.test(location.search)) {
+        if (window.splashActive && window.splashActive()) await new Promise(r => window.addEventListener('splashdone', r, { once: true }));
+        Music.setRole('host'); Music.play('lobby');
+        const role = await showChooser();
+        if (role === 'join') {
+          document.documentElement.dataset.mode = 'player';
+          history.replaceState(null, '', location.pathname + '?join=1');
+          playerBoot();
+          return;
+        }
+      }
+      hostBoot();
     })();
   </script>
 </body>

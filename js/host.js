@@ -1,7 +1,8 @@
 /* CASHINO ROYALE — HOST (facilitator / projector screen) */
 'use strict';
 
-const DEFAULT_SETTINGS = { mode: 'school', dice: 'digital', timer: 45, showProb: true, insMode: 'percent' };
+const DEFAULT_SETTINGS = { mode: 'school', dice: 'digital', timer: 45, showProb: true, revealSteps: true, insMode: 'percent', events: 'some', bank: true, conf: true, quotes: true, reportUrl: '', teacherEmail: '' };
+const BANK = { saveRate: 0.02, loanRate: 0.05, maxLoan: 500 };
 const PRESET_SCHEDULE = [
   { from: 1, minBet: 10, maxBet: 150, chipStep: 10, maxBetsPerRound: 1 },
   { from: 6, minBet: 20, maxBet: 300, chipStep: 10, maxBetsPerRound: 2 },
@@ -11,7 +12,7 @@ const PRESET_SCHEDULE = [
 const H = {
   phase: 'LOBBY', round: 0, maxRounds: 15, pawnPos: 0, die1: null, die2: null, timerEndsAt: null, roundStart: 0,
   settings: { ...DEFAULT_SETTINGS }, schedule: PRESET_SCHEDULE.map(r => ({ ...r })), rules: null, rulesChanged: false,
-  players: {}, presence: {}, trend: [], lastLanded: null,
+  players: {}, presence: {}, trend: [], lastLanded: null, quote: null, quoteSeed: 0,
   unsubs: [], betUnsub: null, timerInt: null, animPos: null, view: null, dicePrev: null
 };
 
@@ -23,11 +24,11 @@ function rulesForRound(r) {
   const rows = [...H.schedule].sort((a, b) => a.from - b.from);
   let cur = rows[0];
   for (const row of rows) if (row.from <= r) cur = row;
-  return { minBet: cur.minBet, maxBet: Math.max(cur.minBet, cur.maxBet), chipStep: cur.chipStep, maxBetsPerRound: cur.maxBetsPerRound, insMode: H.settings.insMode };
+  return { minBet: cur.minBet, maxBet: Math.max(cur.minBet, cur.maxBet), chipStep: cur.chipStep, maxBetsPerRound: cur.maxBetsPerRound, insMode: H.settings.insMode, bank: Boolean(H.settings.bank), ...BANK };
 }
 
 const playersArr = () => Object.values(H.players).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
-const ranked = () => Object.values(H.players).sort((a, b) => b.capital - a.capital || (a.joinedAt || 0) - (b.joinedAt || 0));
+const ranked = () => Object.values(H.players).sort((a, b) => netWorth(b) - netWorth(a) || (a.joinedAt || 0) - (b.joinedAt || 0));
 const joinUrl = () => `${location.href.split('#')[0].split('?')[0]}?room=${encodeURIComponent(NET.room)}&join=1`;
 
 // =====================================================================
@@ -83,12 +84,14 @@ function onRoster(v) {
       }
       H.players[uid] = {
         uid, name, email: String(r.email || '').slice(0, 80), birthDate: r.birthDate || '', birthCity: String(r.birthCity || '').slice(0, 60),
-        joinedAt: r.joinedAt || Date.now(), capital: START_CAPITAL, ledger: [], bet: null, lockSec: null
+        joinedAt: r.joinedAt || Date.now(), capital: START_CAPITAL, savings: 0, loan: 0, ledger: [], bet: null, lockSec: null,
+        team: String(r.team || '').slice(0, 120)
       };
       sfx.join();
       toast(t('joinedToast', { n: name }), 'ok');
     } else {
       H.players[uid].name = name;
+      H.players[uid].team = String(r.team || '').slice(0, 120);
     }
   }
   for (const uid of Object.keys(H.players)) if (!roster[uid]) delete H.players[uid];
@@ -106,7 +109,8 @@ function kickPlayer(uid) {
 // Publishing (host = single source of truth)
 // =====================================================================
 function publishConfig() {
-  return NET.api.set(R('config'), { mode: H.settings.mode, showProb: H.settings.showProb, dice: H.settings.dice, insMode: H.settings.insMode, maxRounds: H.maxRounds });
+  const st = H.settings;
+  return NET.api.set(R('config'), { mode: st.mode, showProb: st.showProb, revealSteps: st.revealSteps, dice: st.dice, insMode: st.insMode, bank: st.bank, conf: st.conf, events: st.events, quotes: st.quotes, maxRounds: H.maxRounds });
 }
 
 function publishGame(extra = {}) {
@@ -117,14 +121,14 @@ function publishGame(extra = {}) {
   return NET.api.set(R('game'), g).catch(e => console.warn('publish game', e));
 }
 
-const standings = () => ranked().map((p, i) => ({ rank: i + 1, uid: p.uid, name: p.name, capital: p.capital }));
+const standings = () => ranked().map((p, i) => ({ rank: i + 1, uid: p.uid, name: p.name, capital: netWorth(p), cash: p.capital }));
 
 function publishResults() {
   const upd = { standings: standings() };
   for (const p of Object.values(H.players)) {
     const last = p.ledger[p.ledger.length - 1];
     const fresh = last && last.round === H.round;
-    upd['scores/' + p.uid] = { capital: p.capital, round: H.round, net: fresh ? last.net : 0, note: fresh ? last.note : null };
+    upd['scores/' + p.uid] = { capital: p.capital, savings: p.savings || 0, loan: p.loan || 0, round: H.round, net: fresh ? last.net : 0, note: fresh ? last.note : null, intS: fresh ? last.intS : 0, intL: fresh ? last.intL : 0 };
     if (fresh) upd['ledger/' + p.uid + '/r' + H.round] = last;
   }
   return NET.api.update(R(), upd).catch(e => console.warn('publish results', e));
@@ -148,9 +152,10 @@ const clearSnapshot = () => { try { localStorage.removeItem('dbooming_host_snaps
 async function startGame() {
   if (!Object.keys(H.players).length) { toast(t('needPlayers'), 'bad'); return; }
   saveSettings();
-  H.round = 0; H.pawnPos = 0; H.trend = []; H.lastLanded = null; H.rules = null;
+  H.round = 0; H.pawnPos = 0; H.trend = []; H.lastLanded = null; H.rules = null; H.quote = null;
+  H.quoteSeed = Math.floor(Math.random() * QUOTES.length);
   const scores = {};
-  for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.ledger = []; p.bet = null; scores[p.uid] = { capital: START_CAPITAL, round: 0, net: 0 }; }
+  for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.savings = 0; p.loan = 0; p.ledger = []; p.bet = null; scores[p.uid] = { capital: START_CAPITAL, savings: 0, loan: 0, round: 0, net: 0 }; }
   await NET.api.update(R(), { 'meta/status': 'playing', ledger: null, bets: null, scores, standings: standings() }).catch(e => console.warn(e));
   await publishConfig();
   sfx.lock();
@@ -161,7 +166,9 @@ function nextRound() {
   H.round++;
   const prev = H.rules;
   H.rules = rulesForRound(H.round);
-  H.rulesChanged = Boolean(prev) && ['minBet', 'maxBet', 'chipStep', 'maxBetsPerRound'].some(k => prev[k] !== H.rules[k]);
+  H.rulesChanged = Boolean(prev) && ['minBet', 'maxBet', 'chipStep', 'maxBetsPerRound'].some(k => (prev.baseMax && k === 'maxBet' ? prev.baseMax : prev[k]) !== H.rules[k]);
+  drawEvent(prev);
+  H.quote = null; closeQuote();
   H.phase = 'BETTING';
   H.die1 = H.die2 = null;
   H.lastLanded = null;
@@ -176,6 +183,23 @@ function nextRound() {
   if (H.rulesChanged) { sfx.rulesChange(); toast(t('rulesChanged') + ' ' + t('rulesNow', { min: H.rules.minBet, max: H.rules.maxBet, s: H.rules.maxBetsPerRound }), 'ok'); }
 }
 
+// Market news: never in round 1, never two rounds in a row
+function drawEvent(prev) {
+  const chance = { off: 0, some: 0.25, often: 0.4 }[H.settings.events] || 0;
+  if (H.round < 2 || (prev && prev.event) || Math.random() >= chance) return;
+  const ids = Object.keys(MARKET_EVENTS).filter(id => !MARKET_EVENTS[id].needsBank || H.settings.bank);
+  const id = ids[Math.floor(Math.random() * ids.length)];
+  const ev = { id };
+  if (id === 'boom') { const pool = ANIMAL_ORDER.filter(c => c !== 'TERI'); ev.asset = pool[Math.floor(Math.random() * pool.length)]; }
+  if (id === 'liquidity') { H.rules.baseMax = H.rules.maxBet; H.rules.maxBet *= 2; }
+  H.rules.event = ev;
+  setTimeout(() => { sfx.rulesChange(); toast(eventTitle(ev) + ' — ' + eventDesc(ev), 'ok'); }, 400);
+}
+
+function canStillPlay(p) {
+  return p.capital >= H.rules.minBet || (H.rules.bank && ((p.savings || 0) > 0 || (p.loan || 0) < H.rules.maxLoan));
+}
+
 function watchBets() {
   if (H.betUnsub) H.betUnsub();
   H.betUnsub = NET.api.on(R('bets/r' + H.round), v => {
@@ -183,14 +207,14 @@ function watchBets() {
     const { byChar } = reachable(H.pawnPos);
     const all = v || {};
     for (const p of Object.values(H.players)) {
-      p.bet = sanitizeBet(all[p.uid], p.capital, H.rules, byChar);
+      p.bet = sanitizeBet(all[p.uid], { capital: p.capital, savings: p.savings || 0, loan: p.loan || 0 }, H.rules, byChar);
       if (p.bet && p.bet.locked && p.lockSec == null) p.lockSec = Math.round((NET.api.serverNow() - H.roundStart) / 100) / 10;
       if (!p.bet || !p.bet.locked) p.lockSec = null;
     }
     refreshPlayers();
     const ps = Object.values(H.players);
     const btn = document.getElementById('g-primary');
-    if (btn) btn.classList.toggle('pulse', ps.length > 0 && ps.every(p => (p.bet && p.bet.locked) || p.capital < H.rules.minBet));
+    if (btn) btn.classList.toggle('pulse', ps.length > 0 && ps.every(p => (p.bet && p.bet.locked) || !canStillPlay(p)));
   });
 }
 
@@ -272,14 +296,18 @@ function settleRound(d1, d2, startPos, hadEel) {
   const popular = popularAnimal();
   for (const p of Object.values(H.players)) {
     if (p.bet) p.bet.decideSec = p.lockSec;
-    settlePlayer(p, c, { round: H.round, d1, d2, tile, startPos, hadEel, mode: H.rules.insMode, popular });
+    settlePlayer(p, c, { round: H.round, d1, d2, tile, startPos, hadEel, rules: H.rules, popular });
   }
   H.pawnPos = tile;
   H.phase = 'RESULT';
   H.lastLanded = { tile, c, d1, d2 };
   H.trend.push({ round: H.round, d1, d2, sum: d1 + d2, c, tile });
+  if (H.settings.quotes && H.round % 3 === 0 && H.round < H.maxRounds) {
+    H.quote = (H.quoteSeed + H.round / 3 - 1) % QUOTES.length;
+    setTimeout(() => { if (H.phase === 'RESULT' && H.quote != null) openQuote(H.quote); }, 2600);
+  }
   publishResults();
-  publishGame({ startPos, landed: { tile, c } });
+  publishGame({ startPos, landed: { tile, c }, quote: H.quote });
   saveSnapshot();
   ({ risk: sfx.eel, safe: sfx.safe }[CHARACTERS[c].type] || sfx.win)();
   renderHost();
@@ -287,6 +315,7 @@ function settleRound(d1, d2, startPos, hadEel) {
 
 function continueGame() {
   if (H.phase !== 'RESULT') return;
+  closeQuote();
   if (H.round >= H.maxRounds) endGame(); else nextRound();
 }
 
@@ -302,12 +331,14 @@ function endGame(confirmFirst = false) {
   }
   NET.api.update(R(), upd).catch(e => console.warn(e));
   clearSnapshot();
+  closeQuote();
   renderHost();
+  if (H.settings.reportUrl && H.settings.teacherEmail) sendReport(true);
 }
 
 async function playAgain() {
   H.phase = 'LOBBY'; H.round = 0; H.pawnPos = 0; H.trend = []; H.lastLanded = null; H.die1 = H.die2 = null; H.rules = null;
-  for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.ledger = []; p.bet = null; }
+  for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.savings = 0; p.loan = 0; p.ledger = []; p.bet = null; }
   await NET.api.update(R(), { 'meta/status': 'lobby', game: null, scores: null, ledger: null, bets: null, standings: null }).catch(e => console.warn(e));
   renderHost();
 }
@@ -375,6 +406,7 @@ function optBtns(key, opts) {
   return `<div class="opt-group">${opts.map(([v, label]) => `<button class="opt ${String(H.settings[key]) === String(v) ? 'on' : ''}" onclick="setSetting('${key}', ${JSON.stringify(v).replace(/"/g, '&quot;')})">${esc(label)}</button>`).join('')}</div>`;
 }
 function setSetting(k, v) { H.settings[k] = v; saveSettings(); publishConfig(); renderHost(); sfx.tap(); }
+function setTextSetting(k, v) { H.settings[k] = String(v || '').trim(); saveSettings(); }
 
 function setStage(i, k, v) {
   const n = parseInt(v, 10);
@@ -433,7 +465,19 @@ function lobbyHtml() {
             <div><div class="setting-label">${esc(t('timer'))}</div>${optBtns('timer', [[30, '30 ' + t('seconds')], [45, '45'], [60, '60'], [90, '90']])}</div>
             <div><div class="setting-label">${esc(t('insMode'))}</div>${optBtns('insMode', [['percent', t('insPercent')], ['fixed', t('insFixed')]])}</div>
             <div><div class="setting-label">${esc(t('showProbFull'))}</div>${optBtns('showProb', [[true, t('yes')], [false, t('no')]])}<div class="muted" style="font-size:12px;font-weight:700;margin-top:6px">${esc(t('showProbHint'))}</div></div>
+            <div><div class="setting-label">${esc(t('revealSteps'))}</div>${optBtns('revealSteps', [[true, t('yes')], [false, t('no')]])}<div class="muted" style="font-size:12px;font-weight:700;margin-top:6px">${esc(t('revealStepsHint'))}</div></div>
+            <div><div class="setting-label">${esc(t('events'))}</div>${optBtns('events', [['off', t('evOff')], ['some', t('evSome')], ['often', t('evOften')]])}</div>
+            <div><div class="setting-label">${esc(t('bankOpt'))}</div>${optBtns('bank', [[true, t('on')], [false, t('off')]])}<div class="muted" style="font-size:12px;font-weight:700;margin-top:6px">${esc(t('bankHint', { s: BANK.saveRate * 100, l: BANK.loanRate * 100, m: BANK.maxLoan }))}</div></div>
+            <div><div class="setting-label">${esc(t('confOpt'))}</div>${optBtns('conf', [[true, t('on')], [false, t('off')]])}</div>
+            <div><div class="setting-label">${esc(t('quotesOpt'))}</div>${optBtns('quotes', [[true, t('on')], [false, t('off')]])}</div>
           </div>
+          <details class="report-set" ${H.settings.reportUrl ? 'open' : ''}><summary>📧 ${esc(t('reportEmail'))}</summary>
+            <div class="rules-grid" style="margin-top:8px">
+              <div class="field"><label>${esc(t('reportUrl'))}</label><input value="${esc(H.settings.reportUrl)}" placeholder="https://script.google.com/macros/s/…/exec" onchange="setTextSetting('reportUrl', this.value)"></div>
+              <div class="field"><label>${esc(t('teacherEmail'))}</label><input type="email" value="${esc(H.settings.teacherEmail)}" placeholder="guru@sekolah.sch.id" onchange="setTextSetting('teacherEmail', this.value)"></div>
+            </div>
+            <div class="muted" style="font-size:12px;font-weight:700;margin-top:6px">${esc(t('reportHint'))}</div>
+          </details>
           <div class="setting-label" style="margin-top:16px">${esc(t('schedule'))}</div>
           ${scheduleHtml()}
         </div>
@@ -491,7 +535,7 @@ function refreshPlayers() {
 // ---------- Game ----------
 function gameSkeleton() {
   return `
-  <div class="host-wrap">
+  <div class="host-wrap wide">
     <div class="game-head" id="g-head"></div>
     <div class="game-grid">
       <div class="board-col">
@@ -500,14 +544,14 @@ function gameSkeleton() {
             <div id="g-dice" class="board-dice hidden">${diceHtml(118)}</div>
             <div id="g-overlay"></div><div id="g-banner"></div></div>
         </div>
-        <div class="casino" id="g-trend"></div>
       </div>
       <div class="side">
         <div class="card action-card" id="g-action"></div>
         <div class="card action-card" id="g-reach"></div>
-        <div class="card action-card"><div class="card-title" style="font-size:16px">${esc(t('participants'))}</div><div class="plist" id="g-players"></div></div>
+        <div class="card action-card players-card"><div class="card-title" style="font-size:16px;display:flex;justify-content:space-between"><span>${esc(t('participants'))}</span><span class="muted" style="font-size:12px">${esc(H.settings.bank ? t('netWorth') : t('capital'))} • 🧠 ${esc(t('dqShort'))}</span></div><div class="plist" id="g-players"></div></div>
       </div>
     </div>
+    <div class="casino" id="g-trend"></div>
   </div>`;
 }
 
@@ -523,6 +567,7 @@ function updateGame() {
       <div class="round-box"><span class="lbl">${esc(t('round'))}</span><span class="val">${H.round}<span class="muted" style="font-size:22px"> / ${H.maxRounds}</span></span></div>
       <span class="pill ${pillCls}"><span class="dot ${H.phase === 'BETTING' ? 'pulse' : ''}"></span>${esc(phaseLabel())}</span>
       <span class="pill">🎰 ${esc(t('rulesNow', { min: r.minBet, max: r.maxBet, s: r.maxBetsPerRound }))}</span>
+      ${H.rules && H.rules.event ? `<span class="pill gold event-pill">📰 ${esc(eventTitle(H.rules.event))}</span>` : ''}
       <span class="pill">${esc(t('roomLocked'))}</span>
     </div>
     <div style="display:flex;align-items:center;gap:16px">
@@ -600,8 +645,8 @@ function updateReachPanel() {
       return `<div class="reach-item ${risk ? 'risk' : ''} ${safe ? 'safe' : ''}" style="${anyPossible ? '' : 'opacity:.3'}">
         <img class="art" src="${artSrc(it.c)}" alt="">
         <div class="reach-name">${esc(charName(it.c))}</div>
-        <span class="lev ${risk ? 'risk' : ''} ${safe ? 'safe' : ''}">${(it.char.type === 'risk' ? '−' + Math.round(it.char.uninsuredLoss * 100) + '%' : it.char.type === 'safe' ? 'REFUND' : '×' + it.char.leverage)}</span>
-        <div class="steps" style="justify-content:center">${it.steps.map(s => `<span class="step ${possible(s) ? '' : 'off'}">${s}</span>`).join('')}</div>
+        <span class="lev ${risk ? 'risk' : ''} ${safe ? 'safe' : ''} ${levOf(it.c, H.rules) > (it.char.leverage || 0) ? 'boost' : ''}">${(it.char.type === 'risk' ? '−' + Math.round(it.char.uninsuredLoss * 100) + '%' : it.char.type === 'safe' ? 'REFUND' : '×' + levOf(it.c, H.rules))}</span>
+        ${H.settings.revealSteps ? `<div class="steps" style="justify-content:center">${it.steps.map(s => `<span class="step ${possible(s) ? '' : 'off'}">${s}</span>`).join('')}</div>` : ''}
         ${H.settings.showProb ? `<div class="reach-meta">${Math.round(it.prob * 1000) / 10}%</div>` : ''}
       </div>`;
     }).join('')}</div>`;
@@ -610,18 +655,22 @@ function updateReachPanel() {
 function updatePlayersPanel() {
   const el = document.getElementById('g-players');
   if (!el) return;
-  const minBet = (H.rules || {}).minBet || 10;
   el.innerHTML = ranked().map((p, i) => {
     const last = p.ledger[p.ledger.length - 1];
     let st = '';
-    if (p.capital < minBet && H.phase !== 'RESULT') st = `<span class="st muted">${esc(t('broke'))}</span>`;
+    const dq = p.ledger.length >= 2 ? analyzeDeep(p.ledger).dq : null;
+    const dqCls = dq == null ? '' : dq >= 65 ? 'good' : dq >= 45 ? 'mid' : 'low';
+    const bankTxt = (p.savings || p.loan) ? `<div class="pbank">🏦 ${fmt(p.savings || 0)}${p.loan ? ` • <span class="neg">−${fmt(p.loan)}</span>` : ''}</div>` : '';
+    if (H.rules && !canStillPlay(p) && H.phase !== 'RESULT') st = `<span class="st muted">${esc(t('broke'))}</span>`;
     else if (H.phase === 'BETTING') st = p.bet && p.bet.locked ? `<span class="st pos">✓ ${esc(t('locked'))}</span>` : `<span class="st muted">${esc(t('choosing'))}</span>`;
     else if (H.phase === 'RESULT' && last && last.round === H.round) st = `<span class="st ${last.net > 0 ? 'pos' : last.net < 0 ? 'neg' : 'muted'}">${signed(last.net)}</span>`;
     else if (p.bet && p.bet.locked) st = `<span class="st muted">🔒</span>`;
     return `<div class="prow ${H.presence[p.uid] ? '' : 'offline'}">
       <span class="muted" style="width:22px;font-weight:900">${i + 1}</span>
       <div class="avatar" style="width:28px;height:28px;font-size:12px;background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>
-      <span class="nm">${esc(p.name)}</span><span class="cap">${fmt(p.capital)}</span>${st}
+      <span class="nm">${esc(p.name)}${p.team ? `<small class="pteam">👥 ${esc(p.team)}</small>` : ''}${bankTxt}</span>
+      <span class="cap">${fmt(netWorth(p))}</span>
+      <span class="dq ${dqCls}" title="${esc(t('dqShort'))}">${dq == null ? '—' : Math.round(dq) + '%'}</span>${st}
     </div>`;
   }).join('') || `<div class="muted">—</div>`;
   const sub = document.querySelector('#g-action .card-sub');
@@ -634,8 +683,10 @@ function updatePlayersPanel() {
 function updateOverlay() {
   const el = document.getElementById('g-overlay'), ban = document.getElementById('g-banner');
   if (ban) {
-    ban.innerHTML = H.phase === 'BETTING' && H.rulesChanged
-      ? `<div class="rules-banner">${esc(t('rulesChanged'))}<small>${esc(t('rulesNow', { min: H.rules.minBet, max: H.rules.maxBet, s: H.rules.maxBetsPerRound }))}</small></div>` : '';
+    let b = '';
+    if (H.phase === 'BETTING' && H.rulesChanged) b += `<div class="rules-banner">${esc(t('rulesChanged'))}<small>${esc(t('rulesNow', { min: H.rules.minBet, max: H.rules.maxBet, s: H.rules.maxBetsPerRound }))}</small></div>`;
+    if (H.phase === 'BETTING' && H.rules && H.rules.event) b += `<div class="event-banner"><span class="eb-k">📰 ${esc(t('breaking'))}</span><b>${esc(eventTitle(H.rules.event))}</b><small>${esc(eventDesc(H.rules.event))}</small></div>`;
+    ban.innerHTML = b ? `<div class="banner-stack">${b}</div>` : '';
   }
   if (!el) return;
   if (H.phase !== 'RESULT' || !H.lastLanded) { el.innerHTML = ''; return; }
@@ -643,13 +694,13 @@ function updateOverlay() {
   const ch = CHARACTERS[c];
   const risk = ch.type === 'risk', safe = ch.type === 'safe';
   const winners = Object.values(H.players).map(p => ({ p, r: p.ledger[p.ledger.length - 1] })).filter(x => x.r && x.r.round === H.round && x.r.net > 0).sort((a, b) => b.r.net - a.r.net);
-  el.innerHTML = `<div class="result-overlay ${risk ? 'risk' : ''} ${safe ? 'safe' : ''}">
+  el.innerHTML = `<div class="result-stack"><div class="result-overlay ${risk ? 'risk' : ''} ${safe ? 'safe' : ''}">
     <img class="art" src="${artSrc(c)}" alt="">
     <div style="min-width:0">
       <div class="muted" style="font-weight:800">${esc(t('landedOn'))} #${tile}</div>
       <div style="font:800 30px/1.1 var(--font-head)">${esc(charName(c))} <span class="lev ${risk ? 'risk' : ''} ${safe ? 'safe' : ''}" style="font-size:18px;vertical-align:middle">${risk ? '−' + Math.round(ch.uninsuredLoss * 100) + '%' : safe ? 'REFUND' : '×' + ch.leverage}</span></div>
       ${risk ? `<div class="neg" style="font-weight:800">${esc(t('eelHit'))}</div>` : safe ? `<div style="font-weight:800;color:var(--teal)">${esc(t('safeHit'))}</div>` : (winners.length ? `<div class="pos" style="font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🏆 ${winners.slice(0, 3).map(w => esc(w.p.name) + ' ' + signed(w.r.net)).join(' • ')}</div>` : '')}
-    </div></div>`;
+    </div></div>${H.round < H.maxRounds ? nextStripHtml(tile) : ''}</div>`;
 }
 
 // ---------- Casino-style trend board ----------
@@ -691,7 +742,8 @@ function updateTrend() {
 function drawHostBoard() {
   const cv = document.getElementById('host-canvas');
   if (!cv) return;
-  drawBoard(cv, { pawnPos: H.animPos !== null ? H.animPos : H.pawnPos, phase: H.phase, die1: H.die1, moving: H.phase === 'MOVING' });
+  drawBoard(cv, { pawnPos: H.animPos !== null ? H.animPos : H.pawnPos, phase: H.phase, die1: H.die1, moving: H.phase === 'MOVING',
+    zoom: ['BETTING', 'CLOSED', 'ROLLING', 'REVEAL_D1', 'MOVING'].includes(H.phase), showSteps: H.settings.revealSteps !== false });
 }
 boardRedrawers.add(() => drawHostBoard());
 window.addEventListener('resize', () => drawHostBoard());
@@ -737,22 +789,22 @@ function reportHtml() {
   return `<div class="host-wrap">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
       <div><div class="card-title" style="font-size:30px">🏁 ${esc(t('finalTitle'))}</div><p class="card-sub">${esc(NET.room)} • ${H.round} ${esc(t('rounds'))}</p></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="window.print()">🖨 ${esc(t('printAll'))}</button><button class="btn btn-ghost" onclick="exportCsv()">📥 ${esc(t('csv'))}</button><button class="btn btn-primary" onclick="playAgain()">↻ ${esc(t('playAgain'))}</button></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="window.print()">🖨 ${esc(t('printAll'))}</button><button class="btn btn-ghost" onclick="exportCsv()">📥 ${esc(t('csv'))}</button><button class="btn btn-ghost" onclick="sendReport()">📧 ${esc(t('sendReport'))}</button><button class="btn btn-primary" onclick="playAgain()">↻ ${esc(t('playAgain'))}</button></div>
     </div>
     <div class="podium">${podOrder.map(i => {
       const p = rk[i];
       return `<div class="pod ${i === 0 ? 'first' : ''}"><div class="medal">${medals[i]}</div>
         <div class="avatar" style="margin:6px auto;width:54px;height:54px;font-size:22px;background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>
         <div style="font:800 20px var(--font-head)">${esc(p.name)}</div>
-        <div class="gold big-num">${fmt(p.capital)}</div><div class="muted" style="font-weight:800">${signed(p.capital - START_CAPITAL)}</div></div>`;
+        <div class="gold big-num">${fmt(netWorth(p))}</div><div class="muted" style="font-weight:800">${signed(netWorth(p) - START_CAPITAL)}</div></div>`;
     }).join('')}</div>
     <div class="card card-pad" style="overflow:auto">
       <table class="rep"><thead><tr><th>#</th><th>${esc(t('thName'))}</th><th class="r">${esc(t('thCap'))}</th><th class="r">${esc(t('thGrowth'))}</th><th class="r">EV ✓</th><th class="r">${esc(t('thRisk'))}</th><th>${esc(t('thArch'))}</th><th></th></tr></thead>
       <tbody>${rk.map((p, i) => {
         const a = analyzeDeep(p.ledger);
-        const g = (p.capital - START_CAPITAL) / START_CAPITAL * 100;
-        return `<tr><td class="gold" style="font-weight:900">${i + 1}</td><td style="font-weight:800">${esc(p.name)}</td>
-          <td class="r" style="font-weight:900">${fmt(p.capital)}</td><td class="r ${g >= 0 ? 'pos' : 'neg'}">${g >= 0 ? '+' : ''}${g.toFixed(1)}%</td>
+        const g = (netWorth(p) - START_CAPITAL) / START_CAPITAL * 100;
+        return `<tr><td class="gold" style="font-weight:900">${i + 1}</td><td style="font-weight:800">${esc(p.name)}${p.team ? `<div class="pteam">👥 ${esc(p.team)}</div>` : ''}</td>
+          <td class="r" style="font-weight:900">${fmt(netWorth(p))}${p.savings || p.loan ? `<div class="pbank">🏦 ${fmt(p.savings || 0)}${p.loan ? ` • −${fmt(p.loan)}` : ''}</div>` : ''}</td><td class="r ${g >= 0 ? 'pos' : 'neg'}">${g >= 0 ? '+' : ''}${g.toFixed(1)}%</td>
           <td class="r">${a.dq == null ? '—' : Math.round(a.dq) + '%'}</td><td class="r">${(a.avgStake || 0).toFixed(1)}%</td>
           <td><span class="arch" style="background:${ARCH[a.key].color}22;color:${ARCH[a.key].color};border:1px solid ${ARCH[a.key].color}66">${esc(archName(a.key))}</span></td>
           <td><button class="btn btn-ghost" style="padding:7px 12px;white-space:nowrap" onclick="openPlayerDetail('${esc(p.uid)}')">🧠 ${esc(t('detail'))}${workshop ? ' + 🧭' : ''}</button></td></tr>`;
@@ -768,10 +820,12 @@ function playerDetailHtml(p, forPrint = false) {
   return `<div class="detail ${forPrint ? 'print-page' : ''}">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
       <div class="avatar" style="width:46px;height:46px;font-size:18px;background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>
-      <div><div style="font:800 22px var(--font-head)">${esc(p.name)}</div><div class="muted" style="font-weight:800">${fmt(p.capital)} pts • ${signed(p.capital - START_CAPITAL)}</div></div>
+      <div><div style="font:800 22px var(--font-head)">${esc(p.name)}</div><div class="muted" style="font-weight:800">${fmt(netWorth(p))} pts • ${signed(netWorth(p) - START_CAPITAL)}${p.team ? ' • 👥 ' + esc(p.team) : ''}</div></div>
     </div>
     <div class="ast-title">${esc(t('analysisTitle'))}</div>
-    ${analysisHtml(a)}
+    ${insightReport(p.ledger, { audience: H.settings.mode === 'workshop' ? 'adult' : 'student' })}
+    <div class="ast-title" style="margin-top:14px">📋 ${esc(t('history'))}</div>
+    ${historyTableHtml(p.ledger)}
     ${astro ? `<div class="ast-title" style="margin-top:14px">${esc(t('myAstro'))}</div>${astroHtml(astro, a.lean || 0)}` : ''}
   </div>`;
 }
@@ -787,19 +841,61 @@ function openPlayerDetail(uid) {
   document.body.appendChild(m);
 }
 
-function exportCsv() {
-  const rows = [['Rank', 'Name', 'Email', 'Final Capital', 'Growth %', 'Decision quality (EV) %', 'Avg Risk %', 'Longshot %', 'Conformity %', 'Median decide sec', 'Luck vs skill', 'Archetype', 'Birth date', 'Birth city']];
-  ranked().forEach((p, i) => {
+function reportRows() {
+  return ranked().map((p, i) => {
     const a = analyzeDeep(p.ledger);
     const { city } = splitCityTime(p.birthCity);
-    rows.push([i + 1, p.name, p.email || '', p.capital, ((p.capital - START_CAPITAL) / 10).toFixed(1), a.dq == null ? '' : Math.round(a.dq), (a.avgStake || 0).toFixed(1), Math.round(a.longshot || 0), a.conformity == null ? '' : Math.round(a.conformity), a.speed == null ? '' : a.speed, Math.round(a.luck || 0), archName(a.key), p.birthDate || '', city]);
+    return {
+      rank: i + 1, name: p.name, team: p.team || '', email: p.email || '', cash: p.capital, savings: p.savings || 0, loan: p.loan || 0,
+      netWorth: netWorth(p), growth: +((netWorth(p) - START_CAPITAL) / START_CAPITAL * 100).toFixed(1),
+      dq: a.dq == null ? '' : Math.round(a.dq), avgRisk: +(a.avgStake || 0).toFixed(1), longshot: Math.round(a.longshot || 0),
+      conformity: a.conformity == null ? '' : Math.round(a.conformity), speed: a.speed == null ? '' : a.speed,
+      confidence: a.confAvg == null ? '' : Math.round(a.confAvg), realChance: a.expHit == null ? '' : Math.round(a.expHit),
+      luck: Math.round(a.luck || 0), archetype: archName(a.key), birthDate: p.birthDate || '', birthCity: city
+    };
   });
-  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+}
+const CSV_COLS = [['rank', 'Rank'], ['name', 'Name'], ['team', 'Team members'], ['email', 'Email'], ['cash', 'Cash'], ['savings', 'Savings'], ['loan', 'Loan'], ['netWorth', 'Net worth'], ['growth', 'Growth %'],
+  ['dq', 'Decision quality (EV) %'], ['avgRisk', 'Avg risk %'], ['longshot', 'Longshot %'], ['conformity', 'Conformity %'], ['speed', 'Median decide sec'],
+  ['confidence', 'Avg confidence %'], ['realChance', 'Real chance %'], ['luck', 'Luck vs skill'], ['archetype', 'Archetype'], ['birthDate', 'Birth date'], ['birthCity', 'Birth city']];
+function csvText() {
+  const rows = [CSV_COLS.map(c => c[1])].concat(reportRows().map(r => CSV_COLS.map(c => r[c[0]])));
+  return rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+}
+function exportCsv() {
   const el = document.createElement('a');
-  el.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+  el.href = URL.createObjectURL(new Blob(['\ufeff' + csvText()], { type: 'text/csv;charset=utf-8' }));
   el.download = `CashinoRoyale_${NET.room}.csv`;
   el.click();
 }
+
+// Email report through the teacher's own Google Apps Script web app (see apps-script/Code.gs)
+async function sendReport(auto = false) {
+  const url = H.settings.reportUrl, to = H.settings.teacherEmail;
+  if (!url || !to) { if (!auto) toast(t('reportNeedUrl'), 'bad'); return; }
+  const payload = {
+    app: 'CASHINO ROYALE', room: NET.room, to, lang: LANG, rounds: H.round, mode: H.settings.mode,
+    date: new Date().toISOString(), players: reportRows(), csv: csvText(),
+    trend: H.trend.map(r => ({ round: r.round, dice: r.d1 + '+' + r.d2, asset: charName(r.c) }))
+  };
+  try {
+    await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+    toast(t('reportSent', { e: to }), 'ok');
+  } catch (e) { toast('Email: ' + (e.message || e), 'bad'); }
+}
+
+// Wisdom card (every 3 rounds)
+function openQuote(i) {
+  closeQuote();
+  const m = document.createElement('div');
+  m.className = 'modal quote-modal'; m.id = 'quote-modal';
+  m.innerHTML = `<div class="flip-card"><div class="flip-in"><div class="flip-back"><img src="assets/emblem.webp" alt=""><span>CASHINO ROYALE</span></div><div class="flip-front">${quoteCardHtml(i)}<div class="muted" style="font-size:12px;font-weight:800;margin-top:10px">${esc(t('tapClose'))}</div></div></div></div>`;
+  m.onclick = closeQuote;
+  document.body.appendChild(m);
+  setTimeout(() => m.classList.add('flipped'), 80);
+  sfx.rulesChange();
+}
+function closeQuote() { const m = document.getElementById('quote-modal'); if (m) m.remove(); }
 
 // =====================================================================
 // Boot

@@ -1,4 +1,5 @@
-/* D'booming v6 — procedural background music (Web Audio, no audio files)
+/* CASHINO ROYALE — background music.
+   If assets/music/<mood>.mp3 exists it is used (licensed tracks); otherwise the procedural Web Audio score plays.
    Moods: 'lobby' (waiting for players), 'tension' (decision timer), 'reveal' (dice → result), 'victory' (final podium). */
 'use strict';
 
@@ -120,9 +121,39 @@ const Music = (() => {
     }
   }
 
+  // ---- optional audio files per mood ----
+  const FILES = {};
+  let fileMood = null;
+  ['lobby', 'tension', 'reveal', 'victory'].forEach(md => {
+    fetch(`assets/music/${md}.mp3`, { method: 'HEAD' }).then(r => {
+      if (!r.ok || !/audio|mpeg|octet/.test(r.headers.get('content-type') || 'audio')) return;
+      const a = new Audio(`assets/music/${md}.mp3`); a.loop = true; a.preload = 'auto'; a.volume = 0;
+      FILES[md] = a;
+      if (wanted === md && enabled) { const w = wanted; mood = null; start(w); }
+    }).catch(() => {});
+  });
+  function fadeAudio(a, to, ms = 700) {
+    const from = a.volume, t0 = performance.now();
+    clearInterval(a._fade);
+    a._fade = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      a.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+      if (k >= 1) { clearInterval(a._fade); if (to === 0) a.pause(); }
+    }, 40);
+  }
+  function stopFiles(except) { Object.entries(FILES).forEach(([k, a]) => { if (k !== except && !a.paused) fadeAudio(a, 0); }); if (except !== fileMood) fileMood = except || null; }
+
   function start(m) {
     wanted = m;
-    if (!enabled || !m) { stopNow(); return; }
+    if (!enabled || !m) { stopNow(); stopFiles(null); return; }
+    if (FILES[m] && activated()) {
+      if (mood) stopNow();
+      stopFiles(m);
+      const a = FILES[m];
+      if (fileMood !== m || a.paused) { fileMood = m; a.play().then(() => fadeAudio(a, role === 'host' ? 0.75 : 0.4)).catch(() => {}); }
+      return;
+    }
+    stopFiles(null);
     if (!ensure()) return;
     if (ctx.state === 'suspended') { ctx.resume().catch(() => {}); if (ctx.state === 'suspended') return; }
     if (mood === m) return;
@@ -146,7 +177,7 @@ const Music = (() => {
     if (!enabled || !wanted) return;
     setTimeout(() => {
     if (!ensure()) return;
-    const go = () => { if (mood !== wanted) { const w = wanted; mood = null; start(w); } };
+    const go = () => { if (mood !== wanted && fileMood !== wanted) { const w = wanted; mood = null; start(w); } };
     if (ctx.state === 'suspended') ctx.resume().then(go).catch(() => {}); else go();
     }, 0);
   }, { passive: true }));
@@ -154,8 +185,8 @@ const Music = (() => {
   return {
     setRole(r) { role = r; },
     play: start,
-    setIntensity(v) { intensity = Math.max(0, Math.min(1, v)); },
-    toggle() { enabled = !enabled; try { localStorage.setItem('dbooming_music', enabled ? 'on' : 'off'); } catch (e) {} if (enabled) { const w = wanted; mood = null; start(w); } else stopNow(); return enabled; },
+    setIntensity(v) { intensity = Math.max(0, Math.min(1, v)); const a = fileMood === 'tension' && FILES.tension; if (a) a.playbackRate = 1 + intensity * 0.06; },
+    toggle() { enabled = !enabled; try { localStorage.setItem('dbooming_music', enabled ? 'on' : 'off'); } catch (e) {} if (enabled) { const w = wanted; mood = null; fileMood = null; start(w); } else { stopNow(); stopFiles(null); } return enabled; },
     get enabled() { return enabled; }
   };
 })();

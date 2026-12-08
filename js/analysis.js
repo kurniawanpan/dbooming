@@ -92,6 +92,23 @@ function analyzeDeep(rows) {
   out.speed = median(times);
   out.timeouts = rows.filter(r => r.decideSec == null && r.invested === 0).length;
 
+  // 9. Confidence calibration: stated confidence vs how often the bet actually won
+  const withConf = rows.filter(r => r.conf != null && r.invested > 0);
+  if (withConf.length >= 3) {
+    out.confAvg = mean(withConf.map(r => r.conf));
+    out.hitRate = withConf.filter(r => r.won).length / withConf.length * 100;
+    out.expHit = mean(withConf.map(r => { // the real chance of the bet winning, from the board
+      const { byChar } = reachable(r.startPos ?? 0);
+      return Object.keys(r.bets || {}).reduce((a, c) => a + (byChar[c] ? byChar[c].prob : 0), 0) * 100;
+    }));
+    out.overconf = out.confAvg - out.expHit;
+  }
+  // 10. Bank use
+  out.saved = rows.some(r => r.save > 0);
+  out.borrowed = rows.some(r => r.borrow > 0);
+  const last = rows[rows.length - 1];
+  out.endLoan = last && last.loanBal ? last.loanBal : 0;
+
   // ---- pick insights ----
   const S = [], B = [], Q = [];
   if (out.dq != null && out.dq >= 65) S.push(['dqHigh', Math.round(out.dq)]);
@@ -101,6 +118,8 @@ function analyzeDeep(rows) {
   if (out.conformity != null && out.conformity < 30) S.push(['independent']);
   if (played.length >= 5 && out.stakeVol < 4) S.push(['consistent']);
   if (out.speed != null && out.speed >= 12 && out.timeouts <= 1) S.push(['deliberate']);
+  if (out.overconf != null && Math.abs(out.overconf) <= 10) S.push(['calibrated', Math.round(out.confAvg), Math.round(out.expHit)]);
+  if (out.saved && !out.endLoan) S.push(['saver']);
 
   if (out.dq != null && out.dq < 45) B.push(['dqLow', Math.round(out.dq)]);
   if (out.longshot >= 50 && (out.dq ?? 100) < 60) B.push(['longshot', Math.round(out.longshot)]);
@@ -114,6 +133,9 @@ function analyzeDeep(rows) {
   if (out.speed != null && out.speed < 6) B.push(['fast']);
   if (out.timeouts >= 3) B.push(['hesitant', out.timeouts]);
   if (played.length <= 2 && n >= 8) B.push(['frozen']);
+  if (out.overconf != null && out.overconf > 15) B.unshift(['overconf', Math.round(out.confAvg), Math.round(out.expHit)]);
+  if (out.overconf != null && out.overconf < -15) B.push(['underconf', Math.round(out.confAvg), Math.round(out.expHit)]);
+  if (out.endLoan > 0) B.push(['debt', out.endLoan]);
 
   const first = B[0] && B[0][0];
   const QMAP = { dqLow: 'qOdds', longshot: 'qOdds', favourite: 'qSafe', chase: 'qEmotion', houseMoney: 'qEmotion', prospect: 'qEmotion', underIns: 'qRisk', overIns: 'qRisk', herding: 'qSocial', fast: 'qPause', hesitant: 'qPause', frozen: 'qSafe' };
@@ -125,6 +147,11 @@ function analyzeDeep(rows) {
 }
 
 const PSY = {
+  calibrated: ['Keyakinanmu terkalibrasi: rata-rata yakin {0}%, peluang nyata taruhanmu {1}%.', 'Well calibrated: you felt {0}% sure on average and the real chance was {1}%.'],
+  saver: ['Menyisihkan modal ke tabungan — sebagian kekayaan aman dari krisis.', 'You set capital aside in savings — part of your wealth stayed safe from crises.'],
+  overconf: ['Terlalu percaya diri: rata-rata yakin {0}%, padahal peluang nyata taruhanmu hanya {1}%.', 'Overconfident: you felt {0}% sure on average, but the real chance was only {1}%.'],
+  underconf: ['Kurang percaya diri: rata-rata yakin {0}%, padahal peluang nyata taruhanmu {1}%.', 'Underconfident: you felt {0}% sure on average while the real chance was {1}%.'],
+  debt: ['Masih menyisakan utang {0} di akhir permainan — bunga pinjaman diam-diam menggerus kekayaan.', 'Ended with {0} still owed — loan interest quietly eats into wealth.'],
   dqHigh: ['Membaca peluang dengan baik: {0}% keputusanmu bernilai harapan (EV) lebih baik daripada tidak bertaruh.', 'Reads the odds well: {0}% of your decisions had better expected value than passing.'],
   bestSpot: ['Saat ada peluang emas (EV positif), kamu menangkapnya {0}% dari kesempatan.', 'When a golden opportunity (positive EV) appeared, you took it {0}% of the time.'],
   insSmart: ['Disiplin proteksi: membeli asuransi justru saat risikonya nyata.', 'Disciplined protection: you insured exactly when the risk was real.'],
@@ -176,6 +203,7 @@ function analysisHtml(a, opts = {}) {
       ${meter(en ? 'Longshot preference' : 'Suka pengali besar', a.longshot, 100, pct)}
       ${meter(en ? 'Follows the crowd' : 'Ikut mayoritas', a.conformity, 100, pct)}
       ${meter(en ? 'Decision speed (median)' : 'Kecepatan memutuskan (median)', a.speed, 45, v => Math.round(v) + (en ? ' s' : ' dtk'))}
+      ${a.confAvg != null ? meter(en ? 'Confidence vs real chance' : 'Keyakinan vs peluang nyata', a.confAvg, 100, v => Math.round(v) + '% / ' + Math.round(a.expHit) + '%', en ? `actual win rate ${Math.round(a.hitRate)}%` : `tingkat menang nyata ${Math.round(a.hitRate)}%`) : ''}
       <div class="meter"><div class="mt-top"><span>${en ? 'Luck vs skill' : 'Hoki vs skill'}</span><b class="${a.luck >= 0 ? 'pos' : 'neg'}">${signed(Math.round(a.luck))}</b></div><div class="mt-hint">${esc(luckTxt)}</div></div>
     </div>
     ${a.strengths.length ? `<div class="psy-sec"><div class="psy-t pos">💪 ${en ? 'Strengths' : 'Kekuatan'}</div><ul>${a.strengths.map(x => `<li>${esc(psyText(x))}</li>`).join('')}</ul></div>` : ''}
