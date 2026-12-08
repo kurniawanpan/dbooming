@@ -300,7 +300,7 @@ function gameLeans(rows, ga) {
     emotion: ga.afterLoss != null ? clamp1(ga.afterLoss / 8 + (ga.chase || 0) * 0.25) : null,
     speed: ga.speed != null ? clamp1((12 - ga.speed) / 8) : null,
     protect: clamp1(((ga.worthIns || 0) - (ga.worthSkip || 0)) * 0.35 + (ga.saved ? 0.4 : 0) - (ga.borrowed ? 0.3 : 0) - ((ga.passRate || 0) > 50 ? -0.2 : 0)),
-    follow: ga.conformity != null ? clamp1((ga.conformity - 45) / 35) : null
+    follow: ga.conformity != null && rows.filter(r => r.popular && betTotal(r.bets) > 0).length >= 4 ? clamp1((ga.conformity - 45) / 35) : null
   };
 }
 const leanWord = (k, v) => {
@@ -319,8 +319,9 @@ function mirrorRows(astro, rows, ga) {
   const d = astro.deep, w = astro.west;
   const R = [];
   const add = (key, icon, title, chartWhy, gameWhy, q) => {
-    const diff = gm[key] == null ? null : Math.abs(ch[key] - gm[key]);
-    const verdict = diff == null ? 'none' : diff <= 0.5 ? 'same' : diff <= 1 ? 'part' : 'diff';
+    const band = v => v > 0.25 ? 1 : v < -0.25 ? -1 : 0;
+    const gap = gm[key] == null ? null : Math.abs(band(ch[key]) - band(gm[key]));
+    const verdict = gap == null ? 'none' : gap === 0 ? 'same' : gap === 1 ? 'part' : 'diff';
     R.push({ key, icon, title, chart: chartWhy, game: gameWhy, verdict, q, c: ch[key], g: gm[key] });
   };
   // 1. courage with risk
@@ -335,18 +336,21 @@ function mirrorRows(astro, rows, ga) {
     LX('Saat kecewa, apa yang biasanya {k} lakukan di 5 menit pertama?', 'When disappointed, what do you usually do in the first 5 minutes?'));
   // 3. thinking speed
   add('speed', '🧠', LX('Cara berpikir', 'Way of thinking'),
-    fill(LX('Peta lahir: {l}. {why}', 'Chart: {l}. {why}'), { l: leanWord('speed', ch.speed), why: w ? fill(LX('Merkurius di {s} — {e}', 'Mercury in {s} — {e}'), { s: signName(w.mercury.name), e: L2(PLANET_EL.mercury[w.mercury.el]) }) : '' }),
+    fill(LX('Peta lahir: {l}. {why}', 'Chart: {l}. {why}'), { l: leanWord('speed', ch.speed), why: [w ? fill(LX('Merkurius di {s} ({e})', 'Mercury in {s} ({e})'), { s: signName(w.mercury.name), e: L2(PLANET_EL.mercury[w.mercury.el]) }) : '', d ? (d.roles.output >= d.roles.resource
+      ? fill(LX('peran "{a}" lebih kuat dari "{b}" — cenderung langsung bertindak', 'the "{a}" role outweighs "{b}" — tends to act straight away'), { a: L2(ROLE.output.n), b: L2(ROLE.resource.n) })
+      : fill(LX('peran "{a}" lebih kuat dari "{b}" — cenderung menimbang dulu', 'the "{a}" role outweighs "{b}" — tends to weigh things first'), { a: L2(ROLE.resource.n), b: L2(ROLE.output.n) })) : ''].filter(Boolean).join(' • ') }),
     ga.speed != null ? fill(LX('Di game: {l} — rata-rata mengunci dalam {s} detik{x}.', 'In the game: {l} — usually locked in within {s} seconds{x}.'), { l: leanWord('speed', gm.speed), s: Math.round(ga.speed), x: ga.timeouts ? fill(LX(', {n} kali waktu habis', ', time ran out {n} times'), { n: ga.timeouts }) : '' }) : LX('Di game: waktu berpikir tidak tercatat.', 'In the game: thinking time not recorded.'),
     LX('Keputusan mana yang paling baik {k} ambil dengan cepat, dan mana yang sebaiknya pelan?', 'Which decisions do you make best quickly, and which slowly?'));
   // 4. protection
   add('protect', '🛡', LX('Sikap pada perlindungan', 'Attitude to protection'),
     fill(LX('Peta lahir: {l}. {why}', 'Chart: {l}. {why}'), { l: leanWord('protect', ch.protect), why: [d ? fill(LX('peran "{r}" {v}', 'the "{r}" role is {v}'), { r: L2(ROLE.resource.n), v: d.roles.resource / (Object.values(d.roles).reduce((x, y) => x + y, 0) || 1) > 0.25 ? LX('menonjol', 'strong') : LX('tidak menonjol', 'modest') }) : '', w ? fill(LX('Saturnus di {s}', 'Saturn in {s}'), { s: signName(w.saturn.name) }) : ''].filter(Boolean).join(' • ') }),
-    fill(LX('Di game: {l} — asuransi tepat {a}×, dilewatkan {b}×{x}.', 'In the game: {l} — insured when it mattered {a}×, skipped {b}×{x}.'), { l: leanWord('protect', gm.protect), a: ga.worthIns || 0, b: ga.worthSkip || 0, x: ga.saved ? LX(', dan menabung', ', and saved') : ga.borrowed ? LX(', dan meminjam', ', and borrowed') : '' }),
+    fill(LX('Di game: {l} — membeli asuransi {n}× ({a}× saat krisis cukup mungkin, {c}× saat peluangnya kecil), melewatkannya {b}× saat krisis cukup mungkin{x}.', 'In the game: {l} — bought insurance {n}× ({a}× when a crisis was fairly likely, {c}× when the chance was small), skipped it {b}× when a crisis was fairly likely{x}.'),
+      { l: leanWord('protect', gm.protect), n: rows.filter(r => Object.values(r.insurance || {}).some(Boolean)).length, a: ga.worthIns || 0, c: ga.cheapIns || 0, b: ga.worthSkip || 0, x: ga.saved && ga.borrowed ? LX(', menabung, dan meminjam', ', saved and borrowed') : ga.saved ? LX(', dan menabung', ', and saved') : ga.borrowed ? LX(', dan meminjam', ', and borrowed') : '' }),
     LX('Apa "payung" yang {k} punya untuk hari hujan — di uang, kesehatan, atau hubungan?', 'What "umbrella" do you have for rainy days — in money, health or relationships?'));
   // 5. own way vs the group
   add('follow', '👥', LX('Ikut kelompok atau jalan sendiri', 'Group or own way'),
-    fill(LX('Peta lahir: {l}. {why}', 'Chart: {l}. {why}'), { l: leanWord('follow', ch.follow), why: w ? fill(LX('Matahari di {s} — {e}', 'Sun in {s} — {e}'), { s: signName(w.sun.name), e: L2(PLANET_EL.sun[w.sun.el]) }) : '' }),
-    ga.conformity != null ? fill(LX('Di game: {l} — {c}% pilihan sama dengan pilihan terbanyak{x}.', 'In the game: {l} — {c}% of picks matched the most popular one{x}.'), { l: leanWord('follow', gm.follow), c: Math.round(ga.conformity), x: f.herd ? fill(LX(' (mis. ronde {r})', ' (e.g. round {r})'), { r: f.herd.r }) : '' }) : LX('Di game: belum cukup data.', 'In the game: not enough data.'),
+    fill(LX('Peta lahir: {l}. {why}', 'Chart: {l}. {why}'), { l: leanWord('follow', ch.follow), why: [w ? fill(LX('Matahari di {s} ({e})', 'Sun in {s} ({e})'), { s: signName(w.sun.name), e: L2(PLANET_EL.sun[w.sun.el]) }) : '', d ? fill(LX('unsur "Teman setara" {a}, "Saingan" {b}', '"Equal friend" {a}, "Rival" {b}'), { a: (d.gods['比肩'] || 0) >= 1 ? LX('ada', 'present') : LX('sedikit', 'little'), b: (d.gods['劫财'] || 0) >= 1 ? LX('ada', 'present') : LX('sedikit', 'little') }) : ''].filter(Boolean).join(' • ') }),
+    ga.conformity != null ? fill(LX('Di game: {l} — {c}% pilihan sama dengan pilihan terbanyak, dihitung dari {n} ronde yang punya pilihan terbanyak{x}.', 'In the game: {l} — {c}% of picks matched the most popular one, based on {n} rounds that had a clear favourite{x}.'), { l: leanWord('follow', gm.follow), c: Math.round(ga.conformity), n: rows.filter(r => r.popular && betTotal(r.bets) > 0).length, x: f.herd ? fill(LX('; contoh ronde {r}', '; e.g. round {r}'), { r: f.herd.r }) : '' }) : LX('Di game: belum cukup data.', 'In the game: not enough data.'),
     LX('Kapan {k} senang ikut teman, dan kapan {k} ingin memilih sendiri?', 'When do you enjoy going with friends, and when do you want to choose alone?'));
   return R;
 }
