@@ -1,7 +1,9 @@
 /* CASHINO ROYALE — HOST (facilitator / projector screen) */
 'use strict';
 
-const DEFAULT_SETTINGS = { mode: 'school', dice: 'digital', timer: 45, showProb: true, revealSteps: true, insMode: 'percent', events: 'some', bank: true, conf: true, quotes: true, reportUrl: '', teacherEmail: '' };
+// Apps Script web app (CASHINO ROYALE Report) that emails the end-of-game report
+const REPORT_URL = 'https://script.google.com/macros/s/AKfycbx_zPyaunt1xW5s6FOECPANvv-hdcOrTmcRSHyGPV2O5nSYuT8VHozIOBjDjPzNokQ/exec';
+const DEFAULT_SETTINGS = { mode: 'school', dice: 'digital', timer: 45, showProb: true, revealSteps: true, insMode: 'percent', events: 'some', bank: true, conf: true, quotes: true, reportUrl: REPORT_URL, teacherEmail: '' };
 const BANK = { saveRate: 0.02, loanRate: 0.05, maxLoan: 500 };
 const PRESET_SCHEDULE = [
   { from: 1, minBet: 10, maxBet: 150, chipStep: 10, maxBetsPerRound: 1 },
@@ -17,6 +19,7 @@ const H = {
 };
 
 try { Object.assign(H.settings, JSON.parse(localStorage.getItem('dbooming_host_settings') || '{}')); } catch (e) {}
+if (!H.settings.reportUrl) H.settings.reportUrl = REPORT_URL;
 try { const sc = JSON.parse(localStorage.getItem('dbooming_host_schedule') || 'null'); if (Array.isArray(sc) && sc.length) H.schedule = sc; } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem('dbooming_host_settings', JSON.stringify(H.settings)); localStorage.setItem('dbooming_host_schedule', JSON.stringify(H.schedule)); } catch (e) {} };
 

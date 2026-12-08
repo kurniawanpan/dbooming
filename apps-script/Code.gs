@@ -36,7 +36,7 @@ function doPost(e) {
 
     var csv = Utilities.newBlob('﻿' + (d.csv || ''), 'text/csv', 'CashinoRoyale_' + d.room + '.csv');
     MailApp.sendEmail({ to: to, subject: 'CASHINO ROYALE — ' + (en ? 'report' : 'laporan') + ' ' + d.room + ' (' + when + ')', htmlBody: html, attachments: [csv], name: 'CASHINO ROYALE' });
-    logToSheet_(d, when);
+    try { logToSheet_(d, when); } catch (ignore) {}
     return out_({ ok: true });
   } catch (err) {
     return out_({ ok: false, error: String(err) });
@@ -45,15 +45,24 @@ function doPost(e) {
 
 function doGet() { return out_({ ok: true, app: 'CASHINO ROYALE report endpoint' }); }
 
+// Archive every game in one spreadsheet (its id is remembered in the script properties)
 function logToSheet_(d, when) {
-  var name = 'CASHINO ROYALE – Reports';
-  var files = DriveApp.getFilesByName(name);
-  var ss = files.hasNext() ? SpreadsheetApp.open(files.next()) : SpreadsheetApp.create(name);
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('SHEET_ID'), ss = null;
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
+  if (!ss) { ss = SpreadsheetApp.create('CASHINO ROYALE – Reports'); props.setProperty('SHEET_ID', ss.getId()); }
   var sh = ss.getSheets()[0];
   if (sh.getLastRow() === 0) sh.appendRow(['Date', 'Room', 'Rank', 'Name', 'Team', 'Net worth', 'Growth %', 'Decision quality %', 'Avg risk %', 'Confidence %', 'Real chance %', 'Archetype']);
   (d.players || []).forEach(function (p) {
     sh.appendRow([when, d.room, p.rank, p.name, p.team, p.netWorth, p.growth, p.dq, p.avgRisk, p.confidence, p.realChance, p.archetype]);
   });
+}
+
+// Run this once from the editor to send yourself a test email
+function testEmail() {
+  var me = Session.getActiveUser().getEmail();
+  var r = doPost({ postData: { contents: JSON.stringify({ to: me, room: 'TEST', rounds: 15, lang: 'id', date: new Date().toISOString(), players: [{ rank: 1, name: 'Contoh', team: '', netWorth: 1200, growth: 20, dq: 70, avgRisk: 8, confidence: 60, realChance: 55, archetype: 'Penyeimbang' }], csv: 'Rank,Name\n1,Contoh' }) } });
+  Logger.log(r.getContent());
 }
 function esc_(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

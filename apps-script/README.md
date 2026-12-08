@@ -14,3 +14,7 @@ juga dicatat di Google Sheet "CASHINO ROYALE – Reports" di Drive kamu. Tombol 
 halaman laporan akhir bisa dipakai untuk mengirim ulang.
 
 Opsional: isi `ALLOWED_DOMAINS` (mis. `['morphoo.sch.id']`) agar hanya bisa mengirim ke alamat sekolah.
+
+**Sudah ter-deploy** untuk akun kurniawanpan@gmail.com (proyek "CASHINO ROYALE Report"):
+https://script.google.com/macros/s/AKfycbx_zPyaunt1xW5s6FOECPANvv-hdcOrTmcRSHyGPV2O5nSYuT8VHozIOBjDjPzNokQ/exec
+URL ini sudah menjadi bawaan di layar host — cukup isi email guru di lobby.
