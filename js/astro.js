@@ -28,7 +28,7 @@ const CITY_TZ = {
       'banjarbaru', 'tanjung selor', 'singapore', 'singapura', 'kuala lumpur', 'penang', 'kota kinabalu', 'kuching', 'manila', 'hong kong', 'taipei',
       'beijing', 'shanghai', 'perth'],
   9: ['jayapura', 'ambon', 'sorong', 'manokwari', 'merauke', 'timika', 'ternate', 'tual', 'biak', 'nabire', 'wamena', 'fakfak', 'tokyo', 'seoul'],
-  7: ['jakarta', 'bandung', 'surabaya', 'semarang', 'yogyakarta', 'jogja', 'medan', 'palembang', 'pekanbaru', 'padang', 'bangkok', 'pontianak', 'malang', 'solo']
+  7: ['jakarta', 'bandung', 'surabaya', 'semarang', 'yogyakarta', 'jogja', 'medan', 'palembang', 'pekanbaru', 'padang', 'bangkok', 'pontianak', 'malang', 'solo', 'kediri', 'madiun', 'blitar', 'jember', 'banyuwangi', 'probolinggo', 'pasuruan', 'sidoarjo', 'mojokerto', 'gresik', 'tulungagung', 'cirebon', 'tegal', 'purwokerto', 'magelang', 'bogor', 'bekasi', 'tangerang', 'depok', 'serang', 'lampung', 'jambi', 'bengkulu', 'aceh', 'batam']
 };
 function cityOffset(city) {
   const c = String(city || '').toLowerCase();
@@ -188,7 +188,7 @@ const CITY_LL = {
   denpasar: [-8.65, 115.22], bali: [-8.65, 115.22], badung: [-8.58, 115.18], gianyar: [-8.54, 115.33], tabanan: [-8.54, 115.12], singaraja: [-8.11, 115.09], kuta: [-8.72, 115.17], ubud: [-8.51, 115.26],
   mataram: [-8.58, 116.12], kupang: [-10.17, 123.61], makassar: [-5.15, 119.43], manado: [1.47, 124.84], palu: [-0.9, 119.87], kendari: [-3.97, 122.51], gorontalo: [0.54, 123.06],
   balikpapan: [-1.24, 116.85], samarinda: [-0.5, 117.15], banjarmasin: [-3.32, 114.59], jakarta: [-6.2, 106.82], bandung: [-6.91, 107.61], surabaya: [-7.25, 112.75], semarang: [-6.97, 110.42],
-  yogyakarta: [-7.8, 110.36], jogja: [-7.8, 110.36], malang: [-7.98, 112.63], solo: [-7.57, 110.82], medan: [3.6, 98.67], palembang: [-2.98, 104.75], pekanbaru: [0.51, 101.45], padang: [-0.95, 100.35],
+  yogyakarta: [-7.8, 110.36], jogja: [-7.8, 110.36], malang: [-7.98, 112.63], solo: [-7.57, 110.82], kediri: [-7.82, 112.01], madiun: [-7.63, 111.52], blitar: [-8.1, 112.17], jember: [-8.17, 113.7], sidoarjo: [-7.45, 112.72], bogor: [-6.6, 106.8], bekasi: [-6.24, 106.99], tangerang: [-6.18, 106.63], depok: [-6.4, 106.82], batam: [1.05, 104.03], medan: [3.6, 98.67], palembang: [-2.98, 104.75], pekanbaru: [0.51, 101.45], padang: [-0.95, 100.35],
   pontianak: [-0.03, 109.33], jayapura: [-2.53, 140.72], ambon: [-3.7, 128.18], sorong: [-0.88, 131.25], ternate: [0.79, 127.38], singapore: [1.35, 103.82], singapura: [1.35, 103.82],
   'kuala lumpur': [3.14, 101.69], bangkok: [13.76, 100.5], manila: [14.6, 120.98], 'hong kong': [22.32, 114.17], taipei: [25.03, 121.57], beijing: [39.9, 116.4], shanghai: [31.23, 121.47], tokyo: [35.68, 139.69], seoul: [37.57, 126.98], perth: [-31.95, 115.86]
 };
@@ -252,9 +252,9 @@ const EL_MEAN = {
   water: ['fleksibel, intuitif, mudah menyesuaikan', 'flexibility, intuition, adapting']
 };
 const STRENGTH_TXT = {
-  strong: ['Kuat', 'Strong', 'Elemen dirimu mendapat banyak dukungan. Biasanya percaya diri dan mandiri — tantangannya: mau mendengar dan berbagi.', 'Your element has lots of support. Usually confident and independent — the challenge is listening and sharing.'],
+  strong: ['Kuat', 'Strong', 'Elemen diri{mu} mendapat banyak dukungan. Biasanya percaya diri dan mandiri — tantangannya: mau mendengar dan berbagi.', 'Your element has lots of support. Usually confident and independent — the challenge is listening and sharing.'],
   balanced: ['Seimbang', 'Balanced', 'Dukungan dan tantangan cukup seimbang. Biasanya bisa menyesuaikan diri dengan situasi.', 'Support and challenge are fairly even. Usually able to adapt to the situation.'],
-  weak: ['Perlu dukungan', 'Needs support', 'Elemen dirimu tidak banyak didukung. Biasanya lebih nyaman bila ada rencana, teman, atau perlindungan — dan itu bukan kelemahan.', 'Your element has little support. Usually more comfortable with a plan, allies or protection — and that is not a weakness.']
+  weak: ['Perlu dukungan', 'Needs support', 'Elemen diri{mu} tidak banyak didukung. Biasanya lebih nyaman bila ada rencana, teman, atau perlindungan — dan itu bukan kelemahan.', 'Your element has little support. Usually more comfortable with a plan, allies or protection — and that is not a weakness.']
 };
 const W_EL = { fire: ['Api', 'Fire'], earth: ['Tanah', 'Earth'], air: ['Udara', 'Air'], water: ['Air', 'Water'] };
 const PLANET_ROLE = {
@@ -373,7 +373,7 @@ function astroHtml(a, rows = [], ga = null, audience = 'adult') {
         <div>${esc(V(T[en ? 3 : 2]))}.</div></div>
       <div class="ast-card"><div class="ast-k">${en ? 'How supported is your element?' : V('Seberapa didukung elemen diri{mu}?')}</div>
         <div class="meter3"><span class="${d.strength === 'weak' ? 'on' : ''}">${esc(L2([STRENGTH_TXT.weak[0], STRENGTH_TXT.weak[1]]))}</span><span class="${d.strength === 'balanced' ? 'on' : ''}">${esc(L2([STRENGTH_TXT.balanced[0], STRENGTH_TXT.balanced[1]]))}</span><span class="${d.strength === 'strong' ? 'on' : ''}">${esc(L2([STRENGTH_TXT.strong[0], STRENGTH_TXT.strong[1]]))}</span></div>
-        <div>${esc(L2([STRENGTH_TXT[d.strength][2], STRENGTH_TXT[d.strength][3]]))} <span class="muted">${d.inSeason ? (en ? '(born in a supportive season)' : '(lahir di musim yang mendukung)') : (en ? '(born outside its season)' : '(lahir di luar musimnya)')}</span></div></div>
+        <div>${esc(V(L2([STRENGTH_TXT[d.strength][2], STRENGTH_TXT[d.strength][3]])))} <span class="muted">${d.inSeason ? (en ? '(born in a supportive season)' : '(lahir di musim yang mendukung)') : (en ? '(born outside its season)' : '(lahir di luar musimnya)')}</span></div></div>
       <div class="ast-card"><div class="ast-k">${en ? 'Five elements (incl. hidden ones)' : 'Lima elemen (termasuk yang tersembunyi)'}</div>
         <div class="elbars">${Object.entries(d.el).map(([e, n]) => `<div class="elb"><span>${esc(elName(e))}</span><i style="width:${Math.min(100, n / d.total * 100 * 2.2)}%" class="el-${e}"></i><b>${n.toFixed(1)}</b></div>`).join('')}</div>
         <div>${fill(LX('Paling kuat: <b>{a}</b> — {am}. Paling sedikit: <b>{b}</b> — {bm}{x}.', 'Strongest: <b>{a}</b> — {am}. Weakest: <b>{b}</b> — {bm}{x}.'), { a: esc(elName(d.topEl)), am: esc(L2(EL_MEAN[d.topEl])), b: esc(elName(d.lowEl)), bm: esc(L2(EL_MEAN[d.lowEl])), x: d.lowVal < 0.6 ? LX(' (mungkin sisi yang perlu dilatih)', ' (perhaps a side worth practising)') : '' })}</div></div>
