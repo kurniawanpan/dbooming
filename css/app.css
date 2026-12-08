@@ -887,3 +887,41 @@ html[data-mode="player"] body { padding-left: env(safe-area-inset-left); padding
 .topic-card { border: 2px solid var(--teal); }
 @media print { .topic-pick { display: none; } .rp-story { background: #f6f6f6; color: #111; } }
 .brief-card.small, .lesson-card.small { animation: none; }
+/* v12 — compact QR card, taller player list */
+.join-card.compact { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; align-items: center; text-align: left; padding: 16px; }
+.join-card.compact .qr-box { width: 150px; height: 150px; margin: 0; padding: 8px; border-radius: 14px; }
+.join-card.compact .qr-hint { font-size: 9px; }
+.join-card.compact .room-code { font-size: 32px; letter-spacing: 2px; margin: 2px 0 0; }
+.join-card.compact .join-url { margin-top: 8px; }
+.lobby-players-card { flex: 1; display: flex; flex-direction: column; }
+.lobby-players-card .player-chips { min-height: 430px; max-height: 62vh; align-content: start; }
+.lobby-players-card .empty-state { grid-column: 1 / -1; min-height: 400px; display: grid; place-content: center; text-align: center; }
+/* v12 — deeper BaZi / astro + mirror */
+.elb { grid-template-columns: 70px 1fr 34px; }
+.pil .hid { font-size: 12px; color: var(--teal); margin-top: 3px; letter-spacing: 2px; }
+.ast-card { background: rgba(0,0,0,0.2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 8px 0; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.ast-k { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin-bottom: 4px; }
+.ast-big { font: 800 20px/1.2 var(--font-head); color: var(--gold); margin-bottom: 2px; }
+.meter3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 4px 0 8px; }
+.meter3 span { text-align: center; font-size: 12px; font-weight: 900; padding: 5px 4px; border-radius: 8px; background: rgba(255,255,255,.05); color: var(--muted); }
+.meter3 span.on { background: var(--gold); color: #241500; }
+.roles { display: flex; flex-direction: column; gap: 5px; margin: 6px 0 8px; }
+.role { display: grid; grid-template-columns: 190px 1fr; gap: 8px; align-items: center; font-size: 13px; font-weight: 800; }
+.role i { display: block; height: 10px; border-radius: 6px; min-width: 3px; background: rgba(255,255,255,.25); }
+.role.top i { background: var(--gold); } .role.top span { color: var(--gold); }
+.mirror { display: flex; flex-direction: column; gap: 10px; margin: 8px 0; }
+.mrow { background: rgba(0,0,0,0.2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.mh { font-size: 15px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.mv { margin-left: auto; font-size: 11px; font-weight: 900; padding: 2px 9px; border-radius: 999px; }
+.mv.same { background: rgba(46,230,197,.16); color: var(--teal); border: 1px solid rgba(46,230,197,.45); }
+.mv.part { background: rgba(76,195,255,.14); color: var(--sky); border: 1px solid rgba(76,195,255,.45); }
+.mv.diff { background: rgba(255,200,61,.14); color: var(--gold); border: 1px solid rgba(255,200,61,.45); }
+.mbar { display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: center; margin: 3px 0; }
+.mbar .lbl { font-size: 11px; font-weight: 900; color: var(--muted); text-transform: uppercase; }
+.mbar .track { position: relative; height: 8px; border-radius: 6px; background: linear-gradient(90deg, rgba(76,195,255,.35), rgba(255,255,255,.08) 50%, rgba(255,107,107,.35)); }
+.mbar .track i { position: absolute; top: 50%; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; transform: translateY(-50%); border: 2px solid #fff; }
+.mbar .track i.c { background: #b78cff; } .mbar .track i.g { background: var(--gold); }
+.mtxt { font-size: 13.5px; font-weight: 600; line-height: 1.45; margin-top: 4px; }
+.mq { font-size: 13.5px; font-weight: 800; margin-top: 6px; color: var(--teal); }
+@media (max-width: 600px) { .role { grid-template-columns: 140px 1fr; } }
+@media print { .print-page .ast-card, .print-page .mrow { background: #f6f6f6 !important; border-color: #ccc !important; color: #111; } .print-page .mq { color: #0a6; } }

@@ -1,4 +1,4 @@
-/* D'booming v6 — Workshop mode: BaZi (Four Pillars) + Western astrology (Sun, Moon, Mercury, Mars, Jupiter)
+/* CASHINO ROYALE — Workshop mode: BaZi (pillars, hidden stems, Day Master strength, five roles) + Western astrology (7 bodies + ascendant)
    Calculations use astronomy-engine (tropical, true ecliptic of date). Presented as a REFLECTION LENS, not a prediction. */
 'use strict';
 
@@ -110,82 +110,309 @@ function computeWestern(dateStr, timeStr, offset) {
   };
 }
 
+// =====================================================================
+// BaZi — deeper: hidden stems, Day Master strength, the five "roles" (Ten Gods)
+// =====================================================================
+const STEM_IDX = Object.fromEntries(STEMS.map((s, i) => [s.zh, i]));
+// 藏干: hidden stems in each branch, main stem first
+const HIDDEN = {
+  '子': ['癸'], '丑': ['己', '癸', '辛'], '寅': ['甲', '丙', '戊'], '卯': ['乙'], '辰': ['戊', '乙', '癸'], '巳': ['丙', '庚', '戊'],
+  '午': ['丁', '己'], '未': ['己', '丁', '乙'], '申': ['庚', '壬', '戊'], '酉': ['辛'], '戌': ['戊', '辛', '丁'], '亥': ['壬', '甲']
+};
+const HID_W = [1, 0.5, 0.3];
+const GEN = { wood: 'fire', fire: 'earth', earth: 'metal', metal: 'water', water: 'wood' };   // produces
+const CTL = { wood: 'earth', earth: 'water', water: 'fire', fire: 'metal', metal: 'wood' };   // controls
+const parentOf = e => Object.keys(GEN).find(k => GEN[k] === e);
+const controllerOf = e => Object.keys(CTL).find(k => CTL[k] === e);
+
+// Ten Gods grouped into five simple "roles"
+function tenGod(dm, st) {
+  const same = dm.yang === st.yang;
+  if (st.el === dm.el) return same ? ['peer', '比肩'] : ['peer', '劫财'];
+  if (GEN[dm.el] === st.el) return same ? ['output', '食神'] : ['output', '伤官'];
+  if (CTL[dm.el] === st.el) return same ? ['wealth', '偏财'] : ['wealth', '正财'];
+  if (CTL[st.el] === dm.el) return same ? ['power', '七杀'] : ['power', '正官'];
+  return same ? ['resource', '偏印'] : ['resource', '正印'];
+}
+const ROLE = {
+  peer:     { icon: '🤝', n: ['Teman & saingan', 'Peers & rivals'], d: ['semangat bersaing, mandiri, ingin setara dengan orang lain', 'competitive spirit, independence, wanting to keep up with others'] },
+  output:   { icon: '🎨', n: ['Ekspresi & ide', 'Expression & ideas'], d: ['spontan, kreatif, suka mencoba cara sendiri', 'spontaneous, creative, likes trying their own way'] },
+  wealth:   { icon: '💰', n: ['Uang & peluang', 'Money & opportunity'], d: ['peka pada peluang, suka hasil yang nyata', 'alert to opportunities, likes tangible results'] },
+  power:    { icon: '⚖️', n: ['Aturan & tekanan', 'Rules & pressure'], d: ['disiplin, tahan tekanan, menghargai aturan', 'disciplined, handles pressure, respects rules'] },
+  resource: { icon: '🛡', n: ['Dukungan & belajar', 'Support & learning'], d: ['suka rasa aman, belajar dulu sebelum bertindak', 'likes safety, learns before acting'] }
+};
+const TG_SIMPLE = {
+  '比肩': ['Teman setara', 'Equal friend'], '劫财': ['Saingan', 'Rival'], '食神': ['Penikmat', 'Enjoyer'], '伤官': ['Pendobrak', 'Rule-breaker'],
+  '偏财': ['Peluang tak terduga', 'Windfall'], '正财': ['Penghasilan tetap', 'Steady income'], '七杀': ['Tantangan', 'Challenge'], '正官': ['Disiplin', 'Discipline'],
+  '偏印': ['Intuisi', 'Intuition'], '正印': ['Pelindung', 'Protector']
+};
+
+function baziDeep(b) {
+  if (!b) return null;
+  const dm = b.dayMaster;
+  const pillars = [['year', b.year], ['month', b.month], ['day', b.day]].concat(b.hour ? [['hour', b.hour]] : []);
+  const el = { wood: 0, fire: 0, earth: 0, metal: 0, water: 0 };
+  const roles = { peer: 0, output: 0, wealth: 0, power: 0, resource: 0 };
+  const gods = {};
+  for (const [k, p] of pillars) {
+    // visible stem (the Day Master itself is not counted as a role)
+    el[p.stem.el] += 1;
+    if (k !== 'day') { const [r, g] = tenGod(dm, p.stem); roles[r] += 1; gods[g] = (gods[g] || 0) + 1; }
+    // hidden stems; the month branch counts extra (it is the season)
+    const mult = k === 'month' ? 1.6 : 1;
+    HIDDEN[p.branch.zh].forEach((zh, i) => {
+      const st = STEMS[STEM_IDX[zh]], w = HID_W[i] * mult;
+      el[st.el] += w;
+      const [r, g] = tenGod(dm, st); roles[r] += w; gods[g] = (gods[g] || 0) + w;
+    });
+  }
+  const total = Object.values(el).reduce((a, x) => a + x, 0);
+  const support = el[dm.el] + el[parentOf(dm.el)];
+  const ratio = support / total;
+  const seasonMain = STEMS[STEM_IDX[HIDDEN[b.month.branch.zh][0]]].el;
+  const inSeason = seasonMain === dm.el || seasonMain === parentOf(dm.el);
+  const score = ratio + (inSeason ? 0.06 : -0.06);
+  const strength = score >= 0.52 ? 'strong' : score <= 0.38 ? 'weak' : 'balanced';
+  const sortedEl = Object.entries(el).sort((a, x) => x[1] - a[1]);
+  const sortedRole = Object.entries(roles).sort((a, x) => x[1] - a[1]);
+  const topGod = Object.entries(gods).sort((a, x) => x[1] - a[1])[0];
+  // 用神 (simplified): a strong self is balanced by output/wealth; a weak self by resource/peers
+  const helpful = strength === 'strong' ? [GEN[dm.el], CTL[dm.el]] : strength === 'weak' ? [parentOf(dm.el), dm.el] : [sortedEl[sortedEl.length - 1][0]];
+  return { el, total, roles, gods, ratio, inSeason, strength, topEl: sortedEl[0][0], lowEl: sortedEl[sortedEl.length - 1][0], lowVal: sortedEl[sortedEl.length - 1][1], topRole: sortedRole[0][0], secondRole: sortedRole[1][0], topGod: topGod && topGod[0], helpful };
+}
+
+// =====================================================================
+// Western — add Venus, Saturn and (with birth time + known city) the Ascendant
+// =====================================================================
+const CITY_LL = {
+  denpasar: [-8.65, 115.22], bali: [-8.65, 115.22], badung: [-8.58, 115.18], gianyar: [-8.54, 115.33], tabanan: [-8.54, 115.12], singaraja: [-8.11, 115.09], kuta: [-8.72, 115.17], ubud: [-8.51, 115.26],
+  mataram: [-8.58, 116.12], kupang: [-10.17, 123.61], makassar: [-5.15, 119.43], manado: [1.47, 124.84], palu: [-0.9, 119.87], kendari: [-3.97, 122.51], gorontalo: [0.54, 123.06],
+  balikpapan: [-1.24, 116.85], samarinda: [-0.5, 117.15], banjarmasin: [-3.32, 114.59], jakarta: [-6.2, 106.82], bandung: [-6.91, 107.61], surabaya: [-7.25, 112.75], semarang: [-6.97, 110.42],
+  yogyakarta: [-7.8, 110.36], jogja: [-7.8, 110.36], malang: [-7.98, 112.63], solo: [-7.57, 110.82], medan: [3.6, 98.67], palembang: [-2.98, 104.75], pekanbaru: [0.51, 101.45], padang: [-0.95, 100.35],
+  pontianak: [-0.03, 109.33], jayapura: [-2.53, 140.72], ambon: [-3.7, 128.18], sorong: [-0.88, 131.25], ternate: [0.79, 127.38], singapore: [1.35, 103.82], singapura: [1.35, 103.82],
+  'kuala lumpur': [3.14, 101.69], bangkok: [13.76, 100.5], manila: [14.6, 120.98], 'hong kong': [22.32, 114.17], taipei: [25.03, 121.57], beijing: [39.9, 116.4], shanghai: [31.23, 121.47], tokyo: [35.68, 139.69], seoul: [37.57, 126.98], perth: [-31.95, 115.86]
+};
+function cityLatLon(city) {
+  const c = String(city || '').toLowerCase();
+  const k = Object.keys(CITY_LL).find(x => c.includes(x));
+  return k ? CITY_LL[k] : null;
+}
+function ascendantLon(t, lat, lon) {
+  const gst = Astronomy.SiderealTime(t);                  // hours
+  const ramc = ((gst + lon / 15) * 15) * Math.PI / 180;    // local sidereal time in radians
+  const eps = 23.4393 * Math.PI / 180, phi = lat * Math.PI / 180;
+  const asc = Math.atan2(Math.cos(ramc), -(Math.sin(ramc) * Math.cos(eps) + Math.tan(phi) * Math.sin(eps)));
+  return ((asc * 180 / Math.PI) % 360 + 360) % 360;
+}
+function westDeep(dateStr, timeStr, offset, city) {
+  if (typeof Astronomy === 'undefined') return null;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const [hh, mm] = timeStr ? timeStr.split(':').map(Number) : [12, 0];
+  const t = new Date(Date.UTC(y, m - 1, d, hh - offset, mm));
+  const ecl = body => Astronomy.Ecliptic(Astronomy.GeoVector(body, t, true)).elon;
+  const out = { venus: signOf(ecl(Astronomy.Body.Venus)), saturn: signOf(ecl(Astronomy.Body.Saturn)) };
+  const ll = cityLatLon(city);
+  if (timeStr && ll) out.asc = signOf(ascendantLon(Astronomy.MakeTime(t), ll[0], ll[1]));
+  return out;
+}
+
 function astroProfile(p) {
   if (!p.birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(p.birthDate)) return null;
   const { city, time } = splitCityTime(p.birthCity);
   const tz = cityOffset(city);
   try {
-    return { city, time, tz: tz.off, tzKnown: tz.known, bazi: computeBazi(p.birthDate, time, tz.off), west: computeWestern(p.birthDate, time, tz.off) };
+    const bazi = computeBazi(p.birthDate, time, tz.off);
+    const west = computeWestern(p.birthDate, time, tz.off);
+    if (west) Object.assign(west, westDeep(p.birthDate, time, tz.off, city));
+    return { city, time, tz: tz.off, tzKnown: tz.known, bazi, deep: baziDeep(bazi), west };
   } catch (e) { console.warn('astro', e); return null; }
 }
 
-// ---------------- interpretation texts (ID / EN) ----------------
+// =====================================================================
+// Plain-language texts
+// =====================================================================
+const L2 = pair => pair[LANG === 'en' ? 1 : 0];
 const DM_TEXT = {
-  '甲': ['Pohon besar: berprinsip, suka tumbuh lurus ke atas; berani mengambil langkah besar bila arahnya jelas.', 'Great tree: principled, grows straight up; takes big steps when the direction is clear.'],
-  '乙': ['Tanaman merambat: lentur dan cerdik mencari celah; lebih suka peluang aman yang bisa "dirambati".', 'Vine: flexible and resourceful; prefers safe openings it can climb.'],
-  '丙': ['Matahari: hangat, optimis, spontan; cenderung berani dan suka tampil.', 'Sun: warm, optimistic, spontaneous; tends to be bold and visible.'],
-  '丁': ['Lilin: fokus, teliti, intuitif; memilih momen dengan cermat.', 'Candle: focused, meticulous, intuitive; picks moments carefully.'],
-  '戊': ['Gunung: stabil, sabar, protektif; tidak mudah tergoda risiko sesaat.', 'Mountain: stable, patient, protective; hard to tempt with momentary risk.'],
-  '己': ['Tanah kebun: praktis dan merawat; membangun hasil sedikit demi sedikit.', 'Garden soil: practical and nurturing; builds results step by step.'],
-  '庚': ['Pedang/baja: tegas, kompetitif, cepat memutuskan; nyaman dengan konfrontasi risiko.', 'Steel: decisive, competitive, quick; comfortable confronting risk.'],
-  '辛': ['Permata: perfeksionis dan selektif; menghargai kualitas keputusan.', 'Jewel: perfectionist and selective; values decision quality.'],
-  '壬': ['Samudra: luas, bebas, petualang; mudah terbawa arus peluang besar.', 'Ocean: expansive, free, adventurous; easily carried by big opportunities.'],
-  '癸': ['Embun/hujan: halus, peka, adaptif; membaca suasana sebelum bergerak.', 'Rain/dew: subtle, sensitive, adaptive; reads the room before moving.']
+  '甲': ['Pohon besar', 'Great tree', 'berprinsip dan suka tumbuh lurus; berani melangkah besar bila arahnya jelas', 'principled, grows straight; takes big steps when the direction is clear'],
+  '乙': ['Tanaman merambat', 'Climbing vine', 'lentur dan cerdik mencari celah; suka peluang yang aman', 'flexible and resourceful; prefers safe openings'],
+  '丙': ['Matahari', 'Sun', 'hangat, optimis, spontan; suka tampil dan berani', 'warm, optimistic, spontaneous; bold and visible'],
+  '丁': ['Lilin', 'Candle', 'fokus dan teliti; memilih saat yang tepat dengan hati-hati', 'focused and careful; picks the right moment'],
+  '戊': ['Gunung', 'Mountain', 'stabil, sabar, melindungi; tidak mudah tergoda risiko sesaat', 'stable, patient, protective; not easily tempted'],
+  '己': ['Tanah kebun', 'Garden soil', 'praktis dan merawat; membangun hasil sedikit demi sedikit', 'practical and nurturing; builds results step by step'],
+  '庚': ['Baja', 'Steel', 'tegas, kompetitif, cepat memutuskan', 'decisive, competitive, quick to decide'],
+  '辛': ['Permata', 'Jewel', 'teliti dan selektif; menghargai kualitas', 'meticulous and selective; values quality'],
+  '壬': ['Samudra', 'Ocean', 'luas, bebas, suka petualangan dan peluang besar', 'expansive, free, drawn to adventure and big chances'],
+  '癸': ['Embun', 'Dew', 'halus dan peka; membaca suasana sebelum bergerak', 'subtle and sensitive; reads the room before moving']
 };
-// Expected "risk lean" from the day master: +1 bold, 0 balanced, −1 cautious (used only for the reflection comparison)
-const DM_LEAN = { '甲': 1, '乙': -1, '丙': 1, '丁': 0, '戊': -1, '己': -1, '庚': 1, '辛': 0, '壬': 1, '癸': 0 };
-
+const EL_MEAN = {
+  wood: ['tumbuh, merencanakan, punya arah', 'growth, planning, direction'],
+  fire: ['semangat, berani, ingin terlihat', 'energy, courage, wanting to be seen'],
+  earth: ['stabil, menjaga, sabar', 'stability, protecting, patience'],
+  metal: ['tegas, rapi, berpegang pada aturan', 'firmness, order, sticking to rules'],
+  water: ['fleksibel, intuitif, mudah menyesuaikan', 'flexibility, intuition, adapting']
+};
+const STRENGTH_TXT = {
+  strong: ['Kuat', 'Strong', 'Elemen dirimu mendapat banyak dukungan. Biasanya percaya diri dan mandiri — tantangannya: mau mendengar dan berbagi.', 'Your element has lots of support. Usually confident and independent — the challenge is listening and sharing.'],
+  balanced: ['Seimbang', 'Balanced', 'Dukungan dan tantangan cukup seimbang. Biasanya bisa menyesuaikan diri dengan situasi.', 'Support and challenge are fairly even. Usually able to adapt to the situation.'],
+  weak: ['Perlu dukungan', 'Needs support', 'Elemen dirimu tidak banyak didukung. Biasanya lebih nyaman bila ada rencana, teman, atau perlindungan — dan itu bukan kelemahan.', 'Your element has little support. Usually more comfortable with a plan, allies or protection — and that is not a weakness.']
+};
+const W_EL = { fire: ['Api', 'Fire'], earth: ['Tanah', 'Earth'], air: ['Udara', 'Air'], water: ['Air', 'Water'] };
 const PLANET_ROLE = {
-  sun: ['Matahari — jati diri', 'Sun — core self'], moon: ['Bulan — emosi & rasa aman', 'Moon — emotions & security'],
-  mercury: ['Merkurius — cara berpikir', 'Mercury — thinking style'], mars: ['Mars — cara bertindak & mengambil risiko', 'Mars — action & risk-taking'],
-  jupiter: ['Jupiter — keberuntungan & ekspansi', 'Jupiter — luck & expansion']
+  sun: ['Matahari — siapa aku', 'Sun — who I am'], moon: ['Bulan — perasaan & rasa aman', 'Moon — feelings & safety'],
+  mercury: ['Merkurius — cara berpikir', 'Mercury — how I think'], venus: ['Venus — apa yang kuhargai (termasuk uang)', 'Venus — what I value (money too)'],
+  mars: ['Mars — cara bertindak & berani', 'Mars — action & courage'], jupiter: ['Jupiter — tumbuh & peluang', 'Jupiter — growth & chances'],
+  saturn: ['Saturnus — batas & disiplin', 'Saturn — limits & discipline'], asc: ['Ascendant — kesan pertama', 'Ascendant — first impression']
 };
 const PLANET_EL = {
-  sun:     { fire: ['ingin menonjol dan menang', 'wants to stand out and win'], earth: ['mengutamakan hasil nyata & aman', 'values tangible, safe results'], air: ['menikmati strategi dan ide', 'enjoys strategy and ideas'], water: ['digerakkan perasaan & intuisi', 'driven by feeling & intuition'] },
-  moon:    { fire: ['cepat bangkit setelah kalah', 'bounces back quickly after a loss'], earth: ['tenang bila modal terjaga', 'calm when capital is safe'], air: ['menenangkan diri lewat analisis', 'self-soothes through analysis'], water: ['kalah/menang terasa dalam; rawan keputusan emosional', 'wins/losses hit deep; prone to emotional decisions'] },
-  mercury: { fire: ['berpikir cepat, memutuskan spontan', 'thinks fast, decides spontaneously'], earth: ['menghitung dengan teliti', 'calculates carefully'], air: ['membandingkan banyak opsi', 'compares many options'], water: ['mengandalkan firasat', 'relies on gut feeling'] },
-  mars:    { fire: ['berani all-in dan menyerang', 'bold, attacking, all-in'], earth: ['bertindak terukur dan sabar', 'acts measured and patient'], air: ['bertindak setelah ada rencana', 'acts once there is a plan'], water: ['bertindak sesuai mood; bisa defensif', 'acts by mood; can be defensive'] },
-  jupiter: { fire: ['beruntung saat berani', 'lucky when daring'], earth: ['berkembang lewat konsistensi', 'grows through consistency'], air: ['berkembang lewat belajar & jaringan', 'grows through learning & networks'], water: ['berkembang lewat empati & intuisi', 'grows through empathy & intuition'] }
+  sun:     { fire: ['ingin menonjol dan menang', 'wants to stand out and win'], earth: ['suka hasil nyata & aman', 'likes real, safe results'], air: ['senang strategi dan ide', 'enjoys strategy and ideas'], water: ['digerakkan perasaan', 'moved by feelings'] },
+  moon:    { fire: ['cepat bangkit setelah kalah', 'bounces back fast after a loss'], earth: ['tenang bila modal aman', 'calm when savings are safe'], air: ['menenangkan diri dengan berpikir', 'calms down by thinking'], water: ['menang/kalah terasa dalam', 'wins and losses are felt deeply'] },
+  mercury: { fire: ['berpikir cepat', 'thinks fast'], earth: ['menghitung dengan teliti', 'calculates carefully'], air: ['membandingkan banyak pilihan', 'compares many options'], water: ['mengikuti firasat', 'follows gut feeling'] },
+  venus:   { fire: ['suka kesenangan & hadiah besar', 'likes fun and big prizes'], earth: ['menghargai uang yang pasti', 'values sure money'], air: ['menghargai pilihan & kebebasan', 'values choice and freedom'], water: ['menghargai rasa aman & kedekatan', 'values safety and closeness'] },
+  mars:    { fire: ['berani all-in', 'bold, all-in'], earth: ['bertindak terukur', 'acts in measured steps'], air: ['bertindak setelah ada rencana', 'acts once there is a plan'], water: ['bertindak sesuai suasana hati', 'acts by mood'] },
+  jupiter: { fire: ['tumbuh saat berani', 'grows by daring'], earth: ['tumbuh lewat konsisten', 'grows through consistency'], air: ['tumbuh lewat belajar', 'grows through learning'], water: ['tumbuh lewat empati', 'grows through empathy'] },
+  saturn:  { fire: ['belajar sabar', 'learning patience'], earth: ['disiplin & hemat', 'disciplined and thrifty'], air: ['disiplin dalam berpikir', 'disciplined thinking'], water: ['belajar menjaga perasaan', 'learning to hold feelings'] },
+  asc:     { fire: ['tampak berani & bersemangat', 'comes across bold and lively'], earth: ['tampak tenang & bisa diandalkan', 'comes across calm and reliable'], air: ['tampak ramah & ingin tahu', 'comes across friendly and curious'], water: ['tampak lembut & peka', 'comes across gentle and sensitive'] }
 };
-const MODE_TEXT = { cardinal: ['pemrakarsa', 'initiator'], fixed: ['teguh', 'steadfast'], mutable: ['mudah beradaptasi', 'adaptable'] };
 const SIGN_ID = { Aries: 'Aries', Taurus: 'Taurus', Gemini: 'Gemini', Cancer: 'Cancer', Leo: 'Leo', Virgo: 'Virgo', Libra: 'Libra', Scorpio: 'Scorpio', Sagittarius: 'Sagitarius', Capricorn: 'Kaprikornus', Aquarius: 'Akuarius', Pisces: 'Pisces' };
 const signName = s => LANG === 'en' ? s : (SIGN_ID[s] || s);
-const L2 = pair => pair[LANG === 'en' ? 1 : 0];
 
-function westLean(w) {
-  if (!w) return 0;
-  const score = e => ({ fire: 1, air: 0.4, earth: -1, water: -0.4 }[e]);
-  return score(w.mars.el) * 0.5 + score(w.sun.el) * 0.3 + score(w.jupiter.el) * 0.2;
+// =====================================================================
+// The mirror: what the chart suggests vs how they actually played
+// Every score is −1 (careful/slow/steady) … +1 (bold/fast/reactive)
+// =====================================================================
+const clamp1 = v => Math.max(-1, Math.min(1, v));
+const wScore = e => ({ fire: 1, air: 0.4, earth: -1, water: -0.3 }[e] || 0);
+function chartLeans(a) {
+  const d = a.deep, w = a.west, r = d ? d.roles : null, tot = r ? Object.values(r).reduce((x, y) => x + y, 0) || 1 : 1;
+  const share = k => (r ? r[k] / tot : 0.2);
+  const elS = k => (d ? d.el[k] / d.total : 0.2);
+  return {
+    risk: clamp1((w ? wScore(w.mars.el) * 0.35 + wScore(w.sun.el) * 0.15 : 0) + (elS('fire') - 0.2) * 1.5 + (share('wealth') + share('power') * 0.5 - share('resource') - 0.2) * 1.2 + (d && d.strength === 'strong' ? 0.15 : d && d.strength === 'weak' ? -0.15 : 0)),
+    emotion: clamp1((w ? ({ water: 0.6, fire: 0.4, air: -0.5, earth: -0.6 }[w.moon.el]) * 0.6 : 0) + (r ? ((d.gods['劫财'] || 0) + (d.gods['伤官'] || 0)) / tot * 1.6 - 0.25 : 0)),
+    speed: clamp1((w ? ({ fire: 0.8, air: 0.2, water: 0.1, earth: -0.8 }[w.mercury.el]) * 0.6 : 0) + (share('output') - share('resource')) * 1.5),
+    protect: clamp1((share('resource') - 0.2) * 2 + (elS('earth') - 0.2) * 1.5 + (w ? ({ earth: 0.5, water: 0.3, air: 0, fire: -0.5 }[w.saturn.el]) * 0.4 : 0)),
+    follow: clamp1((r ? ((d.gods['比肩'] || 0) - (d.gods['劫财'] || 0) * 0.5) / tot * 2 : 0) + (w ? ({ air: 0.4, water: 0.3, earth: 0, fire: -0.4 }[w.sun.el]) * 0.5 : 0) - (share('output') - 0.2))
+  };
+}
+function gameLeans(rows, ga) {
+  return {
+    risk: clamp1(((ga.avgStake || 0) - 10) / 10 * 0.6 + ((ga.longshot || 0) - 35) / 50 * 0.6),
+    emotion: ga.afterLoss != null ? clamp1(ga.afterLoss / 8 + (ga.chase || 0) * 0.25) : null,
+    speed: ga.speed != null ? clamp1((12 - ga.speed) / 8) : null,
+    protect: clamp1(((ga.worthIns || 0) - (ga.worthSkip || 0)) * 0.35 + (ga.saved ? 0.4 : 0) - (ga.borrowed ? 0.3 : 0) - ((ga.passRate || 0) > 50 ? -0.2 : 0)),
+    follow: ga.conformity != null ? clamp1((ga.conformity - 45) / 35) : null
+  };
+}
+const leanWord = (k, v) => {
+  const W = {
+    risk: [['hati-hati', 'careful'], ['seimbang', 'balanced'], ['berani', 'bold']],
+    emotion: [['tenang', 'calm'], ['cukup tenang', 'fairly calm'], ['reaktif', 'reactive']],
+    speed: [['teliti & pelan', 'careful & slow'], ['sedang', 'moderate'], ['cepat', 'fast']],
+    protect: [['jarang berlindung', 'rarely protects'], ['secukupnya', 'when needed'], ['suka berlindung', 'likes protection']],
+    follow: [['mandiri', 'independent'], ['kadang ikut', 'sometimes follows'], ['ikut kelompok', 'goes with the group']]
+  }[k];
+  return L2(v > 0.25 ? W[2] : v < -0.25 ? W[0] : W[1]);
+};
+
+function mirrorRows(astro, rows, ga) {
+  const ch = chartLeans(astro), gm = gameLeans(rows, ga), f = rows.length ? storyFacts(rows) : {};
+  const d = astro.deep, w = astro.west;
+  const R = [];
+  const add = (key, icon, title, chartWhy, gameWhy, q) => {
+    const diff = gm[key] == null ? null : Math.abs(ch[key] - gm[key]);
+    const verdict = diff == null ? 'none' : diff <= 0.5 ? 'same' : diff <= 1 ? 'part' : 'diff';
+    R.push({ key, icon, title, chart: chartWhy, game: gameWhy, verdict, q, c: ch[key], g: gm[key] });
+  };
+  // 1. courage with risk
+  add('risk', '🔥', LX('Keberanian mengambil risiko', 'Courage with risk'),
+    fill(LX('Peta lahir: {l}. {why}', 'Chart: {l}. {why}'), { l: leanWord('risk', ch.risk), why: [w ? fill(LX('Mars di {s} ({e})', 'Mars in {s} ({e})'), { s: signName(w.mars.name), e: L2(PLANET_EL.mars[w.mars.el]) }) : '', d ? fill(LX('peran terkuat {r}', 'strongest role {r}'), { r: L2(ROLE[d.topRole].n) }) : ''].filter(Boolean).join(' • ') }),
+    fill(LX('Di game: {l} — rata-rata {s}% modal per ronde{x}.', 'In the game: {l} — on average {s}% of capital per round{x}.'), { l: leanWord('risk', gm.risk), s: Math.round(ga.avgStake || 0), x: f.maxStake ? fill(LX(', terbesar {p}% di ronde {r}', ', biggest {p}% in round {r}'), { p: f.maxStake.pct, r: f.maxStake.r }) : '' }),
+    LX('Apakah keberanian (atau kehati-hatian) hari ini memang diri{mu}, atau karena suasana permainan?', 'Was today\'s courage (or caution) really you, or the mood of the game?'));
+  // 2. reaction after a loss (feelings)
+  add('emotion', '🌊', LX('Reaksi setelah kalah', 'Reaction after a loss'),
+    fill(LX('Peta lahir: {l}. {why}', 'Chart: {l}. {why}'), { l: leanWord('emotion', ch.emotion), why: w ? fill(LX('Bulan di {s} — {e}', 'Moon in {s} — {e}'), { s: signName(w.moon.name), e: L2(PLANET_EL.moon[w.moon.el]) }) : '' }),
+    ga.afterLoss != null ? fill(LX('Di game: {l} — setelah kalah, taruhan rata-rata berubah {v}{x}.', 'In the game: {l} — after a loss your stake changed by {v} on average{x}.'), { l: leanWord('emotion', gm.emotion), v: (ga.afterLoss > 0 ? '+' : '') + ga.afterLoss.toFixed(1) + LX('% modal', '% of capital'), x: f.chase ? fill(LX(' (contoh: ronde {r})', ' (e.g. round {r})'), { r: f.chase.r }) : '' }) : LX('Di game: belum cukup kekalahan untuk dibaca.', 'In the game: not enough losses to read.'),
+    LX('Saat kecewa, apa yang biasanya {k} lakukan di 5 menit pertama?', 'When disappointed, what do you usually do in the first 5 minutes?'));
+  // 3. thinking speed
+  add('speed', '🧠', LX('Cara berpikir', 'Way of thinking'),
+    fill(LX('Peta lahir: {l}. {why}', 'Chart: {l}. {why}'), { l: leanWord('speed', ch.speed), why: w ? fill(LX('Merkurius di {s} — {e}', 'Mercury in {s} — {e}'), { s: signName(w.mercury.name), e: L2(PLANET_EL.mercury[w.mercury.el]) }) : '' }),
+    ga.speed != null ? fill(LX('Di game: {l} — rata-rata mengunci dalam {s} detik{x}.', 'In the game: {l} — usually locked in within {s} seconds{x}.'), { l: leanWord('speed', gm.speed), s: Math.round(ga.speed), x: ga.timeouts ? fill(LX(', {n} kali waktu habis', ', time ran out {n} times'), { n: ga.timeouts }) : '' }) : LX('Di game: waktu berpikir tidak tercatat.', 'In the game: thinking time not recorded.'),
+    LX('Keputusan mana yang paling baik {k} ambil dengan cepat, dan mana yang sebaiknya pelan?', 'Which decisions do you make best quickly, and which slowly?'));
+  // 4. protection
+  add('protect', '🛡', LX('Sikap pada perlindungan', 'Attitude to protection'),
+    fill(LX('Peta lahir: {l}. {why}', 'Chart: {l}. {why}'), { l: leanWord('protect', ch.protect), why: [d ? fill(LX('peran "{r}" {v}', 'the "{r}" role is {v}'), { r: L2(ROLE.resource.n), v: d.roles.resource / (Object.values(d.roles).reduce((x, y) => x + y, 0) || 1) > 0.25 ? LX('menonjol', 'strong') : LX('tidak menonjol', 'modest') }) : '', w ? fill(LX('Saturnus di {s}', 'Saturn in {s}'), { s: signName(w.saturn.name) }) : ''].filter(Boolean).join(' • ') }),
+    fill(LX('Di game: {l} — asuransi tepat {a}×, dilewatkan {b}×{x}.', 'In the game: {l} — insured when it mattered {a}×, skipped {b}×{x}.'), { l: leanWord('protect', gm.protect), a: ga.worthIns || 0, b: ga.worthSkip || 0, x: ga.saved ? LX(', dan menabung', ', and saved') : ga.borrowed ? LX(', dan meminjam', ', and borrowed') : '' }),
+    LX('Apa "payung" yang {k} punya untuk hari hujan — di uang, kesehatan, atau hubungan?', 'What "umbrella" do you have for rainy days — in money, health or relationships?'));
+  // 5. own way vs the group
+  add('follow', '👥', LX('Ikut kelompok atau jalan sendiri', 'Group or own way'),
+    fill(LX('Peta lahir: {l}. {why}', 'Chart: {l}. {why}'), { l: leanWord('follow', ch.follow), why: w ? fill(LX('Matahari di {s} — {e}', 'Sun in {s} — {e}'), { s: signName(w.sun.name), e: L2(PLANET_EL.sun[w.sun.el]) }) : '' }),
+    ga.conformity != null ? fill(LX('Di game: {l} — {c}% pilihan sama dengan pilihan terbanyak{x}.', 'In the game: {l} — {c}% of picks matched the most popular one{x}.'), { l: leanWord('follow', gm.follow), c: Math.round(ga.conformity), x: f.herd ? fill(LX(' (mis. ronde {r})', ' (e.g. round {r})'), { r: f.herd.r }) : '' }) : LX('Di game: belum cukup data.', 'In the game: not enough data.'),
+    LX('Kapan {k} senang ikut teman, dan kapan {k} ingin memilih sendiri?', 'When do you enjoy going with friends, and when do you want to choose alone?'));
+  return R;
 }
 
-function astroHtml(a, behaviourLean) {
+// =====================================================================
+// Render
+// =====================================================================
+function astroHtml(a, rows = [], ga = null, audience = 'adult') {
   if (!a) return '';
-  const b = a.bazi, w = a.west;
-  const en = LANG === 'en';
+  const b = a.bazi, d = a.deep, w = a.west, en = LANG === 'en';
+  ga = ga || analyzeDeep(rows);
+  const V = s => (typeof voice === 'function' ? voice(s, audience) : s);
   let html = `<div class="astro">`;
-  html += `<div class="muted" style="font-size:12px;font-weight:700;margin-bottom:8px">${esc(a.city || '—')} • ${esc(tzLabel(a.tz))}${a.tzKnown ? '' : (en ? ' (assumed)' : ' (asumsi)')} • ${a.time ? esc(a.time) : (en ? 'birth time unknown' : 'jam lahir tidak diisi')}</div>`;
-  if (b) {
+  html += `<div class="muted" style="font-size:12px;font-weight:700;margin-bottom:8px">${esc(a.city || '—')} • ${esc(tzLabel(a.tz))}${a.tzKnown ? '' : (en ? ' (assumed)' : ' (asumsi)')} • ${a.time ? esc(a.time) : (en ? 'birth time unknown — hour pillar & ascendant skipped' : 'jam lahir tidak diisi — pilar jam & ascendant dilewati')}</div>`;
+  if (b && d) {
+    const dm = b.dayMaster, T = DM_TEXT[dm.zh];
     const cols = [['Tahun', 'Year', b.year], ['Bulan', 'Month', b.month], ['Hari', 'Day', b.day]].concat(b.hour ? [['Jam', 'Hour', b.hour]] : []);
-    html += `<div class="ast-title">🀄 BaZi ${en ? '(Four Pillars)' : '(Empat Pilar)'}</div>
+    html += `<div class="ast-title">🀄 BaZi — ${en ? 'Four Pillars' : 'Empat Pilar'}</div>
       <div class="pillars">${cols.map(([id, e, p]) => `<div class="pil ${p === b.day ? 'dm' : ''}"><div class="pl">${en ? e : id}</div><div class="zh">${p.stem.zh}<br>${p.branch.zh}</div>
-        <div class="py">${p.stem.py} ${p.branch.py}</div><div class="pe">${esc(elName(p.stem.el))} / ${esc(elName(p.branch.el))}</div></div>`).join('')}</div>
-      <p><b>Day Master: ${b.dayMaster.zh} ${b.dayMaster.py} — ${b.dayMaster.yang ? 'Yang' : 'Yin'} ${esc(elName(b.dayMaster.el))}.</b> ${esc(L2(DM_TEXT[b.dayMaster.zh]))}</p>
-      <div class="elbars">${Object.entries(b.count).map(([e, n]) => `<div class="elb"><span>${esc(elName(e))}</span><i style="width:${n * 12.5}%" class="el-${e}"></i><b>${n}</b></div>`).join('')}</div>
+        <div class="py">${p.stem.py} ${p.branch.py}</div><div class="pe">${esc(elName(p.stem.el))} / ${esc(elName(p.branch.el))}</div>
+        <div class="hid" title="${en ? 'hidden stems' : 'unsur tersembunyi'}">${HIDDEN[p.branch.zh].join(' ')}</div></div>`).join('')}</div>
+      <div class="ast-card"><div class="ast-k">${en ? 'Your element (Day Master)' : V('Elemen diri{mu} (Day Master)')}</div>
+        <div class="ast-big">${dm.zh} ${esc(T[en ? 1 : 0])} — ${dm.yang ? 'Yang' : 'Yin'} ${esc(elName(dm.el))}</div>
+        <div>${esc(V(T[en ? 3 : 2]))}.</div></div>
+      <div class="ast-card"><div class="ast-k">${en ? 'How supported is your element?' : V('Seberapa didukung elemen diri{mu}?')}</div>
+        <div class="meter3"><span class="${d.strength === 'weak' ? 'on' : ''}">${esc(L2([STRENGTH_TXT.weak[0], STRENGTH_TXT.weak[1]]))}</span><span class="${d.strength === 'balanced' ? 'on' : ''}">${esc(L2([STRENGTH_TXT.balanced[0], STRENGTH_TXT.balanced[1]]))}</span><span class="${d.strength === 'strong' ? 'on' : ''}">${esc(L2([STRENGTH_TXT.strong[0], STRENGTH_TXT.strong[1]]))}</span></div>
+        <div>${esc(L2([STRENGTH_TXT[d.strength][2], STRENGTH_TXT[d.strength][3]]))} <span class="muted">${d.inSeason ? (en ? '(born in a supportive season)' : '(lahir di musim yang mendukung)') : (en ? '(born outside its season)' : '(lahir di luar musimnya)')}</span></div></div>
+      <div class="ast-card"><div class="ast-k">${en ? 'Five elements (incl. hidden ones)' : 'Lima elemen (termasuk yang tersembunyi)'}</div>
+        <div class="elbars">${Object.entries(d.el).map(([e, n]) => `<div class="elb"><span>${esc(elName(e))}</span><i style="width:${Math.min(100, n / d.total * 100 * 2.2)}%" class="el-${e}"></i><b>${n.toFixed(1)}</b></div>`).join('')}</div>
+        <div>${fill(LX('Paling kuat: <b>{a}</b> — {am}. Paling sedikit: <b>{b}</b> — {bm}{x}.', 'Strongest: <b>{a}</b> — {am}. Weakest: <b>{b}</b> — {bm}{x}.'), { a: esc(elName(d.topEl)), am: esc(L2(EL_MEAN[d.topEl])), b: esc(elName(d.lowEl)), bm: esc(L2(EL_MEAN[d.lowEl])), x: d.lowVal < 0.6 ? LX(' (mungkin sisi yang perlu dilatih)', ' (perhaps a side worth practising)') : '' })}</div></div>
+      <div class="ast-card"><div class="ast-k">${en ? 'Five roles in your chart' : V('Lima "peran" dalam peta lahir{mu}')}</div>
+        <div class="roles">${Object.entries(d.roles).sort((x, y) => y[1] - x[1]).map(([k, v]) => `<div class="role ${k === d.topRole ? 'top' : ''}"><span>${ROLE[k].icon} ${esc(L2(ROLE[k].n))}</span><i style="width:${Math.min(100, v / (Object.values(d.roles).reduce((x, y) => x + y, 0) || 1) * 100 * 1.8)}%"></i></div>`).join('')}</div>
+        <div>${fill(LX('Peran paling menonjol: <b>{r}</b> — {d}. Unsur terkuat: {g} ({s}).', 'Most visible role: <b>{r}</b> — {d}. Strongest piece: {g} ({s}).'), { r: esc(L2(ROLE[d.topRole].n)), d: esc(L2(ROLE[d.topRole].d)), g: d.topGod || '', s: esc(d.topGod ? L2(TG_SIMPLE[d.topGod]) : '') })}</div>
+        <div class="muted" style="font-size:12px;margin-top:4px">${fill(LX('Menurut BaZi, keseimbangan datang dari elemen {h}.', 'In BaZi, balance comes from {h}.'), { h: d.helpful.map(e => elName(e)).join(LX(' dan ', ' and ')) })}</div></div>
       <p class="muted" style="font-size:12px">${en ? 'Year animal' : 'Shio'}: ${esc(L2(b.zodiac.an))}</p>`;
   }
   if (w) {
-    html += `<div class="ast-title">✨ ${en ? 'Western astrology' : 'Astrologi Barat'}</div><div class="planets">${['sun', 'moon', 'mercury', 'mars', 'jupiter'].map(k => {
+    const keys = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn'].concat(w.asc ? ['asc'] : []);
+    const bal = { fire: 0, earth: 0, air: 0, water: 0 };
+    keys.forEach(k => { if (w[k]) bal[w[k].el] += (k === 'sun' || k === 'moon' || k === 'asc') ? 2 : 1; });
+    const topW = Object.entries(bal).sort((x, y) => y[1] - x[1])[0][0];
+    html += `<div class="ast-title">✨ ${en ? 'Western astrology' : 'Astrologi Barat'}</div><div class="planets">${keys.filter(k => w[k]).map(k => {
       const s = w[k];
-      return `<div class="pln"><b>${esc(L2(PLANET_ROLE[k]))}:</b> ${esc(signName(s.name))} ${s.deg}° ${k === 'moon' && s.uncertain ? (en ? '(± birth time)' : '(± jam lahir)') : ''}<br><span class="muted">${esc(L2(PLANET_EL[k][s.el]))} • ${esc(L2(MODE_TEXT[s.mode]))}</span></div>`;
-    }).join('')}</div>`;
+      return `<div class="pln"><b>${esc(L2(PLANET_ROLE[k]))}:</b> ${esc(signName(s.name))} ${s.deg}° ${k === 'moon' && s.uncertain ? (en ? '(± birth time)' : '(± jam lahir)') : ''}<br><span class="muted">${esc(L2(PLANET_EL[k][s.el]))}</span></div>`;
+    }).join('')}</div>
+    <div class="ast-card"><div class="ast-k">${en ? 'Element balance' : 'Keseimbangan elemen'}</div>
+      <div class="elbars">${Object.entries(bal).map(([e, n]) => `<div class="elb"><span>${esc(L2(W_EL[e]))}</span><i style="width:${n * 9}%" class="el-${{ fire: 'fire', earth: 'earth', air: 'metal', water: 'water' }[e]}"></i><b>${n}</b></div>`).join('')}</div>
+      <div>${fill(LX('Paling banyak: <b>{e}</b> — {m}.', 'Most present: <b>{e}</b> — {m}.'), { e: esc(L2(W_EL[topW])), m: esc(L2({ fire: ['semangat dan keberanian', 'energy and courage'], earth: ['kestabilan dan hal yang nyata', 'stability and tangible things'], air: ['ide, percakapan, dan strategi', 'ideas, conversation and strategy'], water: ['perasaan dan intuisi', 'feelings and intuition'] }[topW])) })}</div></div>`;
   }
-  // Reflection: chart lean vs actual behaviour in the game
-  const chartLean = (b ? DM_LEAN[b.dayMaster.zh] : 0) * 0.5 + westLean(w) * 0.5;
-  const tag = v => v > 0.25 ? (en ? 'bold' : 'berani') : v < -0.25 ? (en ? 'cautious' : 'hati-hati') : (en ? 'balanced' : 'seimbang');
-  const same = tag(chartLean) === tag(behaviourLean);
-  html += `<div class="sync ${same ? 'same' : 'diff'}"><b>${en ? 'Reflection' : 'Refleksi'}:</b> ${en
-    ? `The chart leans <b>${tag(chartLean)}</b>; in the game you played <b>${tag(behaviourLean)}</b>. ${same ? 'Your choices matched this "natural" tendency — was that a conscious strategy?' : 'Your choices differed from this tendency — what made you decide differently today?'}`
-    : `Peta lahir condong <b>${tag(chartLean)}</b>; di permainan kamu bermain <b>${tag(behaviourLean)}</b>. ${same ? 'Pilihanmu selaras dengan kecenderungan "alami" ini — apakah itu strategi yang disadari?' : 'Pilihanmu berbeda dari kecenderungan ini — apa yang membuatmu memutuskan berbeda hari ini?'}`}</div>
-    <div class="muted" style="font-size:11px;margin-top:6px">${en ? 'BaZi & astrology are shown as a reflection lens, not as a scientific prediction.' : 'BaZi & astrologi ditampilkan sebagai lensa refleksi, bukan prediksi ilmiah.'}</div></div>`;
+  // The mirror
+  const M = rows.length ? mirrorRows(a, rows, ga) : [];
+  if (M.length) {
+    const same = M.filter(x => x.verdict === 'same').length, nOk = M.filter(x => x.verdict !== 'none').length;
+    const chip = v => v === 'none' ? `<span class="mv part">${en ? 'not enough data' : 'data belum cukup'}</span>` : v === 'same' ? `<span class="mv same">${en ? 'matches' : 'selaras'}</span>` : v === 'part' ? `<span class="mv part">${en ? 'partly' : 'sebagian'}</span>` : `<span class="mv diff">${en ? 'different' : 'berbeda'}</span>`;
+    html += `<div class="ast-title">🪞 ${en ? 'Mirror: your chart vs how you played' : V('Cermin: peta lahir vs cara{mu} bermain')}</div>
+      <div class="mirror">${M.map(x => `<div class="mrow"><div class="mh">${x.icon} <b>${esc(x.title)}</b> ${chip(x.verdict)}</div>
+        <div class="mbar"><span class="lbl">${en ? 'chart' : 'peta'}</span><div class="track"><i style="left:${(x.c + 1) * 50}%" class="c"></i></div></div>
+        ${x.g == null ? '' : `<div class="mbar"><span class="lbl">game</span><div class="track"><i style="left:${(x.g + 1) * 50}%" class="g"></i></div></div>`}
+        <div class="mtxt">${esc(x.chart)}</div><div class="mtxt">${esc(x.game)}</div>
+        <div class="mq">💬 ${esc(V(x.q))}</div></div>`).join('')}</div>
+      <div class="sync ${same * 2 > nOk ? 'same' : 'diff'}"><b>${en ? 'Summary' : 'Ringkasan'}:</b> ${fill(LX('{n} dari {t} sisi selaras dengan peta lahir. ', '{n} of {t} sides match the chart. '), { n: same, t: nOk })}${esc(V(same * 2 > nOk
+        ? LX('Mungkin {k} bermain sesuai "bawaan"{mu}. Pertanyaannya: apakah itu pilihan sadar, atau kebiasaan?', 'Perhaps you played true to your "nature". The question: was that a conscious choice, or habit?')
+        : LX('Mungkin hari ini {k} bermain berbeda dari "bawaan"{mu} — karena situasi, teman, atau keputusan sadar. Mana yang paling benar?', 'Perhaps today you played differently from your "nature" — because of the situation, friends, or a conscious choice. Which is most true?')))}</div>`;
+  }
+  html += `<div class="muted" style="font-size:11px;margin-top:8px">${en
+    ? 'BaZi & astrology are shown as a mirror for reflection, not as a scientific prediction. Your choices matter more than your chart.'
+    : V('BaZi & astrologi ditampilkan sebagai cermin untuk refleksi, bukan prediksi ilmiah. Pilihan{mu} lebih menentukan daripada peta lahir{mu}.')}</div></div>`;
   return html;
 }

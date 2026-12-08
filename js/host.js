@@ -670,13 +670,15 @@ function lobbyHtml() {
   <div class="host-wrap">
     <div class="lobby-grid">
       <div class="lobby-left">
-        <div class="card join-card">
-          <div class="card-title">${esc(t('scanToJoin'))}</div>
-          <div class="qr-box" id="qr" onclick="openQrModal()" title="${esc(t('tapToZoom'))}"><span class="qr-hint">🔍 ${esc(t('tapToZoom'))}</span></div>
-          <div class="muted" style="font-weight:800">${esc(t('roomCode'))}</div>
-          <div class="room-code">${esc(NET.room)}</div>
-          <div class="join-url"><input id="join-url" readonly value="${esc(joinUrl())}" onclick="this.select()"><button class="btn btn-ghost" style="padding:8px 12px" onclick="copyJoin(this)">${esc(t('copy'))}</button></div>
-          <button class="btn btn-ghost" style="margin-top:10px" onclick="changeRoom()" data-tip="${esc(LX('Membuat kode room baru. Pemain yang sudah masuk harus scan ulang.', 'Creates a new room code; players who joined must scan again.'))}">↻ ${esc(t('newRoom'))}</button>
+        <div class="card join-card compact">
+          <div class="qr-box" id="qr" onclick="openQrModal()" data-tip="${esc(LX('Klik untuk memperbesar QR di layar penuh.', 'Click to show the QR full screen.'))}"><span class="qr-hint">🔍 ${esc(t('tapToZoom'))}</span></div>
+          <div class="join-info">
+            <div class="card-title" style="font-size:16px">${esc(t('scanToJoin'))}</div>
+            <div class="muted" style="font-weight:800;font-size:12px">${esc(t('roomCode'))}</div>
+            <div class="room-code">${esc(NET.room)}</div>
+            <div class="join-url"><input id="join-url" readonly value="${esc(joinUrl())}" onclick="this.select()"><button class="btn btn-ghost" style="padding:6px 10px" onclick="copyJoin(this)">${esc(t('copy'))}</button></div>
+            <button class="btn btn-ghost" style="margin-top:8px;padding:7px 12px;font-size:13px" onclick="changeRoom()" data-tip="${esc(LX('Membuat kode room baru. Pemain yang sudah masuk harus scan ulang.', 'Creates a new room code; players who joined must scan again.'))}">↻ ${esc(t('newRoom'))}</button>
+          </div>
         </div>
         <div class="card players-card lobby-players-card">
           <div class="players-head">
@@ -1086,7 +1088,7 @@ function playerDetailHtml(p, forPrint = false) {
     ${insightReport(p.ledger, { audience: H.settings.mode === 'workshop' ? 'adult' : 'student', topic: p.topic || 'free' })}
     <div class="ast-title" style="margin-top:14px">📋 ${esc(t('history'))}</div>
     ${historyTableHtml(p.ledger)}
-    ${astro ? `<div class="ast-title" style="margin-top:14px">${esc(t('myAstro'))}</div>${astroHtml(astro, a.lean || 0)}` : ''}
+    ${astro ? `<div class="ast-title" style="margin-top:14px">${esc(t('myAstro'))}</div>${astroHtml(astro, p.ledger, a, 'adult')}` : ''}
   </div>`;
 }
 

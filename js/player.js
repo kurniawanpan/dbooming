@@ -485,7 +485,7 @@ function endAnalysisHtml() {
   html += `<details class="card list-card fold" open><summary>${esc(t('myAnalysis'))}</summary><div style="padding-top:8px">${insightReport(rows, { audience: aud, hideStyle: true, topic: topic || 'free', topicPicker: true })}</div></details>`;
   if (P.config && P.config.mode === 'workshop' && P.profile && P.profile.birthDate) {
     const astro = astroProfile(P.profile);
-    if (astro) html += `<details class="card list-card fold"><summary>${esc(t('myAstro'))}</summary><div style="padding-top:8px">${astroHtml(astro, a.lean || 0)}</div></details>`;
+    if (astro) html += `<details class="card list-card fold"><summary>${esc(t('myAstro'))}</summary><div style="padding-top:8px">${astroHtml(astro, rows, a, aud)}</div></details>`;
   }
   return html;
 }
