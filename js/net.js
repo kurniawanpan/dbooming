@@ -88,7 +88,8 @@ async function createFirebaseBackend(cfg) {
   const F = window.DBFirebase;
   // Sign-in runs through this site's own /__/auth (proxied to Firebase by vercel.json), so the
   // redirect sign-in survives browsers that block cross-site storage (Safari, Chrome, in-app browsers).
-  if (['cashino-royale.vercel.app', 'dbooming.vercel.app'].includes(location.hostname)) cfg = Object.assign({}, cfg, { authDomain: location.hostname });
+  const OWN_AUTH_DOMAIN = false; // switch on once Google accepts https://<site>/__/auth/handler
+  if (OWN_AUTH_DOMAIN && ['cashino-royale.vercel.app', 'dbooming.vercel.app'].includes(location.hostname)) cfg = Object.assign({}, cfg, { authDomain: location.hostname });
   const app = F.initializeApp(cfg);
   const auth = F.getAuth(app);
   const db = F.getDatabase(app);
@@ -111,7 +112,10 @@ async function createFirebaseBackend(cfg) {
       provider.setCustomParameters({ prompt: 'select_account' });
       try { await F.signInWithPopup(auth, provider); }
       catch (e) {
-        if (/popup-blocked|operation-not-supported|popup-closed-by-browser/.test(e.code || '')) { await F.signInWithRedirect(auth, provider); return; }
+        if (/popup-blocked|operation-not-supported|popup-closed-by-browser/.test(e.code || '')) {
+          if (!OWN_AUTH_DOMAIN) throw new Error('Popup login diblokir browser. Izinkan pop-up untuk situs ini, lalu klik "Masuk dengan Google" lagi.');
+          await F.signInWithRedirect(auth, provider); return;
+        }
         throw e;
       }
       NET.uid = auth.currentUser.uid;
