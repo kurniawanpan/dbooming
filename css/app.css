@@ -925,3 +925,7 @@ html[data-mode="player"] body { padding-left: env(safe-area-inset-left); padding
 .mq { font-size: 13.5px; font-weight: 800; margin-top: 6px; color: var(--teal); }
 @media (max-width: 600px) { .role { grid-template-columns: 140px 1fr; } }
 @media print { .print-page .ast-card, .print-page .mrow { background: #f6f6f6 !important; border-color: #ccc !important; color: #111; } .print-page .mq { color: #0a6; } }
+.how-box { margin-top: 12px; border: 1px solid rgba(76,195,255,.4); background: rgba(76,195,255,.07); border-radius: 14px; padding: 10px 14px; }
+.how-box summary { cursor: pointer; font-weight: 900; color: var(--sky); }
+.how-box ul { margin: 8px 0 2px; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; font-weight: 600; line-height: 1.5; }
+@media print { .how-box { background: #f4f8fb !important; color: #111; } .how-box[open] summary, .how-box summary { color: #036; } }
