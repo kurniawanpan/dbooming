@@ -8,8 +8,8 @@
  * AI setup (once): Project Settings ▸ Script properties ▸ add ANTHROPIC_KEY = your Anthropic API key.
  * Quota: AI_LIMIT_DEFAULT players per host for life; override one host with property AI_LIMIT_<uid>.
  *
- * Every request carries the host's Firebase ID token. The script reads hosts/{uid} from the Realtime
- * Database WITH that token, so Firebase itself verifies it; recipients never come from the request body.
+ * Every request carries the host's Firebase ID token. Google's Identity Toolkit verifies it, then the
+ * script reads hosts/{uid} as the project owner; recipients never come from the request body.
  *
  * Deploy: Deploy ▸ New deployment ▸ Web app ▸ Execute as: Me ▸ Who has access: Anyone.
  */
@@ -33,19 +33,30 @@ function doPost(e) {
 
 function doGet() { return out_({ ok: true, app: 'CASHINO ROYALE report endpoint' }); }
 
-// ---- token check: Firebase answers 200 only for a genuine, unexpired token of that uid ----
+// ---- token check ----
+// 1) Google's Identity Toolkit checks the host's Firebase ID token (sent in the POST body — an ID token
+//    is too long for a URL in UrlFetchApp) and tells us the real uid + verified email.
+// 2) The script then reads hosts/{uid} and admins/{uid} with the script owner's own Google access
+//    (the MAIN HOST owns the Firebase project). Needs the firebase.database scope in appsscript.json.
+var FB_API_KEY = 'AIzaSyAJLkRL3VZ32oewcstA7GV600wc7YbhqlM'; // public web key from firebase-config.js
 function verify_(idToken) {
   if (!idToken || String(idToken).split('.').length !== 3) return null;
-  var claims = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(pad_(idToken.split('.')[1]))).getDataAsString());
-  var uid = claims.user_id || claims.sub;
-  if (!uid || !claims.email || claims.email_verified !== true) return null;
-  var q = '.json?auth=' + encodeURIComponent(idToken);
-  var h = UrlFetchApp.fetch(DB_URL + '/hosts/' + encodeURIComponent(uid) + q, { muteHttpExceptions: true });
-  if (h.getResponseCode() !== 200) return null;
-  var rec = JSON.parse(h.getContentText());
-  var a = UrlFetchApp.fetch(DB_URL + '/admins/' + encodeURIComponent(uid) + q, { muteHttpExceptions: true });
-  var admin = a.getResponseCode() === 200 && JSON.parse(a.getContentText()) === true;
-  return { uid: uid, email: claims.email, name: (rec && rec.name) || claims.name || '', rec: rec, admin: admin, active: admin || (rec && rec.status === 'active') };
+  var lk = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FB_API_KEY, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ idToken: idToken })
+  });
+  if (lk.getResponseCode() !== 200) return null;
+  var u = (JSON.parse(lk.getContentText()).users || [])[0];
+  if (!u || !u.localId || !u.email || u.emailVerified !== true) return null;
+  var uid = u.localId;
+  var rec = db_('/hosts/' + encodeURIComponent(uid));
+  var admin = db_('/admins/' + encodeURIComponent(uid)) === true;
+  if (!rec && !admin) return null;
+  return { uid: uid, email: u.email, name: (rec && rec.name) || u.displayName || '', rec: rec, admin: admin, active: admin || (rec && rec.status === 'active') };
+}
+function db_(path) {
+  var r = UrlFetchApp.fetch(DB_URL + path + '.json', { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+  if (r.getResponseCode() !== 200) throw new Error('db ' + r.getResponseCode() + ' — run authorize() once in the editor');
+  return JSON.parse(r.getContentText());
 }
 function pad_(s) { while (s.length % 4) s += '='; return s; }
 
@@ -153,7 +164,7 @@ function logToSheet_(d, when, hostEmail) {
 }
 
 // Run once from the editor to grant the new permission (calls to the database)
-function authorize() { UrlFetchApp.fetch(DB_URL + '/.json?shallow=true', { muteHttpExceptions: true }); Logger.log('ok'); }
+function authorize() { Logger.log(JSON.stringify(db_('/admins'))); MailApp.getRemainingDailyQuota(); Logger.log('ok'); }
 
 function esc_(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
