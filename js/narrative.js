@@ -80,13 +80,26 @@ async function aiCall(body) {
 
 async function aiQuotaCheck() {
   const u = NET.api.user ? NET.api.user() : null;
+  const show = t => { const el = document.getElementById('ai-quota'); if (el) el.textContent = t; };
   if ((NET.mode !== 'firebase' || !u || u.anon) && !window.__aiMock) return null;
+  let res = null;
   try {
-    const res = await aiCall({ type: 'narrative', check: true, idToken: await NET.api.idToken() });
-    if (res && res.ok) { H.aiQuota = { used: res.used, limit: res.limit }; const el = document.getElementById('ai-quota'); if (el) el.textContent = fill(LX('Kuota AI: {u} / {l} pemain terpakai', 'AI quota: {u} / {l} players used'), { u: res.used, l: res.limit }); }
-    else if (res && res.error === 'no api key') { const el = document.getElementById('ai-quota'); if (el) el.textContent = LX('Kunci API belum dipasang di Apps Script.', 'API key not set in Apps Script yet.'); }
-    return res;
-  } catch (e) { return null; }
+    res = await Promise.race([
+      aiCall({ type: 'narrative', check: true, idToken: await NET.api.idToken() }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 25000))
+    ]);
+  } catch (e) {
+    console.warn('AI quota', e);
+    show(LX('Tidak bisa menghubungi server AI (' + (e && e.message || e) + '). Coba muat ulang halaman.', 'Could not reach the AI server (' + (e && e.message || e) + '). Try reloading.'));
+    return null;
+  }
+  if (res && res.ok) {
+    H.aiQuota = { used: res.used, limit: res.limit };
+    show(res.admin ? fill(LX('Kuota AI: tanpa batas (MAIN HOST) · {u} cerita dibuat', 'AI quota: unlimited (MAIN HOST) · {u} stories made'), { u: res.used })
+                   : fill(LX('Kuota AI: {u} / {l} pemain terpakai', 'AI quota: {u} / {l} players used'), { u: res.used, l: res.limit }));
+  } else if (res && res.error === 'no api key') show(LX('Kunci API belum dipasang di Apps Script.', 'API key not set in Apps Script yet.'));
+  else { console.warn('AI quota', res); show(LX('Cek kuota gagal: ', 'Quota check failed: ') + ((res && res.error) || '?')); }
+  return res;
 }
 
 const AI_BUSY = new Set();

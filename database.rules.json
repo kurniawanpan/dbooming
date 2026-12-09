@@ -62,6 +62,7 @@
           }
         },
         "narrative": {
+          ".read": "auth != null && root.child('rooms/' + $room + '/meta/hostUid').val() === auth.uid",
           "$uid": { ".read": "auth != null && (auth.uid === $uid || root.child('rooms/' + $room + '/meta/hostUid').val() === auth.uid)" }
         },
         "ledger": {

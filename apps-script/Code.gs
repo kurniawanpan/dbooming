@@ -96,7 +96,7 @@ function narrative_(who, d) {
   var usedK = 'AI_USED_' + who.uid;
   var limit = Number(props.getProperty('AI_LIMIT_' + who.uid) || AI_LIMIT_DEFAULT);
   var used = Number(props.getProperty(usedK) || 0);
-  if (d.check) return out_({ ok: Boolean(key), error: key ? null : 'no api key', used: used, limit: limit });
+  if (d.check) return out_({ ok: Boolean(key), error: key ? null : 'no api key', used: used, limit: limit, admin: who.admin });
   if (!key) return out_({ ok: false, error: 'no api key' });
   if (!who.admin && used >= limit) return out_({ ok: false, error: 'quota', used: used, limit: limit });
   var data = JSON.stringify(d.payload || {});
