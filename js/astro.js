@@ -447,14 +447,14 @@ function astroHtml(a, rows = [], ga = null, audience = 'adult') {
       'Meanings: short summaries of traditional associations (e.g. Mercury = thinking, Moon = feelings, Mars = action). They are not based on scientific research — studies have not found that charts predict personality or decisions.',
       'Game behaviour: measured from real choices — stake size, reaction after a loss, decision time, insurance versus the real crisis chance, following the crowd. These measures come from decision science and behavioural finance.',
       'Mirror: the app turns the chart and the game into five scores (careful … bold) with fixed formulas and compares them: same band = matches, one band apart = partly, opposite = different.',
-      'No AI runs during the game: the same data always gives the same result, and nothing is sent anywhere.',
+      'This BaZi/astro section is calculated without AI: the same data always gives the same result. Only if the host turns on the optional AI story (and you consent) is a summary sent to the AI — without your name, birth date, time or city.',
       'Use it as a question, not a verdict: "Which one describes you better — the chart or how you played today?"'
     ] : [
       'Peta lahir: posisi planet dihitung secara astronomi (Astronomy Engine); pilar BaZi mengikuti aturan kalender tradisional (Li Chun, 24 titik musim, unsur tersembunyi, Ten Gods).',
       'Arti: ringkasan asosiasi tradisional (mis. Merkurius = cara berpikir, Bulan = perasaan, Mars = bertindak). Bukan hasil penelitian ilmiah — penelitian tidak menemukan bahwa peta lahir meramalkan kepribadian atau keputusan.',
       'Perilaku di game: diukur dari pilihan nyata — besar taruhan, reaksi setelah kalah, waktu berpikir, asuransi dibanding peluang krisis, ikut pilihan terbanyak. Ukuran ini berasal dari ilmu keputusan dan keuangan perilaku.',
       'Cermin: aplikasi mengubah peta lahir dan perilaku game menjadi lima skor (hati-hati … berani) dengan rumus tetap, lalu membandingkannya: kategori sama = selaras, beda satu = sebagian, berlawanan = berbeda.',
-      'Tidak ada AI yang bekerja saat game berjalan: data yang sama selalu menghasilkan analisa yang sama, dan data tidak dikirim ke mana pun.',
+      'Bagian BaZi/Astro ini dihitung tanpa AI: data yang sama selalu menghasilkan analisa yang sama. Hanya jika host menyalakan cerita AI (dan peserta setuju), ringkasannya dikirim ke AI — tanpa nama, tanggal, jam, atau kota lahir.',
       'Gunakan sebagai pertanyaan, bukan vonis: "Mana yang lebih menggambarkan dirimu — peta lahir atau caramu bermain hari ini?"'
     ]).map(x => `<li>${esc(V(x.replace('dirimu', 'diri{mu}').replace('caramu', 'cara{mu}')))}</li>`).join('')}</ul></details>`;
   html += `<div class="muted" style="font-size:11px;margin-top:8px">${en

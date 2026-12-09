@@ -58,7 +58,7 @@ function keyMoments(rows) {
   const add = (r, kind, what, why) => { if (!out.some(m => m.round === r.round)) out.push({ round: r.round, kind, what, why }); };
   const played = rows.filter(r => r.invested > 0 || r.c && CHARACTERS[r.c].type === 'risk');
   const dice = r => `${r.d1}+${r.d2}=${r.sum}`;
-  const betTxt = r => betTotal(r.bets) ? `${fmt(betTotal(r.bets))} ${LX('poin di', 'pts on')} ${assetList(r.bets)}` : LX('tidak bertaruh', 'no bet');
+  const betTxt = r => betTotal(r.bets) ? `${fmt(betTotal(r.bets))} ${LX('poin di', 'pts on')} ${assetList(r.bets)}` : LX('Tidak bertaruh', 'No bet');
 
   // biggest drop
   const worst = [...played].sort((a, b) => a.net - b.net)[0];
