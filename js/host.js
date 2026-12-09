@@ -3,7 +3,7 @@
 
 // Apps Script web app (CASHINO ROYALE Report) that emails the end-of-game report
 const REPORT_URL = 'https://script.google.com/macros/s/AKfycbx_zPyaunt1xW5s6FOECPANvv-hdcOrTmcRSHyGPV2O5nSYuT8VHozIOBjDjPzNokQ/exec';
-const DEFAULT_SETTINGS = { mode: 'school', dice: 'digital', timer: 45, showProb: true, revealSteps: true, insMode: 'percent', events: 'some', bank: true, conf: true, quotes: true, trial: false, reportUrl: REPORT_URL, autoReport: true };
+const DEFAULT_SETTINGS = { mode: 'school', dice: 'digital', timer: 45, showProb: true, revealSteps: true, insMode: 'percent', events: 'some', bank: true, conf: true, quotes: true, trial: false, ai: false, reportUrl: REPORT_URL, autoReport: true };
 const BANK = { saveRate: 0.02, loanRate: 0.05, maxLoan: 500 };
 const PRESET_SCHEDULE = [
   { from: 1, minBet: 10, maxBet: 150, chipStep: 10, maxBetsPerRound: 1 },
@@ -62,6 +62,7 @@ async function hostOpenRoom(code, attempt = 0) {
   }
   H.unsubs.push(NET.api.on(R('roster'), onRoster));
   H.unsubs.push(NET.api.on(R('presence'), v => { H.presence = v || {}; refreshPlayers(); }));
+  H.unsubs.push(NET.api.on(R('narrative'), v => { H.narr = v || {}; }));
 }
 
 function hostCloseRoom() {
@@ -94,7 +95,7 @@ function onRoster(v) {
       H.players[uid] = {
         uid, name, email: String(r.email || '').slice(0, 80), birthDate: r.birthDate || '', birthCity: String(r.birthCity || '').slice(0, 60),
         joinedAt: r.joinedAt || Date.now(), capital: START_CAPITAL, savings: 0, loan: 0, ledger: [], bet: null, lockSec: null,
-        team: String(r.team || '').slice(0, 120)
+        team: String(r.team || '').slice(0, 120), aiOk: r.aiOk === true, topic: r.topic ? String(r.topic).slice(0, 12) : ''
       };
       sfx.join();
       toast(t('joinedToast', { n: name }), 'ok');
@@ -102,6 +103,10 @@ function onRoster(v) {
       H.players[uid].name = name;
       H.players[uid].team = String(r.team || '').slice(0, 120);
       if (r.topic) H.players[uid].topic = String(r.topic).slice(0, 12);
+      const wasOk = H.players[uid].aiOk;
+      H.players[uid].aiOk = r.aiOk === true;
+      // consent given after the game ended → write that player's story now
+      if (H.phase === 'ENDED' && H.players[uid].aiOk && !wasOk) requestNarrative(H.players[uid]);
     }
   }
   for (const uid of Object.keys(H.players)) if (!roster[uid]) delete H.players[uid];
@@ -120,7 +125,7 @@ function kickPlayer(uid) {
 // =====================================================================
 function publishConfig() {
   const st = H.settings;
-  return NET.api.set(R('config'), { mode: st.mode, showProb: st.showProb, revealSteps: st.revealSteps, dice: st.dice, insMode: st.insMode, bank: st.bank, conf: st.conf, events: st.events, quotes: st.quotes, trial: Boolean(st.trial), maxRounds: H.maxRounds });
+  return NET.api.set(R('config'), { mode: st.mode, showProb: st.showProb, revealSteps: st.revealSteps, dice: st.dice, insMode: st.insMode, bank: st.bank, conf: st.conf, events: st.events, quotes: st.quotes, trial: Boolean(st.trial), ai: Boolean(st.ai), maxRounds: H.maxRounds });
 }
 
 function publishGame(extra = {}) {
@@ -495,12 +500,14 @@ function endGame(confirmFirst = false) {
   closeQuote();
   renderHost();
   if (H.settings.autoReport !== false) sendReport(true);
+  requestAllNarratives();
 }
 
 async function playAgain() {
   H.phase = 'LOBBY'; H.round = 0; H.pawnPos = 0; H.trend = []; H.lastLanded = null; H.die1 = H.die2 = null; H.rules = null;
   for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.savings = 0; p.loan = 0; p.ledger = []; p.bet = null; }
-  await NET.api.update(R(), { 'meta/status': 'lobby', game: null, scores: null, ledger: null, bets: null, standings: null }).catch(e => console.warn(e));
+  H.narr = {};
+  await NET.api.update(R(), { 'meta/status': 'lobby', game: null, scores: null, ledger: null, bets: null, standings: null, narrative: null }).catch(e => console.warn(e));
   renderHost();
 }
 
@@ -606,6 +613,8 @@ const OPT_TIPS = {
   'quotes:false': ['Tanpa kartu kata bijak.', 'No wisdom cards.'],
   'trial:true': ['Sebelum ronde 1 ada 3 ronde latihan: T1 peluang & pengali, T2 asuransi (krisis pasti terjadi), T3 tabungan & pinjaman. Poin latihan tidak dihitung — semua kembali ke 1.000.', 'Before round 1 there are 3 practice rounds: T1 odds & multipliers, T2 insurance (a crisis will happen), T3 savings & loans. Practice points do not count — everyone restarts at 1,000.'],
   'trial:false': ['Langsung masuk ronde 1 tanpa latihan.', 'Go straight to round 1 without practice.'],
+  'ai:true': ['Di akhir permainan, AI (Claude Haiku) menulis "cerita analisa" pribadi untuk setiap peserta yang mencentang persetujuan. Yang dikirim hanya pilihan di game dan hasil hitungan — tanpa nama dan tanggal lahir. Memakai kuota AI akun Anda (1 pemain = 1 kuota).', 'At the end, AI (Claude Haiku) writes a personal "analysis story" for each player who ticked consent. Only game choices and computed results are sent — no name or birth date. Uses your AI quota (1 player = 1).'],
+  'ai:false': ['Tanpa AI — semua peserta tetap mendapat analisa biasa (otomatis, tanpa biaya).', 'No AI — everyone still gets the standard analysis (automatic, free).'],
   'autoReport:true': ['Saat permainan selesai, laporan + CSV otomatis dikirim ke email akun Google Anda.', 'When the game ends, the report + CSV is emailed automatically to your Google account.'],
   'autoReport:false': ['Laporan tidak dikirim otomatis. Anda tetap bisa menekan "Email report" di halaman hasil.', 'No automatic email; you can still press "Email report" on the results page.']
 };
@@ -631,7 +640,7 @@ function optTip(key, v) { const x = OPT_TIPS[key + ':' + v]; return x ? x[LANG =
   });
   document.addEventListener('scroll', hide, true);
 })();
-function setSetting(k, v) { H.settings[k] = v; saveSettings(); publishConfig(); renderHost(); sfx.tap(); }
+function setSetting(k, v) { H.settings[k] = v; saveSettings(); publishConfig(); renderHost(); sfx.tap(); if (k === 'ai' && v) aiQuotaCheck(); }
 function setTextSetting(k, v) { H.settings[k] = String(v || '').trim(); saveSettings(); }
 
 function setStage(i, k, v) {
@@ -704,6 +713,7 @@ function lobbyHtml() {
             <div>${lbl(t('confOpt'))}${optBtns('conf', [[true, t('on')], [false, t('off')]])}</div>
             <div>${lbl(t('quotesOpt'))}${optBtns('quotes', [[true, t('on')], [false, t('off')]])}</div>
             <div>${lbl('📧 ' + t('reportEmail'))}${optBtns('autoReport', [[true, t('on')], [false, t('off')]])}${hint(LX('Ke: ', 'To: ') + ((NET.api.user ? NET.api.user() : {}).email || '—'))}</div>
+            <div class="trial-set">${lbl('🤖 ' + LX('Analisa naratif AI', 'AI narrative analysis'))}${optBtns('ai', [[true, t('on')], [false, t('off')]])}${hint(LX('Hanya untuk peserta yang mencentang persetujuan di HP.', 'Only for players who tick consent on their phone.'))}<div class="muted set-hint" id="ai-quota">${H.settings.ai ? (H.aiQuota ? fill(LX('Kuota AI: {u} / {l} pemain terpakai', 'AI quota: {u} / {l} players used'), { u: H.aiQuota.used, l: H.aiQuota.limit }) : LX('Mengecek kuota…', 'Checking quota…')) : ''}</div></div>
           </div>
           <div class="setting-label" style="margin-top:16px">${esc(t('schedule'))}</div>
           ${scheduleHtml()}
@@ -1084,6 +1094,7 @@ function playerDetailHtml(p, forPrint = false) {
       <div class="avatar" style="width:46px;height:46px;font-size:18px;background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>
       <div><div style="font:800 22px var(--font-head)">${esc(p.name)}</div><div class="muted" style="font-weight:800">${fmt(netWorth(p))} pts • ${signed(netWorth(p) - START_CAPITAL)}${p.team ? ' • 👥 ' + esc(p.team) : ''}</div></div>
     </div>
+    ${H.narr && H.narr[p.uid] ? narrativeCard(H.narr[p.uid]) : ''}
     <div class="ast-title">${esc(t('analysisTitle'))}</div>
     ${insightReport(p.ledger, { audience: H.settings.mode === 'workshop' ? 'adult' : 'student', topic: p.topic || 'free' })}
     <div class="ast-title" style="margin-top:14px">📋 ${esc(t('history'))}</div>
@@ -1185,4 +1196,5 @@ async function hostBoot() {
   }
   await hostOpenRoom(newRoomCode());
   renderHost();
+  if (H.settings.ai) aiQuotaCheck();
 }

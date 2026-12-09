@@ -3,6 +3,10 @@
  *
  *  type 'report'   : end-of-game report → emailed to the signed-in HOST's own verified address
  *  type 'register' : a new HOST asked for activation → notice to the MAIN HOST (the script owner)
+ *  type 'narrative': AI analysis story for one consenting player (Claude Haiku) — counted against the host's quota
+ *
+ * AI setup (once): Project Settings ▸ Script properties ▸ add ANTHROPIC_KEY = your Anthropic API key.
+ * Quota: AI_LIMIT_DEFAULT players per host for life; override one host with property AI_LIMIT_<uid>.
  *
  * Every request carries the host's Firebase ID token. The script reads hosts/{uid} from the Realtime
  * Database WITH that token, so Firebase itself verifies it; recipients never come from the request body.
@@ -10,6 +14,8 @@
  * Deploy: Deploy ▸ New deployment ▸ Web app ▸ Execute as: Me ▸ Who has access: Anyone.
  */
 var DB_URL = 'https://take-risk-to-win-default-rtdb.asia-southeast1.firebasedatabase.app';
+var AI_MODEL = 'claude-haiku-5-5';
+var AI_LIMIT_DEFAULT = 500;
 
 function doPost(e) {
   try {
@@ -18,6 +24,7 @@ function doPost(e) {
     if (!who) return out_({ ok: false, error: 'not authorised' });
     if (d.type === 'register') return register_(who, d);
     if (!who.active) return out_({ ok: false, error: 'host not active' });
+    if (d.type === 'narrative') return narrative_(who, d);
     return report_(who, d);
   } catch (err) {
     return out_({ ok: false, error: String(err) });
@@ -80,6 +87,56 @@ function register_(who, d) {
     '<p style="color:#777;font-size:12px">Cocokkan dengan mutasi rekening sebelum menekan Aktifkan.</p></div>';
   MailApp.sendEmail({ to: owner, subject: 'CASHINO ROYALE — host baru: ' + r.name, htmlBody: html, name: 'CASHINO ROYALE' });
   return out_({ ok: true });
+}
+
+// ---- AI narrative: one call per consenting player, counted per host ----
+function narrative_(who, d) {
+  var props = PropertiesService.getScriptProperties();
+  var key = props.getProperty('ANTHROPIC_KEY');
+  var usedK = 'AI_USED_' + who.uid;
+  var limit = Number(props.getProperty('AI_LIMIT_' + who.uid) || AI_LIMIT_DEFAULT);
+  var used = Number(props.getProperty(usedK) || 0);
+  if (d.check) return out_({ ok: Boolean(key), error: key ? null : 'no api key', used: used, limit: limit });
+  if (!key) return out_({ ok: false, error: 'no api key' });
+  if (!who.admin && used >= limit) return out_({ ok: false, error: 'quota', used: used, limit: limit });
+  var data = JSON.stringify(d.payload || {});
+  if (data.length > 24000) return out_({ ok: false, error: 'payload too large' });
+  var lang = d.payload && d.payload.lang === 'en' ? 'en' : 'id';
+  var adult = d.payload && d.payload.audience === 'adult';
+  var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+    payload: JSON.stringify({ model: AI_MODEL, max_tokens: 1400, system: aiSystem_(lang, adult), messages: [{ role: 'user', content: 'DATA (JSON):\n' + data }] })
+  });
+  if (res.getResponseCode() !== 200) return out_({ ok: false, error: 'ai ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200) });
+  var j = JSON.parse(res.getContentText());
+  var text = (j.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('\n').trim();
+  if (!text) return out_({ ok: false, error: 'empty answer' });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  used = Number(props.getProperty(usedK) || 0) + 1;
+  props.setProperty(usedK, String(used));
+  lock.releaseLock();
+  return out_({ ok: true, text: text, used: used, limit: limit, model: AI_MODEL });
+}
+
+function aiSystem_(lang, adult) {
+  if (lang === 'en') return [
+    'You write a short personal "analysis story" for one participant of CASHINO ROYALE, a classroom/workshop simulation about financial decisions and risk (points, not real money; not gambling).',
+    'Use ONLY the JSON data. Never invent numbers, rounds or events. Mention at least three specific rounds with their numbers.',
+    'Plain, warm, neutral English; address the reader as "you". Use "perhaps" when guessing reasons. No labels for the person, no stereotypes (gender, religion, ethnicity, wealth, family form), no investment advice, no predictions.',
+    'If "birthChart" exists, treat it only as a mirror for reflection: "your chart suggests…; in the game you…". It is not science or fact.',
+    'Structure with short headings that start with "## ": 1) In short (2 sentences) 2) How you decided 3) How you handled money 4) How you faced risk 5) Mirror: birth chart vs game (only if birthChart exists) 6) Three reflection questions linked to the chosen life topic in "topic" (friends, family, work/school, money, free), as "- " bullets.',
+    '250–400 words. No other markdown.'
+  ].join('\n');
+  return [
+    'Kamu menulis "cerita analisa" pribadi yang singkat untuk satu peserta CASHINO ROYALE, simulasi keputusan keuangan & risiko untuk kelas/workshop (memakai poin, bukan uang sungguhan; bukan judi).',
+    'Gunakan HANYA data JSON. Jangan mengarang angka, ronde, atau kejadian. Sebut minimal tiga ronde spesifik beserta angkanya.',
+    'Bahasa Indonesia sederhana, hangat, netral. Sapa pembaca dengan "' + (adult ? 'Anda' : 'kamu') + '". Pakai "mungkin" saat menebak alasan. Jangan memberi label pada orangnya, jangan stereotip (gender, agama, suku, ekonomi, bentuk keluarga), jangan memberi nasihat investasi, jangan meramal.',
+    'Jika ada "birthChart", perlakukan hanya sebagai cermin refleksi: "peta lahir menggambarkan…; di permainan ' + (adult ? 'Anda' : 'kamu') + '…". Bukan sains atau fakta.',
+    'Struktur dengan judul pendek yang diawali "## ": 1) Singkatnya (2 kalimat) 2) Cara ' + (adult ? 'Anda' : 'kamu') + ' memutuskan 3) Cara mengelola uang 4) Cara menghadapi risiko 5) Cermin: peta lahir vs permainan (hanya jika ada birthChart) 6) Tiga pertanyaan refleksi yang terhubung dengan topik hidup pilihan peserta di "topic" (friends=pertemanan, family=keluarga/pasangan, work=sekolah/pekerjaan, money=uang pribadi, free=hidup sehari-hari), sebagai butir "- ".',
+    '250–400 kata. Tanpa markdown lain.'
+  ].join('\n');
 }
 
 // Archive every game in one spreadsheet (its id is remembered in the script properties)

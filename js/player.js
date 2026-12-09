@@ -26,6 +26,7 @@ function pConnect() {
   P.unsubs.forEach(u => { try { u(); } catch (e) {} });
   P.unsubs = []; P.meta = undefined; P.config = null; P.game = null; P.profile = undefined;
   const sub = (p, cb) => P.unsubs.push(NET.api.on(R(p), cb));
+  P.unsubs.push(NET.api.on(R('narrative/' + NET.uid), v => { const had = Boolean(P.narr); P.narr = v || null; if (P.narr && !had) renderPlayer(); }));
   sub('meta', v => { P.meta = v; renderPlayer(); playerMood(); });
   sub('config', v => { P.config = v; renderPlayer(); });
   sub('roster/' + NET.uid, v => {
@@ -208,6 +209,7 @@ async function pJoin() {
   const teamOn = (document.getElementById('j-team') || {}).checked;
   const members = teamOn ? ((document.getElementById('j-members') || {}).value || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 4).join(', ').slice(0, 120) : '';
   if (members) data.team = members;
+  if (document.getElementById('j-ai') && document.getElementById('j-ai').checked) data.aiOk = true;
   const email = (document.getElementById('j-email') || {}).value;
   if (email && email.trim()) data.email = email.trim().slice(0, 80);
   if (workshop) {
@@ -297,6 +299,7 @@ function joinHtml() {
             <div class="field"><label>${esc(t('birthTime'))}</label><input id="j-bt" type="time"></div></div>
             <div class="field"><label>${esc(t('birthCity'))} *</label><input id="j-bc" maxlength="54" placeholder="Denpasar"></div>
             <div class="field"><label>${esc(t('email'))}</label><input id="j-email" type="email" maxlength="80"></div>` : ''}
+          ${P.config && P.config.ai ? aiConsentHtml('j-ai') : ''}
           <button class="btn btn-teal btn-block btn-xl" onclick="pJoin()">${esc(t('joinBtn'))}</button>`
         : `
           <div class="field"><label>${esc(t('roomCode'))}</label>
@@ -479,9 +482,15 @@ function endAnalysisHtml() {
   const a = analyzeDeep(rows);
   const aud = P.config && P.config.mode === 'workshop' ? 'adult' : 'student';
   const topic = myTopic();
+  let ai = '';
+  if (P.narr) ai = narrativeCard(P.narr);
+  else if (P.config && P.config.ai) ai = P.profile && P.profile.aiOk
+    ? `<div class="card card-pad nar-card"><div class="card-title" style="font-size:18px">🤖 ${esc(LX('Cerita analisamu', 'Your analysis story'))}</div><p class="muted" style="font-weight:700">⏳ ${esc(LX('Sedang ditulis oleh AI… biasanya kurang dari satu menit.', 'The AI is writing it… usually under a minute.'))}</p></div>`
+    : `<div class="card card-pad nar-card">${aiConsentHtml('e-ai')}<button class="btn btn-teal btn-block" style="margin-top:10px" onclick="pAiConsent()">🤖 ${esc(LX('Minta cerita analisa AI', 'Ask for an AI analysis story'))}</button></div>`;
   let html = topic ? '' : `<div class="card card-pad topic-card"><div class="card-title" style="font-size:18px">💬 ${esc(LX('Satu langkah lagi', 'One more step'))}</div>
     <p class="muted" style="font-weight:700;margin:4px 0 10px">${esc(LX('Pertanyaan refleksimu mau dihubungkan dengan bagian hidup yang mana? Pilih yang paling terasa dekat — tidak ada jawaban benar atau salah.', 'Which part of life should your reflection questions connect to? Pick what feels closest — there is no right or wrong answer.'))}</p>
     <div class="topic-pick big">${TOPICS.map(k => `<button class="opt" onclick="pTopic('${k}')">${topicIcon(k)} ${esc(topicLabel(k, aud))}</button>`).join('')}</div></div>`;
+  html = ai + html;
   html += `<details class="card list-card fold" open><summary>${esc(t('myAnalysis'))}</summary><div style="padding-top:8px">${insightReport(rows, { audience: aud, hideStyle: true, topic: topic || 'free', topicPicker: true })}</div></details>`;
   if (P.config && P.config.mode === 'workshop' && P.profile && P.profile.birthDate) {
     const astro = astroProfile(P.profile);
@@ -507,6 +516,20 @@ function howToHtml() {
 }
 
 // Reflection topic chosen by the player (also shared with the host for the printed report)
+// Consent to AI analysis (what is sent is spelled out)
+function aiConsentHtml(id) {
+  const school = P.config && P.config.mode !== 'workshop';
+  return `<label class="ai-consent"><input type="checkbox" id="${id}"> <span>🤖 ${esc(LX('Saya setuju analisa permainan saya ditulis oleh AI (Claude, Anthropic).', 'I agree that an AI (Claude, Anthropic) writes my game analysis.'))}
+    <small>${esc(LX('Yang dikirim: pilihan di permainan dan hasil hitungan analisa — tanpa nama, tanpa tanggal & kota lahir.', 'Sent: your game choices and computed results — no name, no birth date or city.'))}${school ? ' <b>' + esc(LX('Untuk murid: centang hanya dengan izin guru atau orang tua.', 'Students: tick only with a teacher\'s or parent\'s permission.')) + '</b>' : ''}</small></span></label>`;
+}
+function pAiConsent() {
+  const el = document.getElementById('e-ai');
+  if (!el || !el.checked) { toast(LX('Centang persetujuan dulu.', 'Please tick the consent first.'), 'bad'); return; }
+  if (P.profile) P.profile.aiOk = true;
+  NET.api.update(R('roster/' + NET.uid), { aiOk: true }).catch(e => toast(e.code || e.message, 'bad'));
+  renderPlayer();
+}
+
 function myTopic() {
   if (P.profile && P.profile.topic) return P.profile.topic;
   try { return localStorage.getItem('cr_topic_' + NET.room) || ''; } catch (e) { return ''; }

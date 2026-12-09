@@ -48,6 +48,7 @@
             "joinedAt":  { ".validate": "newData.isNumber()" },
             "team":      { ".validate": "newData.isString() && newData.val().length <= 120" },
             "topic":     { ".validate": "newData.isString() && newData.val().length <= 12" },
+            "aiOk":      { ".validate": "newData.isBoolean()" },
             "$other":    { ".validate": false }
           }
         },
@@ -59,6 +60,9 @@
               ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + $room + '/game/phase').val() === 'BETTING' && root.child('rooms/' + $room + '/game/roundKey').val() === $roundKey"
             }
           }
+        },
+        "narrative": {
+          "$uid": { ".read": "auth != null && (auth.uid === $uid || root.child('rooms/' + $room + '/meta/hostUid').val() === auth.uid)" }
         },
         "ledger": {
           "$uid": { ".read": "auth != null && (auth.uid === $uid || root.child('rooms/' + $room + '/meta/hostUid').val() === auth.uid)" }
