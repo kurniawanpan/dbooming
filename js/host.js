@@ -589,6 +589,7 @@ function optBtns(key, opts) {
 // What happens when each option is chosen (shown on hover)
 const OPT_TIPS = {
   'mode:school': ['Bahasa analisa & pertanyaan refleksi untuk pelajar (SMP/SMA): sederhana, dikaitkan dengan uang jajan, pertemanan, sekolah. Tanpa data lahir.', 'Analysis and reflection written for students: simple words, linked to pocket money, friendships and school. No birth data asked.'],
+  'mode:schoolAstro': ['Untuk pelajar, plus peta lahir: murid mengisi tanggal, jam & kota lahir; laporan berisi profil BaZi/Astro dengan bahasa pelajar (kamu, sekolah, teman, keluarga). Minta izin orang tua/sekolah dulu.', 'For students, plus birth chart: students add birth date, time & city; the report adds a BaZi/Astro profile in student language (school, friends, family). Ask parents/school first.'],
   'mode:workshop': ['Untuk peserta dewasa: pemain mengisi tanggal & kota lahir, laporan berisi profil BaZi/Astro, dan refleksi dikaitkan dengan pekerjaan, pasangan, keluarga.', 'For adults: players add birth date & city, the report adds a BaZi/Astro profile, and reflection links to work, partners and family.'],
   'dice:digital': ['Dadu dilempar oleh aplikasi dengan animasi 3D di proyektor dan HP.', 'The app rolls the dice with a 3D animation on the projector and phones.'],
   'dice:physical': ['Anda melempar dadu sungguhan, lalu memasukkan angka dadu 1 dan dadu 2 di layar host.', 'You throw real dice and type die 1 and die 2 on the host screen.'],
@@ -701,7 +702,7 @@ function lobbyHtml() {
         <div class="card settings">
           <div class="card-title">${esc(t('settings'))} <span class="muted" style="font-size:13px;font-weight:700">— ${esc(LX('arahkan mouse ke tombol untuk penjelasan', 'hover a button to see what it does'))}</span></div>
           <div class="settings-grid">
-            <div>${lbl(t('context'))}${optBtns('mode', [['school', t('school')], ['workshop', t('workshop')]])}</div>
+            <div>${lbl(t('context'))}${optBtns('mode', [['school', t('school')], ['schoolAstro', t('schoolAstro')], ['workshop', t('workshop')]])}</div>
             <div>${lbl(t('dice'))}${optBtns('dice', [['digital', '🎲 ' + t('digital')], ['physical', '✋ ' + t('physical')]])}</div>
             <div>${lbl(t('timer'))}${optBtns('timer', [[30, '30 ' + t('seconds')], [45, '45'], [60, '60'], [90, '90']])}</div>
             <div>${lbl(t('insMode'))}${optBtns('insMode', [['percent', t('insPercent')], ['fixed', t('insFixed')]])}</div>
@@ -1047,7 +1048,7 @@ function saveRulesModal(btn) {
 // ---------- Report ----------
 function reportHtml() {
   const rk = ranked();
-  const workshop = H.settings.mode === 'workshop';
+  const workshop = astroMode(H.settings.mode);
   return `<div class="host-wrap">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
       <div><div class="card-title" style="font-size:30px">🏁 ${esc(t('finalTitle'))}</div><p class="card-sub">${esc(NET.room)} • ${H.round} ${esc(t('rounds'))}</p></div>
@@ -1088,7 +1089,7 @@ function podiumHtml(top, small = false) {
 
 function playerDetailHtml(p, forPrint = false) {
   const a = analyzeDeep(p.ledger);
-  const astro = H.settings.mode === 'workshop' ? astroProfile(p) : null;
+  const astro = astroMode(H.settings.mode) ? astroProfile(p) : null;
   return `<div class="detail ${forPrint ? 'print-page' : ''}">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
       <div class="avatar" style="width:46px;height:46px;font-size:18px;background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>
@@ -1096,10 +1097,10 @@ function playerDetailHtml(p, forPrint = false) {
     </div>
     ${H.narr && H.narr[p.uid] ? narrativeCard(H.narr[p.uid]) : ''}
     <div class="ast-title">${esc(t('analysisTitle'))}</div>
-    ${insightReport(p.ledger, { audience: H.settings.mode === 'workshop' ? 'adult' : 'student', topic: p.topic || 'free' })}
+    ${insightReport(p.ledger, { audience: audOf(H.settings.mode), topic: p.topic || 'free' })}
     <div class="ast-title" style="margin-top:14px">📋 ${esc(t('history'))}</div>
     ${historyTableHtml(p.ledger)}
-    ${astro ? `<div class="ast-title" style="margin-top:14px">${esc(t('myAstro'))}</div>${astroHtml(astro, p.ledger, a, 'adult')}` : ''}
+    ${astro ? `<div class="ast-title" style="margin-top:14px">${esc(t('myAstro'))}</div>${astroHtml(astro, p.ledger, a, audOf(H.settings.mode))}` : ''}
   </div>`;
 }
 

@@ -64,7 +64,7 @@ const T = {
   participants: ['Peserta', 'Players'],
   waitingPlayers: ['Menunggu peserta… Minta mereka scan QR atau buka tautan.', 'Waiting for players… Ask them to scan the QR or open the link.'],
   settings: ['Pengaturan sesi', 'Session settings'],
-  context: ['Konteks', 'Context'], school: ['Sekolah', 'School'], workshop: ['Workshop + BaZi/Astro', 'Workshop + BaZi/Astro'],
+  context: ['Konteks', 'Context'], school: ['Sekolah', 'School'], schoolAstro: ['Sekolah + BaZi/Astro', 'School + BaZi/Astro'], workshop: ['Workshop dewasa + BaZi/Astro', 'Adult workshop + BaZi/Astro'],
   dice: ['Dadu', 'Dice'], digital: ['Digital', 'Digital'], physical: ['Dadu fisik', 'Physical dice'],
   timer: ['Waktu memilih', 'Decision timer'], seconds: ['detik', 'sec'],
   showProb: ['Tampilkan peluang di HP', 'Show odds on phones'], yes: ['Ya', 'Yes'], no: ['Tidak', 'No'],
@@ -273,3 +273,7 @@ function toggleFullscreen() {
 const fsButton = () => fsSupported() && !isStandalone() ? `<button class="icon-btn" onclick="toggleFullscreen()" title="${t('fullscreen')}">⛶</button>` : '';
 
 function toggleSound() { SOUND = !SOUND; try { localStorage.setItem('dbooming_sound', SOUND ? 'on' : 'off'); } catch (e) {} return SOUND; }
+
+// Context modes: school (students, no birth data) • schoolAstro (students + birth chart) • workshop (adults + birth chart)
+const astroMode = m => m === 'workshop' || m === 'schoolAstro';
+const audOf = m => (m === 'workshop' ? 'adult' : 'student');

@@ -204,7 +204,7 @@ async function pJoin() {
   enterFullscreen();
   const name = document.getElementById('j-name').value.trim().slice(0, 40);
   if (!name) { toast(t('yourName') + '?', 'bad'); return; }
-  const workshop = P.config && P.config.mode === 'workshop';
+  const workshop = P.config && astroMode(P.config.mode);
   const data = { name, joinedAt: NET.api.serverNow() };
   const teamOn = (document.getElementById('j-team') || {}).checked;
   const members = teamOn ? ((document.getElementById('j-members') || {}).value || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 4).join(', ').slice(0, 120) : '';
@@ -270,7 +270,7 @@ function langSeg(fn) {
 }
 
 function joinHtml() {
-  const workshop = P.config && P.config.mode === 'workshop';
+  const workshop = P.config && astroMode(P.config.mode), adultWs = P.config && P.config.mode === 'workshop';
   let status = '';
   if (NET.error) status = `<div class="pill coral">${esc(t('connFail'))}</div>`;
   else if (!NET.room) status = '';
@@ -298,7 +298,7 @@ function joinHtml() {
             <div class="field"><label>${esc(t('birthDate'))} *</label><input id="j-bd" type="date"></div>
             <div class="field"><label>${esc(t('birthTime'))}</label><input id="j-bt" type="time"></div></div>
             <div class="field"><label>${esc(t('birthCity'))} *</label><input id="j-bc" maxlength="54" placeholder="Denpasar"></div>
-            <div class="field"><label>${esc(t('email'))}</label><input id="j-email" type="email" maxlength="80"></div>` : ''}
+            ${adultWs ? `<div class="field"><label>${esc(t('email'))}</label><input id="j-email" type="email" maxlength="80"></div>` : `<div class="muted" style="font-size:12px;font-weight:700">${esc(LX('Data lahir hanya dipakai untuk profil refleksi BaZi/Astro di laporanmu, tidak dikirim ke AI.', 'Birth data is only used for the BaZi/Astro reflection profile in your report and is never sent to the AI.'))}</div>`}` : ''}
           ${P.config && P.config.ai ? aiConsentHtml('j-ai') : ''}
           <button class="btn btn-teal btn-block btn-xl" onclick="pJoin()">${esc(t('joinBtn'))}</button>`
         : `
@@ -480,7 +480,7 @@ function endAnalysisHtml() {
   const rows = Object.values(P.ledger || {}).filter(r => r && typeof r === 'object').sort((a, b) => a.round - b.round);
   if (!rows.length) return '';
   const a = analyzeDeep(rows);
-  const aud = P.config && P.config.mode === 'workshop' ? 'adult' : 'student';
+  const aud = audOf(P.config && P.config.mode);
   const topic = myTopic();
   let ai = '';
   if (P.narr) ai = narrativeCard(P.narr);
@@ -492,7 +492,7 @@ function endAnalysisHtml() {
     <div class="topic-pick big">${TOPICS.map(k => `<button class="opt" onclick="pTopic('${k}')">${topicIcon(k)} ${esc(topicLabel(k, aud))}</button>`).join('')}</div></div>`;
   html = ai + html;
   html += `<details class="card list-card fold" open><summary>${esc(t('myAnalysis'))}</summary><div style="padding-top:8px">${insightReport(rows, { audience: aud, hideStyle: true, topic: topic || 'free', topicPicker: true })}</div></details>`;
-  if (P.config && P.config.mode === 'workshop' && P.profile && P.profile.birthDate) {
+  if (P.config && astroMode(P.config.mode) && P.profile && P.profile.birthDate) {
     const astro = astroProfile(P.profile);
     if (astro) html += `<details class="card list-card fold"><summary>${esc(t('myAstro'))}</summary><div style="padding-top:8px">${astroHtml(astro, rows, a, aud)}</div></details>`;
   }

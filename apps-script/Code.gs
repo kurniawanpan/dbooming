@@ -111,7 +111,7 @@ function narrative_(who, d) {
   if (!key) return out_({ ok: false, error: 'no api key' });
   if (!who.admin && used >= limit) return out_({ ok: false, error: 'quota', used: used, limit: limit });
   var data = JSON.stringify(d.payload || {});
-  if (data.length > 24000) return out_({ ok: false, error: 'payload too large' });
+  if (data.length > 40000) return out_({ ok: false, error: 'payload too large' });
   var lang = d.payload && d.payload.lang === 'en' ? 'en' : 'id';
   var adult = d.payload && d.payload.audience === 'adult';
   var call = function (body) {
@@ -120,9 +120,15 @@ function narrative_(who, d) {
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, payload: JSON.stringify(body)
     });
   };
-  var body = { model: AI_MODEL, max_tokens: 3000, thinking: { type: 'disabled' }, system: aiSystem_(lang, adult), messages: [{ role: 'user', content: 'DATA (JSON):\n' + data }] };
+  var body = { model: AI_MODEL, max_tokens: 3000, temperature: 0.3, thinking: { type: 'disabled' }, system: aiSystem_(lang, adult), messages: [{ role: 'user', content: 'DATA (JSON):\n' + data }] };
   var res = call(body);
-  if (res.getResponseCode() === 400 && /thinking/i.test(res.getContentText())) { delete body.thinking; body.max_tokens = 8000; res = call(body); }
+  for (var tries = 0; tries < 2 && res.getResponseCode() === 400; tries++) { // drop an option this model does not accept, then retry
+    var msg = res.getContentText();
+    if (/temperature/i.test(msg) && body.temperature != null) delete body.temperature;
+    else if (/thinking/i.test(msg) && body.thinking) { delete body.thinking; body.max_tokens = 8000; }
+    else break;
+    res = call(body);
+  }
   if (res.getResponseCode() !== 200) return out_({ ok: false, error: 'ai ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200) });
   var j = JSON.parse(res.getContentText());
   var text = (j.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('\n').trim();
@@ -137,19 +143,34 @@ function narrative_(who, d) {
 
 function aiSystem_(lang, adult) {
   if (lang === 'en') return [
-    'You write a short personal "analysis story" for one participant of CASHINO ROYALE, a classroom/workshop simulation about financial decisions and risk (points, not real money; not gambling).',
-    'Use ONLY the JSON data. Never invent numbers, rounds or events. Mention at least three specific rounds with their numbers.',
+    'You write a short personal "analysis story" for one participant of CASHINO ROYALE, a ' + (adult ? 'workshop' : 'classroom') + ' simulation about financial decisions and risk (points, not real money; not gambling).',
+    adult ? 'The reader is an adult. Life examples may touch work, partners and family.' : 'The reader is a secondary-school student (about 12–17). Short sentences, simple words. Life examples only from school, friends, family (parents/siblings), pocket money and hobbies. Never mention jobs, careers, partners or dating.',
+    'ACCURACY RULES (most important):',
+    '- Use ONLY the JSON data. Copy numbers exactly as they appear. Do not add, subtract, average or create new percentages.',
+    '- For counts of won/lost/passed rounds, the best and worst round, highest and lowest points, use "facts". Check every claim against "history" before writing it.',
+    '- A round with outcome "passed" had no bet. Items in "protectedAgainstCrisis" are protection, not bets.',
+    '- Never write two statements that contradict each other. If unsure about a number, leave it out.',
+    '- Explain measures in plain words using "meaning"; do not show unexplained technical numbers.',
+    '- Mention at least three specific rounds with their numbers.',
     'Plain, warm, neutral English; address the reader as "you". Use "perhaps" when guessing reasons. No labels for the person, no stereotypes (gender, religion, ethnicity, wealth, family form), no investment advice, no predictions.',
     'If "birthChart" exists, treat it only as a mirror for reflection: "your chart suggests…; in the game you…". It is not science or fact.',
-    'Structure with short headings that start with "## ": 1) In short (2 sentences) 2) How you decided 3) How you handled money 4) How you faced risk 5) Mirror: birth chart vs game (only if birthChart exists) 6) Three reflection questions linked to the chosen life topic in "topic" (friends, family, work/school, money, free), as "- " bullets.',
+    'Structure with short headings that start with "## ": 1) In short (2 sentences) 2) How you decided 3) How you handled money 4) How you faced risk 5) Mirror: birth chart vs game (only if birthChart exists) 6) Three reflection questions linked to the chosen life topic in "topic" (friends, family, work = ' + (adult ? 'work' : 'school') + ', money, free = everyday life), as "- " bullets.',
     '250–400 words. No other markdown.'
   ].join('\n');
+  var k = adult ? 'Anda' : 'kamu';
   return [
-    'Kamu menulis "cerita analisa" pribadi yang singkat untuk satu peserta CASHINO ROYALE, simulasi keputusan keuangan & risiko untuk kelas/workshop (memakai poin, bukan uang sungguhan; bukan judi).',
-    'Gunakan HANYA data JSON. Jangan mengarang angka, ronde, atau kejadian. Sebut minimal tiga ronde spesifik beserta angkanya.',
-    'Bahasa Indonesia sederhana, hangat, netral. Sapa pembaca dengan "' + (adult ? 'Anda' : 'kamu') + '". Pakai "mungkin" saat menebak alasan. Jangan memberi label pada orangnya, jangan stereotip (gender, agama, suku, ekonomi, bentuk keluarga), jangan memberi nasihat investasi, jangan meramal.',
-    'Jika ada "birthChart", perlakukan hanya sebagai cermin refleksi: "peta lahir menggambarkan…; di permainan ' + (adult ? 'Anda' : 'kamu') + '…". Bukan sains atau fakta.',
-    'Struktur dengan judul pendek yang diawali "## ": 1) Singkatnya (2 kalimat) 2) Cara ' + (adult ? 'Anda' : 'kamu') + ' memutuskan 3) Cara mengelola uang 4) Cara menghadapi risiko 5) Cermin: peta lahir vs permainan (hanya jika ada birthChart) 6) Tiga pertanyaan refleksi yang terhubung dengan topik hidup pilihan peserta di "topic" (friends=pertemanan, family=keluarga/pasangan, work=sekolah/pekerjaan, money=uang pribadi, free=hidup sehari-hari), sebagai butir "- ".',
+    'Kamu menulis "cerita analisa" pribadi yang singkat untuk satu peserta CASHINO ROYALE, simulasi keputusan keuangan & risiko untuk ' + (adult ? 'workshop' : 'kelas') + ' (memakai poin, bukan uang sungguhan; bukan judi).',
+    adult ? 'Pembaca orang dewasa. Contoh hidup boleh tentang pekerjaan, pasangan, keluarga.' : 'Pembaca pelajar SMP/SMA (sekitar 12–17 tahun). Kalimat pendek, kata sederhana, gaya santai tapi sopan. Contoh hidup HANYA dari sekolah, teman, keluarga (orang tua/saudara), uang jajan, dan hobi. Jangan pernah menyebut pekerjaan, karier, kantor, pasangan, atau pacaran.',
+    'ATURAN KETEPATAN (paling penting):',
+    '- Gunakan HANYA data JSON. Salin angka persis seperti di data. Jangan menjumlah, mengurangi, merata-rata, atau membuat persentase baru.',
+    '- Untuk jumlah ronde menang/kalah/pass, ronde terbaik/terburuk, poin tertinggi/terendah, pakai "facts". Cek setiap kalimat dengan "history" sebelum menulisnya.',
+    '- Ronde dengan outcome "passed" berarti tidak bertaruh. Isi "protectedAgainstCrisis" adalah perlindungan (asuransi), bukan taruhan.',
+    '- Jangan menulis dua pernyataan yang saling bertentangan. Kalau ragu soal satu angka, jangan ditulis.',
+    '- Jelaskan ukuran dengan kata sederhana memakai "meaning"; jangan menampilkan angka teknis tanpa penjelasan.',
+    '- Sebut minimal tiga ronde spesifik beserta angkanya.',
+    'Bahasa Indonesia sederhana, hangat, netral. Sapa pembaca dengan "' + k + '". Pakai "mungkin" saat menebak alasan. Jangan memberi label pada orangnya, jangan stereotip (gender, agama, suku, ekonomi, bentuk keluarga), jangan memberi nasihat investasi, jangan meramal.',
+    'Jika ada "birthChart", perlakukan hanya sebagai cermin refleksi: "peta lahir menggambarkan…; di permainan ' + k + '…". Bukan sains atau fakta.',
+    'Struktur dengan judul pendek yang diawali "## ": 1) Singkatnya (2 kalimat) 2) Cara ' + k + ' memutuskan 3) Cara mengelola uang 4) Cara menghadapi risiko 5) Cermin: peta lahir vs permainan (hanya jika ada birthChart) 6) Tiga pertanyaan refleksi yang terhubung dengan topik hidup pilihan peserta di "topic" (friends=pertemanan, family=' + (adult ? 'keluarga/pasangan' : 'keluarga (orang tua/saudara)') + ', work=' + (adult ? 'pekerjaan' : 'sekolah') + ', money=' + (adult ? 'uang pribadi' : 'uang jajan') + ', free=hidup sehari-hari), sebagai butir "- ".',
     '250–400 kata. Tanpa markdown lain.'
   ].join('\n');
 }

@@ -11,25 +11,54 @@ function narrativePayload(p, rows, profile, audience, topic) {
   const worth = r => (r.netWorth != null ? r.netWorth : r.endCapital);
   const out = {
     lang: LANG, audience, topic: topic || 'free', rounds: rows.length, start: START_CAPITAL, end: rows.length ? worth(rows[rows.length - 1]) : START_CAPITAL,
-    history: rows.map(r => ({
-      round: r.round,
-      bets: Object.fromEntries(Object.entries(r.bets || {}).filter(([, v]) => v > 0).map(([c, v]) => [charName(c) + ' x' + CHARACTERS[c].leverage, v])),
-      insured: Object.entries(r.insurance || {}).filter(([, v]) => v).map(([c]) => charName(c)),
-      landed: charName(r.c), result: r.net, capitalBefore: r.capBefore, netWorthAfter: worth(r),
-      secondsToDecide: r.decideSec != null ? Math.round(r.decideSec) : null, confidence: r.conf != null ? r.conf : null,
-      classFavourite: r.popular ? charName(r.popular) : null, saved: r.save || 0, borrowed: r.borrow || 0,
-      expectedValueOfChoice: r.expNet != null ? Math.round(r.expNet) : null, expectedValueIfPassed: r.expPass != null ? Math.round(r.expPass) : null
-    })),
+    history: rows.map(r => {
+      const staked = betTotal(r.bets || {});
+      return {
+        round: r.round,
+        outcome: !staked ? (r.net > 0 ? 'passed (no bet), points still went up' : r.net < 0 ? 'passed (no bet), points still went down' : 'passed (no bet)') : r.net > 0 ? 'won' : r.net < 0 ? 'lost' : 'even',
+        bets: Object.fromEntries(Object.entries(r.bets || {}).filter(([, v]) => v > 0).map(([c, v]) => [charName(c) + ' x' + CHARACTERS[c].leverage, v])),
+        protectedAgainstCrisis: Object.entries(r.insurance || {}).filter(([, v]) => v).map(([c]) => charName(c)),
+        landedOn: charName(r.c), pointsChange: r.net, pointsBefore: r.capBefore, totalPointsAfter: worth(r),
+        secondsToDecide: r.decideSec != null ? Math.round(r.decideSec) : null, confidencePct: r.conf != null ? r.conf : null,
+        classFavourite: r.popular ? charName(r.popular) : null, saved: r.save || 0, borrowed: r.borrow || 0,
+        averageResultOfThisChoice: r.expNet != null ? Math.round(r.expNet) : null, averageResultIfPassed: r.expPass != null ? Math.round(r.expPass) : null
+      };
+    }),
+    facts: (() => {
+      const bet = rows.filter(r => betTotal(r.bets || {}) > 0);
+      const won = bet.filter(r => r.net > 0), lost = bet.filter(r => r.net < 0);
+      const best = [...rows].sort((x, y) => y.net - x.net)[0], worst = [...rows].sort((x, y) => x.net - y.net)[0];
+      return {
+        roundsPlayed: rows.length, roundsWithABet: bet.length, roundsPassed: rows.length - bet.length,
+        roundsWon: won.length, roundsLost: lost.length, roundsWonList: won.map(r => r.round), roundsLostList: lost.map(r => r.round),
+        biggestGain: best && best.net > 0 ? { round: best.round, points: best.net } : null,
+        biggestDrop: worst && worst.net < 0 ? { round: worst.round, points: worst.net } : null,
+        roundsWithCrisisProtection: rows.filter(r => Object.values(r.insurance || {}).some(Boolean)).map(r => r.round),
+        roundsSaved: rows.filter(r => r.save > 0).map(r => r.round), roundsBorrowed: rows.filter(r => r.borrow > 0).map(r => r.round),
+        highest: f.peak ? { round: f.peak.r, totalPoints: f.peak.v } : null, lowest: f.low ? { round: f.low.r, totalPoints: f.low.v } : null
+      };
+    })(),
     measures: {
-      decisionQualityPct: a.dq != null ? Math.round(a.dq) : null, avgStakePctOfCapital: a.avgStake != null ? Math.round(a.avgStake) : null,
+      decisionQualityPct: a.dq != null ? Math.round(a.dq) : null, avgStakePctOfPoints: a.avgStake != null ? Math.round(a.avgStake) : null,
       passRatePct: a.passRate != null ? Math.round(a.passRate) : null, bigMultiplierSharePct: a.longshot != null ? Math.round(a.longshot) : null,
-      stakeChangeAfterLossPct: a.afterLoss != null ? +a.afterLoss.toFixed(1) : null, roundsRaisedAfterLoss: a.chase || 0,
+      stakeChangeAfterLossPct: a.afterLoss != null ? +a.afterLoss.toFixed(1) : null, roundsRaisedStakeAfterLoss: a.chase || 0,
       followedClassFavouritePct: a.conformity != null ? Math.round(a.conformity) : null, medianSecondsToDecide: a.speed != null ? Math.round(a.speed) : null,
-      insuredWhenLikely: a.worthIns || 0, skippedWhenLikely: a.worthSkip || 0, insuredWhenUnlikely: a.cheapIns || 0,
-      avgConfidencePct: a.confAvg != null ? Math.round(a.confAvg) : null, realChancePct: a.expHit != null ? Math.round(a.expHit) : null,
-      luckVsDecisions: a.luck != null ? Math.round(a.luck) : null
+      protectedWhenCrisisLikely: a.worthIns || 0, unprotectedWhenCrisisLikely: a.worthSkip || 0, protectedWhenCrisisUnlikely: a.cheapIns || 0,
+      avgConfidencePct: a.confAvg != null ? Math.round(a.confAvg) : null, avgRealChanceOfPicksPct: a.expHit != null ? Math.round(a.expHit) : null
     },
-    keyRounds: { biggestStake: f.maxStake || null, raisedAfterLoss: f.chase || null, crisis: f.crisis || null, peak: f.peak || null, low: f.low || null }
+    meaning: {
+      decisionQualityPct: 'share of betting rounds where the choice had a better average result than passing',
+      avgStakePctOfPoints: 'average share of current points put at stake per round',
+      averageResultOfThisChoice: 'long-run average points of that choice (not what happened)',
+      protectedAgainstCrisis: 'crisis events (e.g. Audit Lock, Vault Breach) the player bought protection against in that round; protection is not a bet',
+      avgConfidencePct_vs_avgRealChanceOfPicksPct: 'how sure the player felt vs. the real chance that the picked option lands',
+      followedClassFavouritePct: 'share of rounds (that had a class favourite) where the player picked the same option'
+    },
+    keyRounds: {
+      biggestStake: f.maxStake ? { round: f.maxStake.r, pctOfPoints: f.maxStake.pct, pointsChange: f.maxStake.net } : null,
+      raisedStakeAfterLoss: f.chase ? { lossRound: f.chase.pr, nextRound: f.chase.r, lostPoints: f.chase.loss, stakePctFrom: f.chase.from, stakePctTo: f.chase.to } : null,
+      crisis: f.crisis ? { round: f.crisis.r, event: charName(f.crisis.c), wasProtected: f.crisis.insured, lostPoints: f.crisis.loss } : null
+    }
   };
   const astro = profile && profile.birthDate ? astroProfile(profile) : null;
   if (astro) {
@@ -108,8 +137,8 @@ async function requestNarrative(p) {
   if (!p.ledger || !p.ledger.length) return;
   AI_BUSY.add(p.uid);
   try {
-    const audience = H.settings.mode === 'workshop' ? 'adult' : 'student';
-    const payload = narrativePayload(p, p.ledger, H.settings.mode === 'workshop' ? p : null, audience, p.topic);
+    const audience = audOf(H.settings.mode);
+    const payload = narrativePayload(p, p.ledger, astroMode(H.settings.mode) ? p : null, audience, p.topic);
     const res = await aiCall({ type: 'narrative', idToken: window.__aiMock ? 'mock' : await NET.api.idToken(), room: NET.room, payload });
     if (res && res.ok && res.text) {
       const n = { text: String(res.text).slice(0, 8000), at: Date.now(), model: res.model || 'claude-haiku-5-5' };
