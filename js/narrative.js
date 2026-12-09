@@ -16,7 +16,7 @@ function narrativePayload(p, rows, profile, audience, topic) {
       return {
         round: r.round,
         outcome: !staked ? (r.net > 0 ? 'passed (no bet), points still went up' : r.net < 0 ? 'passed (no bet), points still went down' : 'passed (no bet)') : r.net > 0 ? 'won' : r.net < 0 ? 'lost' : 'even',
-        bets: Object.fromEntries(Object.entries(r.bets || {}).filter(([, v]) => v > 0).map(([c, v]) => [charName(c) + ' x' + CHARACTERS[c].leverage, v])),
+        bets: Object.fromEntries(Object.entries(r.bets || {}).filter(([, v]) => v > 0).map(([c, v]) => [charName(c) + ' (pays x' + CHARACTERS[c].leverage + ')', v])),
         protectedAgainstCrisis: Object.entries(r.insurance || {}).filter(([, v]) => v).map(([c]) => charName(c)),
         landedOn: charName(r.c), pointsChange: r.net, pointsBefore: r.capBefore, totalPointsAfter: worth(r),
         secondsToDecide: r.decideSec != null ? Math.round(r.decideSec) : null, confidencePct: r.conf != null ? r.conf : null,
@@ -35,7 +35,8 @@ function narrativePayload(p, rows, profile, audience, topic) {
         biggestDrop: worst && worst.net < 0 ? { round: worst.round, points: worst.net } : null,
         roundsWithCrisisProtection: rows.filter(r => Object.values(r.insurance || {}).some(Boolean)).map(r => r.round),
         roundsSaved: rows.filter(r => r.save > 0).map(r => r.round), roundsBorrowed: rows.filter(r => r.borrow > 0).map(r => r.round),
-        highest: f.peak ? { round: f.peak.r, totalPoints: f.peak.v } : null, lowest: f.low ? { round: f.low.r, totalPoints: f.low.v } : null
+        highest: f.peak ? (f.peak.v > START_CAPITAL ? { round: f.peak.r, totalPoints: f.peak.v } : { round: 'start', totalPoints: START_CAPITAL, note: 'never went above the starting points' }) : null,
+        lowest: f.low ? (f.low.v < START_CAPITAL ? { round: f.low.r, totalPoints: f.low.v } : { round: 'start', totalPoints: START_CAPITAL, note: 'never went below the starting points' }) : null
       };
     })(),
     measures: {

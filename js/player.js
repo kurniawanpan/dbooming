@@ -298,7 +298,7 @@ function joinHtml() {
             <div class="field"><label>${esc(t('birthDate'))} *</label><input id="j-bd" type="date"></div>
             <div class="field"><label>${esc(t('birthTime'))}</label><input id="j-bt" type="time"></div></div>
             <div class="field"><label>${esc(t('birthCity'))} *</label><input id="j-bc" maxlength="54" placeholder="Denpasar"></div>
-            ${adultWs ? `<div class="field"><label>${esc(t('email'))}</label><input id="j-email" type="email" maxlength="80"></div>` : `<div class="muted" style="font-size:12px;font-weight:700">${esc(LX('Data lahir hanya dipakai untuk profil refleksi BaZi/Astro di laporanmu, tidak dikirim ke AI.', 'Birth data is only used for the BaZi/Astro reflection profile in your report and is never sent to the AI.'))}</div>`}` : ''}
+            ${adultWs ? `<div class="field"><label>${esc(t('email'))}</label><input id="j-email" type="email" maxlength="80"></div>` : `<div class="muted" style="font-size:12px;font-weight:700">${esc(LX('Data lahir dipakai untuk profil refleksi BaZi/Astro di laporanmu. Tanggal, jam & kota lahir tidak dikirim ke AI.', 'Birth data is used for the BaZi/Astro reflection profile in your report. Your birth date, time and city are never sent to the AI.'))}</div>`}` : ''}
           ${P.config && P.config.ai ? aiConsentHtml('j-ai') : ''}
           <button class="btn btn-teal btn-block btn-xl" onclick="pJoin()">${esc(t('joinBtn'))}</button>`
         : `
