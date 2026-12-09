@@ -2,6 +2,9 @@
 'use strict';
 
 const rupiah = n => 'Rp' + Number(n).toLocaleString('id-ID');
+const emailKey = e => String(e || '').toLowerCase().replace(/\./g, ',');
+const ROLE_NAME = { coach: ['Coach', 'Coach'], partner: ['Partner', 'Partner'] };
+const roleName = r => (ROLE_NAME[r] || [r, r])[LANG === 'en' ? 1 : 0];
 const hostRef = uid => 'CR-' + String(uid || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase();
 
 function gateShell(inner) {
@@ -140,6 +143,20 @@ async function hostGate() {
     let rec = null;
     try { rec = await NET.api.get('hosts/' + u.uid); } catch (e) { rec = null; }
     if (rec && rec.status === 'active') return { admin: false };
+    // Free access granted by the MAIN HOST to this Google email (coach / partner): activate straight away
+    if (!rec || rec.status === 'pending') {
+      let fp = null;
+      try { fp = await NET.api.get('freePass/' + emailKey(u.email)); } catch (e) { fp = null; }
+      if (fp && fp.role) {
+        const data = { email: u.email, name: (rec && rec.name) || fp.name || u.name || u.email, status: 'active', role: fp.role, free: true, requestedAt: NET.api.serverNow() };
+        if (fp.org || (rec && rec.org)) data.org = String((rec && rec.org) || fp.org).slice(0, 80);
+        try {
+          await NET.api.set('hosts/' + u.uid, data);
+          toast(LX('Selamat datang, ' + data.name + '! Akses HOST gratis sudah aktif.', 'Welcome, ' + data.name + '! Your free HOST access is live.'), 'ok');
+          return { admin: false };
+        } catch (e) { console.warn('free pass', e); }
+      }
+    }
     if (rec && rec.status === 'pending') {
       const r = await screenPending(u, rec);
       if (r === 'active') return { admin: false };
@@ -151,7 +168,7 @@ async function hostGate() {
 }
 
 // ---------- MAIN HOST: activate new hosts with one click ----------
-let ADM = { tab: 'pending', hosts: {}, unsub: null };
+let ADM = { tab: 'pending', hosts: {}, passes: {}, unsub: null, unsubP: null };
 function adminOpen() {
   const prev = document.getElementById('admin-view'); if (prev) prev.remove();
   const el = document.createElement('div');
@@ -159,9 +176,11 @@ function adminOpen() {
   document.body.appendChild(el);
   if (ADM.unsub) ADM.unsub();
   ADM.unsub = NET.api.on('hosts', v => { ADM.hosts = v || {}; adminRender(); });
+  if (ADM.unsubP) ADM.unsubP();
+  ADM.unsubP = NET.api.on('freePass', v => { ADM.passes = v || {}; adminRender(); });
   adminRender();
 }
-function adminClose() { if (ADM.unsub) { ADM.unsub(); ADM.unsub = null; } const el = document.getElementById('admin-view'); if (el) el.remove(); }
+function adminClose() { if (ADM.unsubP) { ADM.unsubP(); ADM.unsubP = null; } if (ADM.unsub) { ADM.unsub(); ADM.unsub = null; } const el = document.getElementById('admin-view'); if (el) el.remove(); }
 function adminTab(tab) { ADM.tab = tab; adminRender(); }
 async function adminSet(uid, status) {
   const h = ADM.hosts[uid]; if (!h) return;
@@ -174,12 +193,40 @@ async function adminSet(uid, status) {
     sfx.lock(); toast(status === 'active' ? LX('Diaktifkan: ', 'Activated: ') + h.email : LX('Dinonaktifkan: ', 'Deactivated: ') + h.email, 'ok');
   } catch (e) { toast(e.code || e.message, 'bad'); }
 }
+async function adminAddPass() {
+  const v = id => (document.getElementById(id).value || '').trim();
+  const email = v('fp-email').toLowerCase(), name = v('fp-name'), role = v('fp-role') || 'coach';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !name) { toast(LX('Isi email Google dan nama', 'Enter a Google email and a name'), 'bad'); return; }
+  try {
+    await NET.api.set('freePass/' + emailKey(email), { email, name: name.slice(0, 60), role, addedAt: NET.api.serverNow(), addedBy: (NET.api.user() || {}).email || '' });
+    sfx.lock(); toast(LX('Akses gratis diberikan ke ', 'Free access granted to ') + email, 'ok');
+  } catch (e) { toast(e.code || e.message, 'bad'); }
+}
+async function adminRemovePass(key) {
+  const p = ADM.passes[key]; if (!p) return;
+  if (!confirm(LX('Cabut undangan akses gratis untuk ' + p.email + '? (Host yang sudah aktif tetap aktif — nonaktifkan di tab Aktif bila perlu.)', 'Withdraw the free-access invite for ' + p.email + '? (An already active host stays active — deactivate it in the Active tab if needed.)'))) return;
+  try { await NET.api.remove('freePass/' + key); toast(LX('Undangan dicabut', 'Invite withdrawn'), 'ok'); } catch (e) { toast(e.code || e.message, 'bad'); }
+}
 function adminRender() {
   const el = document.getElementById('admin-view'); if (!el) return;
   const all = Object.entries(ADM.hosts).map(([uid, h]) => ({ uid, ...h })).sort((a, b) => (b.requestedAt || 0) - (a.requestedAt || 0));
   const pend = all.filter(h => h.status === 'pending'), act = all.filter(h => h.status === 'active'), off = all.filter(h => h.status !== 'pending' && h.status !== 'active');
-  const list = { pending: pend, active: act, other: off }[ADM.tab];
+  const paid = act.filter(h => !h.free), passes = Object.entries(ADM.passes || {}).map(([key, p]) => ({ key, ...p }));
+  const usedBy = em => all.find(h => String(h.email || '').toLowerCase() === em);
+  const list = { pending: pend, active: act, other: off, free: [] }[ADM.tab] || [];
   const d = ms => ms ? new Date(ms).toLocaleString(LANG === 'en' ? 'en-GB' : 'id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  const hostsList = `<div class="admin-list">${list.length ? list.map(h => `
+      <div class="adm-row ${h.status}">
+        <div class="adm-main">
+          <div class="adm-name">${esc(h.name || '—')}${h.role ? ` <span class="role-badge">${esc(roleName(h.role))}</span>` : ''}${h.free ? ` <span class="role-badge free">${LX('Gratis', 'Free')}</span>` : ''} <span class="muted">${h.org ? '• ' + esc(h.org) : ''}</span></div>
+          <div class="adm-sub">📧 ${esc(h.email || '')}${h.wa ? ` • 📱 <a href="https://wa.me/${esc(String(h.wa).replace(/\D/g, '').replace(/^0/, '62'))}" target="_blank" rel="noopener">${esc(h.wa)}</a>` : ''}</div>
+          ${h.free ? '' : `<div class="adm-sub">💸 ${LX('Pengirim', 'Sender')}: <b>${esc(h.payer || '—')}</b> • ${esc(h.paidOn || '')} • Ref <b class="mono">${esc(h.ref || '')}</b></div>`}
+          <div class="adm-sub muted">${LX('Diminta', 'Requested')} ${d(h.requestedAt)}${h.activatedAt ? ' • ' + LX('Aktif sejak', 'Active since') + ' ' + d(h.activatedAt) : ''}</div>
+        </div>
+        <div class="adm-act">${h.status === 'active'
+          ? `<button class="btn btn-ghost" onclick="adminSet('${esc(h.uid)}', 'disabled')">⛔ ${LX('Nonaktifkan', 'Deactivate')}</button>`
+          : `<button class="btn btn-primary" onclick="adminSet('${esc(h.uid)}', 'active')">✅ ${LX('Aktifkan', 'Activate')}</button>`}</div>
+      </div>`).join('') : `<div class="empty-state"><div style="font-size:34px">🗂</div><div style="font-weight:800;margin-top:6px">${LX('Belum ada data', 'Nothing here yet')}</div></div>`}</div>`;
   el.innerHTML = `<div class="admin-in">
     <div class="admin-head">
       <div><div class="card-title" style="font-size:26px">👑 MAIN HOST</div><div class="muted" style="font-weight:700">${LX('Aktivasi host berbayar', 'Paid host activation')} • ${esc((NET.api.user() || {}).email || '')}</div></div>
@@ -188,25 +235,31 @@ function adminRender() {
     <div class="admin-stats">
       <div><b>${pend.length}</b><span>${LX('Menunggu', 'Pending')}</span></div>
       <div><b>${act.length}</b><span>${LX('Host aktif', 'Active hosts')}</span></div>
-      <div><b>${rupiah(act.length * HOST_PRICE)}</b><span>${LX('Total diterima', 'Total received')}</span></div>
+      <div><b>${rupiah(paid.length * HOST_PRICE)}</b><span>${LX('Total diterima', 'Total received')}${act.length > paid.length ? ' (' + (act.length - paid.length) + ' ' + LX('gratis', 'free') + ')' : ''}</span></div>
     </div>
     <div class="seg admin-tabs">
       <button class="${ADM.tab === 'pending' ? 'on' : ''}" onclick="adminTab('pending')">${LX('Menunggu', 'Pending')} (${pend.length})</button>
       <button class="${ADM.tab === 'active' ? 'on' : ''}" onclick="adminTab('active')">${LX('Aktif', 'Active')} (${act.length})</button>
       <button class="${ADM.tab === 'other' ? 'on' : ''}" onclick="adminTab('other')">${LX('Nonaktif', 'Disabled')} (${off.length})</button>
+      <button class="${ADM.tab === 'free' ? 'on' : ''}" onclick="adminTab('free')">🎟 ${LX('Akses gratis', 'Free access')} (${passes.length})</button>
     </div>
-    <div class="admin-list">${list.length ? list.map(h => `
-      <div class="adm-row ${h.status}">
-        <div class="adm-main">
-          <div class="adm-name">${esc(h.name || '—')} <span class="muted">• ${esc(h.org || '')}</span></div>
-          <div class="adm-sub">📧 ${esc(h.email || '')}${h.wa ? ` • 📱 <a href="https://wa.me/${esc(String(h.wa).replace(/\D/g, '').replace(/^0/, '62'))}" target="_blank" rel="noopener">${esc(h.wa)}</a>` : ''}</div>
-          <div class="adm-sub">💸 ${LX('Pengirim', 'Sender')}: <b>${esc(h.payer || '—')}</b> • ${esc(h.paidOn || '')} • Ref <b class="mono">${esc(h.ref || '')}</b></div>
-          <div class="adm-sub muted">${LX('Diminta', 'Requested')} ${d(h.requestedAt)}${h.activatedAt ? ' • ' + LX('Aktif sejak', 'Active since') + ' ' + d(h.activatedAt) : ''}</div>
-        </div>
-        <div class="adm-act">${h.status === 'active'
-          ? `<button class="btn btn-ghost" onclick="adminSet('${esc(h.uid)}', 'disabled')">⛔ ${LX('Nonaktifkan', 'Deactivate')}</button>`
-          : `<button class="btn btn-primary" onclick="adminSet('${esc(h.uid)}', 'active')">✅ ${LX('Aktifkan', 'Activate')}</button>`}</div>
-      </div>`).join('') : `<div class="empty-state"><div style="font-size:34px">🗂</div><div style="font-weight:800;margin-top:6px">${LX('Belum ada data', 'Nothing here yet')}</div></div>`}</div>
+    ${ADM.tab === 'free' ? `<div class="gate-card left" style="max-width:none;margin-bottom:12px">
+      <div class="card-title" style="font-size:18px">🎟 ${LX('Beri akses HOST gratis', 'Give free HOST access')}</div>
+      <p class="muted" style="margin:4px 0 10px">${LX('Untuk coach atau partner. Begitu orang ini masuk dengan akun Google di bawah, akses HOST-nya langsung aktif tanpa bayar. Kuota AI sama seperti host biasa.', 'For coaches or partners. As soon as this person signs in with the Google account below, their HOST access goes live without payment. AI quota is the same as a regular host.')}</p>
+      <div style="display:grid;grid-template-columns:2fr 1.4fr 1fr auto;gap:10px;align-items:end">
+        <div class="field"><label>${LX('Email Google', 'Google email')}</label><input id="fp-email" type="email" maxlength="80" placeholder="nama@gmail.com"></div>
+        <div class="field"><label>${LX('Nama', 'Name')}</label><input id="fp-name" maxlength="60" placeholder="Coach …"></div>
+        <div class="field"><label>${LX('Peran', 'Role')}</label><select id="fp-role"><option value="coach">Coach</option><option value="partner">Partner</option></select></div>
+        <button class="btn btn-primary" onclick="adminAddPass()">${LX('Beri akses', 'Grant')}</button>
+      </div></div>
+      <div class="admin-list">${passes.length ? passes.map(p => { const h = usedBy(String(p.email || '').toLowerCase()); return `
+        <div class="adm-row ${h && h.status === 'active' ? 'active' : ''}">
+          <div class="adm-main"><div class="adm-name">${esc(p.name)} <span class="role-badge">${esc(roleName(p.role))}</span></div>
+            <div class="adm-sub">📧 ${esc(p.email || '')}</div>
+            <div class="adm-sub muted">${h ? (h.status === 'active' ? '✅ ' + LX('Sudah masuk & aktif', 'Signed in & active') : '⏸ ' + LX('Status host: ', 'Host status: ') + esc(h.status)) : '⏳ ' + LX('Belum pernah masuk', 'Not signed in yet')} • ${LX('Diberikan', 'Granted')} ${d(p.addedAt)}</div></div>
+          <div class="adm-act"><button class="btn btn-ghost" onclick="adminRemovePass('${esc(p.key)}')">✕ ${LX('Cabut undangan', 'Withdraw invite')}</button></div>
+        </div>`; }).join('') : `<div class="empty-state"><div style="font-size:34px">🎟</div><div style="font-weight:800;margin-top:6px">${LX('Belum ada akses gratis', 'No free access yet')}</div></div>`}</div>` : ''}
+    ${ADM.tab === 'free' ? '' : hostsList}
     <div class="muted" style="font-size:12px;margin-top:10px">${LX('Cocokkan nama pengirim, tanggal, dan berita transfer dengan mutasi BCA sebelum menekan Aktifkan.', 'Match the sender name, date and transfer note against your BCA statement before pressing Activate.')}</div>
   </div>`;
 }

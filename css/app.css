@@ -939,3 +939,8 @@ html[data-mode="player"] body { padding-left: env(safe-area-inset-left); padding
 .ai-consent input { width: 22px; height: 22px; flex: none; margin-top: 1px; accent-color: var(--teal); }
 .ai-consent small { display: block; font-weight: 700; color: var(--muted); font-size: 12px; margin-top: 3px; }
 @media print { .nar-card { background: #faf7ff !important; border-color: #b9a2e8 !important; color: #111; } .nar-h { color: #7a4f00; } }
+
+/* v13 — free access (coach / partner) */
+.role-badge { display: inline-block; font: 800 11px var(--font-body); letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: rgba(76,195,255,.14); color: var(--sky); border: 1px solid rgba(76,195,255,.4); vertical-align: middle; }
+.role-badge.free { background: rgba(45,212,160,.14); color: var(--teal); border-color: rgba(45,212,160,.4); }
+.admin-view select { width: 100%; }
