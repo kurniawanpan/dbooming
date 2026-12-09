@@ -30,12 +30,36 @@ const CITY_TZ = {
   9: ['jayapura', 'ambon', 'sorong', 'manokwari', 'merauke', 'timika', 'ternate', 'tual', 'biak', 'nabire', 'wamena', 'fakfak', 'tokyo', 'seoul'],
   7: ['jakarta', 'bandung', 'surabaya', 'semarang', 'yogyakarta', 'jogja', 'medan', 'palembang', 'pekanbaru', 'padang', 'bangkok', 'pontianak', 'malang', 'solo', 'kediri', 'madiun', 'blitar', 'jember', 'banyuwangi', 'probolinggo', 'pasuruan', 'sidoarjo', 'mojokerto', 'gresik', 'tulungagung', 'cirebon', 'tegal', 'purwokerto', 'magelang', 'bogor', 'bekasi', 'tangerang', 'depok', 'serang', 'lampung', 'jambi', 'bengkulu', 'aceh', 'batam']
 };
-function cityOffset(city) {
+// A few cities outside Indonesia (standard offset + daylight-saving rule)
+const CITY_TZ_INTL = [
+  ['los angeles', -8, 'us'], ['san francisco', -8, 'us'], ['san diego', -8, 'us'], ['san jose', -8, 'us'], ['seattle', -8, 'us'], ['las vegas', -8, 'us'], ['california', -8, 'us'],
+  ['denver', -7, 'us'], ['chicago', -6, 'us'], ['houston', -6, 'us'], ['dallas', -6, 'us'], ['new york', -5, 'us'], ['boston', -5, 'us'], ['washington', -5, 'us'], ['miami', -5, 'us'],
+  ['vancouver', -8, 'us'], ['toronto', -5, 'us'], ['london', 0, 'eu'], ['amsterdam', 1, 'eu'], ['paris', 1, 'eu'], ['berlin', 1, 'eu'], ['frankfurt', 1, 'eu'], ['zurich', 1, 'eu'],
+  ['sydney', 10, 'au'], ['melbourne', 10, 'au'], ['brisbane', 10, ''], ['auckland', 12, 'nz'], ['dubai', 4, ''], ['kuala lumpur', 8, ''], ['hong kong', 8, ''], ['taipei', 8, ''],
+  ['beijing', 8, ''], ['shanghai', 8, ''], ['manila', 8, ''], ['perth', 8, ''], ['bangkok', 7, ''], ['ho chi minh', 7, ''], ['hanoi', 7, '']
+];
+function nthSunday(y, m, n) { // n-th Sunday of month m (0-based); n = -1 → last
+  if (n > 0) { const d = new Date(Date.UTC(y, m, 1)); return 1 + ((7 - d.getUTCDay()) % 7) + 7 * (n - 1); }
+  const d = new Date(Date.UTC(y, m + 1, 0)); return d.getUTCDate() - d.getUTCDay();
+}
+function dstOn(rule, dateStr) {
+  if (!rule || !dateStr) return false;
+  const [y, m, d] = dateStr.split('-').map(Number), md = (m - 1) * 100 + d;
+  const at = (mo, n) => mo * 100 + nthSunday(y, mo, n);
+  if (rule === 'us') return y >= 2007 ? md >= at(2, 2) && md < at(10, 1) : md >= at(3, 1) && md < at(9, -1);
+  if (rule === 'eu') return md >= at(2, -1) && md < at(9, -1);
+  if (rule === 'au') return md >= at(9, 1) || md < at(3, 1);
+  if (rule === 'nz') return md >= at(8, -1) || md < at(3, 1);
+  return false;
+}
+function cityOffset(city, dateStr) {
   const c = String(city || '').toLowerCase();
+  const intl = CITY_TZ_INTL.find(([k]) => c.includes(k));
+  if (intl && !/indonesia/.test(c)) return { off: intl[1] + (dstOn(intl[2], dateStr) ? 1 : 0), known: true };
   for (const off of [8, 9, 7]) if (CITY_TZ[off].some(k => c.includes(k))) return { off, known: true };
   return { off: 7, known: false };
 }
-const tzLabel = off => ({ 7: 'WIB (UTC+7)', 8: 'WITA (UTC+8)', 9: 'WIT (UTC+9)' }[off] || `UTC+${off}`);
+const tzLabel = off => ({ 7: 'WIB (UTC+7)', 8: 'WITA (UTC+8)', 9: 'WIT (UTC+9)' }[off] || `UTC${off < 0 ? '−' + (-off) : '+' + off}`);
 
 // birthCity may carry the optional birth time as "Kota|HH:MM" (keeps old Firebase rules valid)
 function splitCityTime(s) {
@@ -190,7 +214,10 @@ const CITY_LL = {
   balikpapan: [-1.24, 116.85], samarinda: [-0.5, 117.15], banjarmasin: [-3.32, 114.59], jakarta: [-6.2, 106.82], bandung: [-6.91, 107.61], surabaya: [-7.25, 112.75], semarang: [-6.97, 110.42],
   yogyakarta: [-7.8, 110.36], jogja: [-7.8, 110.36], malang: [-7.98, 112.63], solo: [-7.57, 110.82], kediri: [-7.82, 112.01], madiun: [-7.63, 111.52], blitar: [-8.1, 112.17], jember: [-8.17, 113.7], sidoarjo: [-7.45, 112.72], bogor: [-6.6, 106.8], bekasi: [-6.24, 106.99], tangerang: [-6.18, 106.63], depok: [-6.4, 106.82], batam: [1.05, 104.03], medan: [3.6, 98.67], palembang: [-2.98, 104.75], pekanbaru: [0.51, 101.45], padang: [-0.95, 100.35],
   pontianak: [-0.03, 109.33], jayapura: [-2.53, 140.72], ambon: [-3.7, 128.18], sorong: [-0.88, 131.25], ternate: [0.79, 127.38], singapore: [1.35, 103.82], singapura: [1.35, 103.82],
-  'kuala lumpur': [3.14, 101.69], bangkok: [13.76, 100.5], manila: [14.6, 120.98], 'hong kong': [22.32, 114.17], taipei: [25.03, 121.57], beijing: [39.9, 116.4], shanghai: [31.23, 121.47], tokyo: [35.68, 139.69], seoul: [37.57, 126.98], perth: [-31.95, 115.86]
+  'kuala lumpur': [3.14, 101.69], bangkok: [13.76, 100.5], manila: [14.6, 120.98], 'hong kong': [22.32, 114.17], taipei: [25.03, 121.57], beijing: [39.9, 116.4], shanghai: [31.23, 121.47], tokyo: [35.68, 139.69], seoul: [37.57, 126.98], perth: [-31.95, 115.86],
+  'los angeles': [34.05, -118.24], 'san francisco': [37.77, -122.42], 'san diego': [32.72, -117.16], 'new york': [40.71, -74.01], chicago: [41.88, -87.63], seattle: [47.61, -122.33],
+  vancouver: [49.28, -123.12], toronto: [43.65, -79.38], london: [51.51, -0.13], amsterdam: [52.37, 4.9], paris: [48.86, 2.35], berlin: [52.52, 13.4], sydney: [-33.87, 151.21],
+  melbourne: [-37.81, 144.96], brisbane: [-27.47, 153.03], auckland: [-36.85, 174.76], dubai: [25.2, 55.27]
 };
 function cityLatLon(city) {
   const c = String(city || '').toLowerCase();
@@ -219,7 +246,7 @@ function westDeep(dateStr, timeStr, offset, city) {
 function astroProfile(p) {
   if (!p.birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(p.birthDate)) return null;
   const { city, time } = splitCityTime(p.birthCity);
-  const tz = cityOffset(city);
+  const tz = cityOffset(city, p.birthDate);
   try {
     const bazi = computeBazi(p.birthDate, time, tz.off);
     const west = computeWestern(p.birthDate, time, tz.off);

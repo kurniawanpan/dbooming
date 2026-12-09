@@ -186,7 +186,7 @@ const Music = (() => {
   return {
     setRole(r) { role = r; },
     play: start,
-    setIntensity(v) { intensity = Math.max(0, Math.min(1, v)); const a = fileMood === 'tension' && FILES.tension; if (a) a.playbackRate = 1 + intensity * 0.06; },
+    setIntensity(v) { intensity = Math.max(0, Math.min(1, Number(v) || 0)); const a = fileMood === 'tension' && FILES.tension; if (a) a.playbackRate = 1 + intensity * 0.06; },
     toggle() { enabled = !enabled; try { localStorage.setItem('dbooming_music', enabled ? 'on' : 'off'); } catch (e) {} if (enabled) { const w = wanted; mood = null; fileMood = null; start(w); } else { stopNow(); stopFiles(null); } return enabled; },
     get enabled() { return enabled; }
   };
