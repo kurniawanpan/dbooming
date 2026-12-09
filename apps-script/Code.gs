@@ -114,15 +114,19 @@ function narrative_(who, d) {
   if (data.length > 24000) return out_({ ok: false, error: 'payload too large' });
   var lang = d.payload && d.payload.lang === 'en' ? 'en' : 'id';
   var adult = d.payload && d.payload.audience === 'adult';
-  var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-    payload: JSON.stringify({ model: AI_MODEL, max_tokens: 1400, system: aiSystem_(lang, adult), messages: [{ role: 'user', content: 'DATA (JSON):\n' + data }] })
-  });
+  var call = function (body) {
+    return UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, payload: JSON.stringify(body)
+    });
+  };
+  var body = { model: AI_MODEL, max_tokens: 3000, thinking: { type: 'disabled' }, system: aiSystem_(lang, adult), messages: [{ role: 'user', content: 'DATA (JSON):\n' + data }] };
+  var res = call(body);
+  if (res.getResponseCode() === 400 && /thinking/i.test(res.getContentText())) { delete body.thinking; body.max_tokens = 8000; res = call(body); }
   if (res.getResponseCode() !== 200) return out_({ ok: false, error: 'ai ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200) });
   var j = JSON.parse(res.getContentText());
   var text = (j.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('\n').trim();
-  if (!text) return out_({ ok: false, error: 'empty answer' });
+  if (!text) return out_({ ok: false, error: 'empty answer (' + j.stop_reason + ')' });
   var lock = LockService.getScriptLock();
   lock.waitLock(5000);
   used = Number(props.getProperty(usedK) || 0) + 1;
