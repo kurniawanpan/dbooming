@@ -15,23 +15,26 @@
   <!-- Decide host/player mode BEFORE first paint, so the join link never flashes the host screen -->
   <script>
     document.documentElement.dataset.mode = /[?&](join=1|play=)/.test(location.search) ? 'player' : 'host';
+    // Referral links (?ref=CR-XXXXXX) are remembered until the visitor registers as a HOST
+    (function () { var m = location.search.match(/[?&]ref=([A-Za-z0-9-]{4,12})/); if (m) { try { localStorage.setItem('cr_ref', m[1].toUpperCase()); } catch (e) {} } })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=22">
+  <link rel="stylesheet" href="css/app.css?v=23">
   <link rel="preload" href="assets/board.webp" as="image">
   <link rel="preload" href="assets/techwings.webp" as="image">
 </head>
 <body>
   <!-- TECHWINGS intro splash: logo first, then what the game is (so nobody mistakes it for gambling), then PLAY -->
   <div id="splash" class="splash">
+    <div class="sp-logo-wrap">
+      <div class="sp-halo"></div>
+      <img class="sp-logo" src="assets/techwings.webp" alt="TECHWINGS">
+      <div class="sp-shine"></div>
+    </div>
+    <div class="sp-lang" id="sp-lang"></div>
     <div class="sp-stage">
-      <div class="sp-logo-wrap">
-        <div class="sp-halo"></div>
-        <img class="sp-logo" src="assets/techwings.webp" alt="TECHWINGS">
-        <div class="sp-shine"></div>
-      </div>
       <div class="sp-info" id="sp-info"></div>
     </div>
   </div>
@@ -42,7 +45,7 @@
           lead: 'Simulasi edukatif tentang <b>keuangan, pengambilan keputusan, dan risiko</b>.',
           b1: 'Peluang & nilai harapan', b2: 'Manajemen risiko & asuransi', b3: 'Emosi & bias saat memutuskan',
           play: 'PLAY GAME NOW', reg: 'REGISTER AS HOST',
-          regNote: 'Guru, trainer, atau coach? Daftar sekali sebagai HOST, pakai seterusnya — laporan analisa setiap pemain dikirim ke email Anda.',
+          regNote: 'Guru, trainer, atau coach? Daftar sekali sebagai HOST (<b>Rp250.000</b>, berlaku seterusnya) — laporan analisa setiap pemain dikirim ke email Anda. Punya kode referal? Hemat <b>Rp55.000</b>.',
           more: 'Kenapa game ini penting?',
           k1: 'INTUISI',
           h1: 'Orang-orang yang sangat sukses punya satu kesamaan: <span>intuisi yang terlatih</span>.',
@@ -84,7 +87,7 @@
           lead: 'An educational simulation of <b>finance, decision-making and risk</b>.',
           b1: 'Probability & expected value', b2: 'Risk management & insurance', b3: 'Emotions & bias in decisions',
           play: 'PLAY GAME NOW', reg: 'REGISTER AS HOST',
-          regNote: 'A teacher, trainer or coach? Register once as a HOST and keep it for life — every player\'s analysis report is sent to your email.',
+          regNote: 'A teacher, trainer or coach? Register once as a HOST (<b>Rp250,000</b>, lifetime access) — every player\'s analysis report is sent to your email. Got a referral code? Save <b>Rp55,000</b>.',
           more: 'Why does this game matter?',
           k1: 'INTUITION',
           h1: 'The most successful people share one thing: <span>trained intuition</span>.',
@@ -127,6 +130,7 @@
       var isPlayer = document.documentElement.dataset.mode === 'player';
       var sp = document.getElementById('splash');
       var info = document.getElementById('sp-info');
+      var langBox = document.getElementById('sp-lang');
       function ctas(T) {
         return '<div class="sp-cta">' +
           '<button class="sp-play" data-go="play">▶ ' + T.play + '</button>' +
@@ -135,14 +139,16 @@
       }
       function render() {
         var T = COPY[lang];
+        langBox.innerHTML = '<span class="gl">🌐</span><button data-l="id" class="' + (lang === 'id' ? 'on' : '') + '" aria-label="Bahasa Indonesia">ID</button><button data-l="en" class="' + (lang === 'en' ? 'on' : '') + '" aria-label="English">EN</button>';
         info.innerHTML =
-          '<div class="sp-lang"><button data-l="id" class="' + (lang === 'id' ? 'on' : '') + '">ID</button><button data-l="en" class="' + (lang === 'en' ? 'on' : '') + '">EN</button></div>' +
+          '<div class="sp-hero">' +
           '<img class="sp-game" src="assets/logo.webp" alt="CASHINO ROYALE">' +
           '<p class="sp-lead">' + T.lead + '</p>' +
           '<div class="sp-pills"><span>🎯 ' + T.b1 + '</span><span>🛡 ' + T.b2 + '</span><span>🧠 ' + T.b3 + '</span></div>' +
           ctas(T) +
           (isPlayer ? '' : '<p class="sp-cta-note">' + T.regNote + '</p>') +
           '<button class="sp-more" data-scroll="1">' + T.more + ' <span>⌄</span></button>' +
+          '</div>' +
 
           '<section class="sp-sec" id="sp-first"><div class="sp-kicker">' + T.k1 + '</div><h2>' + T.h1 + '</h2><p>' + T.p1 + '</p>' +
           '<div class="sp-four">' + T.f.map(function (x) { return '<div><i>' + x[0] + '</i><h4>' + x[1] + '</h4><p>' + x[2] + '</p></div>'; }).join('') + '</div>' +
@@ -161,10 +167,10 @@
           '<div class="sp-safe"><b>🚫🎰 ' + T.safeT + '</b><p>' + T.note + '</p></div></section>' +
 
           '<section class="sp-final"><h2>' + T.ready + '</h2>' + ctas(T) + '</section>' +
-          '<div class="sp-by">' + T.by + '</div>';
+          '<div class="sp-foot"><div class="sp-by">' + T.by + '</div><img class="sp-tw" src="assets/techwings.webp" alt="TECHWINGS"></div>';
       }
       render();
-      setTimeout(function () { sp.classList.add('show-info'); }, 3000);
+      setTimeout(function () { sp.classList.add('show-info'); }, 3200);   // TECHWINGS logo fades out, landing fades in
       var whisper = new Audio('assets/audio/techwings.mp3');
       whisper.preload = 'auto';
       var going = false;
@@ -173,18 +179,19 @@
         window.splashChoice = choice;              // 'play' → HOST/JOIN chooser, 'register' → straight to HOST sign-up
         whisper.volume = 1;
         whisper.play().catch(function () {});
-        try { sp.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { sp.scrollTop = 0; }
         sp.classList.add('replay');
         if (isPlayer && window.enterFullscreen && matchMedia('(pointer: coarse)').matches) { try { enterFullscreen(); } catch (e) {} }
         setTimeout(function () { sp.classList.add('out'); }, 1700);
         setTimeout(function () { sp.remove(); window.dispatchEvent(new Event('splashdone')); }, 2500);
       }
-      info.addEventListener('click', function (e) {
+      function onClick(e) {
         var b = e.target.closest('button'); if (!b) return;
         if (b.dataset.go) go(b.dataset.go);
         else if (b.dataset.l) { lang = b.dataset.l; if (window.setLang) setLang(lang); else { try { localStorage.setItem('dbooming_lang', lang); } catch (er) {} } render(); }
         else if (b.dataset.scroll) { var t = document.getElementById('sp-first'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-      });
+      }
+      info.addEventListener('click', onClick);
+      langBox.addEventListener('click', onClick);
       window.splashActive = function () { return document.body.contains(sp); };
     })();
   </script>
@@ -195,23 +202,23 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="assets/firebase-bundle.js"></script>
   <script src="firebase-config.js"></script>
-  <script src="js/data.js?v=22"></script>
-  <script src="js/net.js?v=22"></script>
-  <script src="js/board.js?v=22"></script>
-  <script src="js/engine.js?v=22"></script>
-  <script src="js/extras.js?v=22"></script>
-  <script src="js/chooser.js?v=22"></script>
+  <script src="js/data.js?v=23"></script>
+  <script src="js/net.js?v=23"></script>
+  <script src="js/board.js?v=23"></script>
+  <script src="js/engine.js?v=23"></script>
+  <script src="js/extras.js?v=23"></script>
+  <script src="js/chooser.js?v=23"></script>
   <script src="assets/astronomy.min.js"></script>
-  <script src="js/astro.js?v=22"></script>
-  <script src="js/analysis.js?v=22"></script>
-  <script src="js/report.js?v=22"></script>
-  <script src="js/story.js?v=22"></script>
-  <script src="js/narrative.js?v=22"></script>
-  <script src="js/dice.js?v=22"></script>
-  <script src="js/music.js?v=22"></script>
-  <script src="js/host.js?v=22"></script>
-  <script src="js/hostgate.js?v=22"></script>
-  <script src="js/player.js?v=22"></script>
+  <script src="js/astro.js?v=23"></script>
+  <script src="js/analysis.js?v=23"></script>
+  <script src="js/report.js?v=23"></script>
+  <script src="js/story.js?v=23"></script>
+  <script src="js/narrative.js?v=23"></script>
+  <script src="js/dice.js?v=23"></script>
+  <script src="js/music.js?v=23"></script>
+  <script src="js/host.js?v=23"></script>
+  <script src="js/hostgate.js?v=23"></script>
+  <script src="js/player.js?v=23"></script>
   <script>
     (async function main() {
       const isPlayer = document.documentElement.dataset.mode === 'player';

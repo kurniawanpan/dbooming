@@ -554,6 +554,7 @@ function accountPills() {
   const u = NET.api && NET.api.user ? NET.api.user() : null;
   if (!u || u.anon) return '';
   return `<span class="pill acct" title="${esc(u.email)}">👤 ${esc(u.email)}</span>` +
+    (NET.mode === 'firebase' ? `<button class="icon-btn ref-btn" onclick="openReferral()" title="${esc(LX('Ajak host lain', 'Invite a host'))}">🤝 ${LX('Ajak host', 'Invite')}</button>` : '') +
     (isMainHost() ? `<button class="icon-btn" onclick="adminOpen()" title="MAIN HOST">👑</button>` : '') +
     (['LOBBY', 'ENDED'].includes(H.phase) ? `<button class="icon-btn" onclick="gateSignOut()" title="${esc(LX('Keluar', 'Sign out'))}">⎋</button>` : '');
 }

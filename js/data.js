@@ -26,7 +26,11 @@ const DICE_WAYS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 5, 9: 4, 10: 3, 11: 2
 const START_CAPITAL = 1000;
 // Paid HOST access. The MAIN HOST is whoever is listed under admins/{uid} in the database (set once in the
 // Firebase console) — no address is hard-coded here. NET.isAdmin is filled in by hostGate().
-const HOST_PRICE = 100000;
+const HOST_PRICE = 250000;      // one-time HOST access fee
+const REF_DISCOUNT = 55000;     // discount when a new host registers with another host's referral code
+const LEGACY_PRICE = 100000;    // what hosts paid before the Dec 2026 price change (records without a price)
+const OWNER_WA = '6287858779713'; // MAIN HOST WhatsApp — new hosts send their transfer proof here
+const REF_BONUS = 50;           // extra AI-quota players for the referrer each time a referred host is activated
 const HOST_BANK = { bank: 'BCA', number: '6710073706', name: 'Kurniawan Prayitno' };
 const isMainHost = () => Boolean(NET.isAdmin);
 

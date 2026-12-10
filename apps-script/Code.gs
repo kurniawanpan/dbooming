@@ -6,7 +6,7 @@
  *  type 'narrative': AI analysis story for one consenting player (Claude Haiku) — counted against the host's quota
  *
  * AI setup (once): Project Settings ▸ Script properties ▸ add ANTHROPIC_KEY = your Anthropic API key.
- * Quota: AI_LIMIT_DEFAULT players per host for life; override one host with property AI_LIMIT_<uid>.
+ * Quota: AI_LIMIT_DEFAULT players per host for life (+ hosts/{uid}/aiBonus from referrals); override one host with property AI_LIMIT_<uid>.
  *
  * Every request carries the host's Firebase ID token. Google's Identity Toolkit verifies it, then the
  * script reads hosts/{uid} as the project owner; recipients never come from the request body.
@@ -93,7 +93,7 @@ function register_(who, d) {
   var link = String(d.adminUrl || '').indexOf('https://') === 0 ? d.adminUrl : '';
   var html = '<div style="font-family:Arial,sans-serif"><h3>CASHINO ROYALE — host baru menunggu aktivasi</h3>' +
     '<p><b>' + esc_(r.name) + '</b> (' + esc_(r.org || '') + ')<br>📧 ' + esc_(who.email) + (r.wa ? '<br>📱 ' + esc_(r.wa) : '') + '</p>' +
-    '<p>💸 Pengirim: <b>' + esc_(r.payer) + '</b> • ' + esc_(r.paidOn) + ' • Berita: <b>' + esc_(r.ref) + '</b></p>' +
+    '<p>💸 Jumlah: <b>Rp' + Number(r.price || 100000).toLocaleString('id-ID') + '</b> • Pengirim: <b>' + esc_(r.payer) + '</b> • ' + esc_(r.paidOn) + ' • Berita: <b>' + esc_(r.ref) + '</b>' + (r.referral ? '<br>🎟 Kode referal: <b>' + esc_(r.referral) + '</b>' : '') + '</p>' +
     (link ? '<p><a href="' + esc_(link) + '" style="background:#d6ae54;color:#241500;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold">Buka halaman MAIN HOST</a></p>' : '') +
     '<p style="color:#777;font-size:12px">Cocokkan dengan mutasi rekening sebelum menekan Aktifkan.</p></div>';
   MailApp.sendEmail({ to: owner, subject: 'CASHINO ROYALE — host baru: ' + r.name, htmlBody: html, name: 'CASHINO ROYALE' });
@@ -105,7 +105,8 @@ function narrative_(who, d) {
   var props = PropertiesService.getScriptProperties();
   var key = props.getProperty('ANTHROPIC_KEY');
   var usedK = 'AI_USED_' + who.uid;
-  var limit = Number(props.getProperty('AI_LIMIT_' + who.uid) || AI_LIMIT_DEFAULT);
+  // base quota (or a per-host override) + referral bonus: +50 per referred host that was activated
+  var limit = Number(props.getProperty('AI_LIMIT_' + who.uid) || AI_LIMIT_DEFAULT) + (Number(who.rec && who.rec.aiBonus) || 0);
   var used = Number(props.getProperty(usedK) || 0);
   if (d.check) return out_({ ok: Boolean(key), error: key ? null : 'no api key', used: used, limit: limit, admin: who.admin });
   if (!key) return out_({ ok: false, error: 'no api key' });
