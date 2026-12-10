@@ -55,7 +55,6 @@ const evPerPoint = (p, lev, q = 0) => p * lev - (1 - p - q);
 let LANG = (() => { try { return localStorage.getItem('dbooming_lang') || 'id'; } catch (e) { return 'id'; } })();
 const T = {
   appSub: ['Financial, Decision & Risk Simulation', 'Financial, Decision & Risk Simulation'],
-  credit: ['Diadaptasi dari D\'booming karya Philip Triatna, Julie Tane & Krishnamurti', 'Adapted from D\'booming by Philip Triatna, Julie Tane & Krishnamurti'],
   scanToJoin: ['Scan untuk bergabung', 'Scan to join'],
   roomCode: ['Kode room', 'Room code'],
   tapToZoom: ['ketuk untuk perbesar', 'tap to enlarge'],

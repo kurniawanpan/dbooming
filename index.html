@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=21">
+  <link rel="stylesheet" href="css/app.css?v=22">
   <link rel="preload" href="assets/board.webp" as="image">
   <link rel="preload" href="assets/techwings.webp" as="image">
 </head>
@@ -37,36 +37,153 @@
   </div>
   <script>
     (function () {
-      var en = (function () { try { return localStorage.getItem('dbooming_lang') === 'en'; } catch (e) { return false; } })();
-      var T = en ? {
-        lead: 'An educational simulation of <b>finance, decision-making and risk</b>.',
-        note: 'This is <b>not gambling</b>: no real money, no real bets, and points cannot be exchanged for anything. Players practise reading probabilities, weighing expected value (EV), protecting capital with insurance, and noticing their own biases — habits that matter for investing and real-life choices.',
-        b1: 'Probability & expected value', b2: 'Risk management & insurance', b3: 'Emotions & bias in decisions',
-        by: 'Made by TECHWINGS for classes & workshops', credit: 'Adapted from D\'booming by Philip Triatna, Julie Tane & Krishnamurti', play: 'PLAY GAMES'
-      } : {
-        lead: 'Simulasi edukatif tentang <b>keuangan, pengambilan keputusan, dan risiko</b>.',
-        note: 'Ini <b>bukan judi</b>: tidak ada uang sungguhan, tidak ada taruhan nyata, dan poin tidak bisa ditukar dengan apa pun. Pemain berlatih membaca peluang, menimbang nilai harapan (EV), melindungi modal dengan asuransi, dan mengenali bias diri — kebiasaan penting untuk investasi dan keputusan hidup nyata.',
-        b1: 'Peluang & nilai harapan', b2: 'Manajemen risiko & asuransi', b3: 'Emosi & bias saat memutuskan',
-        by: 'Dibuat oleh TECHWINGS untuk kelas & workshop', credit: 'Diadaptasi dari D\'booming karya Philip Triatna, Julie Tane & Krishnamurti', play: 'PLAY GAMES'
+      var COPY = {
+        id: {
+          lead: 'Simulasi edukatif tentang <b>keuangan, pengambilan keputusan, dan risiko</b>.',
+          b1: 'Peluang & nilai harapan', b2: 'Manajemen risiko & asuransi', b3: 'Emosi & bias saat memutuskan',
+          play: 'PLAY GAME NOW', reg: 'REGISTER AS HOST',
+          regNote: 'Guru, trainer, atau coach? Daftar sekali sebagai HOST, pakai seterusnya — laporan analisa setiap pemain dikirim ke email Anda.',
+          more: 'Kenapa game ini penting?',
+          k1: 'INTUISI',
+          h1: 'Orang-orang yang sangat sukses punya satu kesamaan: <span>intuisi yang terlatih</span>.',
+          p1: 'Mereka seolah selalu hadir di saat yang pas. Bukan karena kebetulan — mereka terbiasa membaca situasi dan berani memutuskan:',
+          f: [['📍', 'Tempat yang tepat', 'Tahu di mana peluang terbaik sedang berada.'],
+              ['⏱', 'Waktu yang tepat', 'Tahu kapan harus masuk, dan kapan lebih baik menunggu.'],
+              ['🌊', 'Momentum yang tepat', 'Membaca arah perubahan sebelum orang lain menyadarinya.'],
+              ['🎯', 'Keputusan yang tepat', 'Berani memutuskan suksesnya — dan tahu seberapa besar yang dipertaruhkan.']],
+          good: '<b>Kabar baiknya: intuisi bisa dilatih!</b> Setiap orang sudah memilikinya sejak lahir. Intuisi adalah pengalaman yang mengendap menjadi kepekaan — dan CASHINO ROYALE memadatkan puluhan keputusan berisiko ke dalam satu sesi, supaya intuisimu terasah jauh lebih cepat daripada menunggu pengalaman hidup.',
+          k2: 'KENAPA INI PENTING',
+          h2: 'Hidup tidak pernah memberi ronde latihan.',
+          p2a: 'Satu keputusan keuangan yang keliru bisa menghapus tabungan bertahun-tahun. Satu peluang yang dibiarkan lewat belum tentu datang lagi. Sayangnya, kebanyakan orang baru belajar mengelola risiko <b>setelah</b> kehilangan sesuatu yang berharga — uang, waktu, kepercayaan, bahkan mimpi.',
+          p2b: 'Di meja CASHINO ROYALE, kamu boleh salah — <b>dengan aman</b>. Rasakan tegangnya mempertaruhkan modal, perihnya kalah, godaan untuk “membalas” kekalahan, dan leganya ketika modalmu terlindungi. Lalu lihat dengan jujur: seperti apa sebenarnya caramu mengambil keputusan?',
+          quote: 'Orang-orang yang kamu sayangi bergantung pada keputusan-keputusanmu. Latih di sini — sebelum yang dipertaruhkan adalah uang, karier, dan masa depanmu yang sesungguhnya.',
+          forT: 'Cocok untuk',
+          fors: ['🎓 Siswa & sekolah', '📈 Tim marketing & sales', '🧭 Leader & manajer', '💼 Pengusaha', '👨‍👩‍👧 Orang tua & keluarga', '🌟 Siapa saja yang ingin sukses'],
+          k3: 'SETELAH BERMAIN',
+          h3: 'Cermin jujur dari caramu mengambil keputusan',
+          p3: 'Setiap pilihan tercatat. Di akhir permainan, setiap pemain mendapat <b>laporan analisa pribadi</b>:',
+          a: [['🏷', 'Gaya keputusanmu', 'Profil gaya mengambil risiko, dibaca dari pola pilihanmu sepanjang permainan.'],
+              ['📈', 'Grafik kekayaan', 'Naik-turun modal di setiap ronde, pertumbuhan total, dan berapa persen modal yang biasa kamu pasang.'],
+              ['🧠', 'Kualitas keputusan', 'Berapa persen pilihanmu yang secara hitungan (nilai harapan / EV) memang tepat — terlepas dari hasil dadu.'],
+              ['🍀', 'Hoki vs keputusan', 'Memisahkan hasil karena keberuntungan dari hasil karena cara berpikirmu sendiri.'],
+              ['🛡', 'Manajemen risiko', 'Apakah kamu melindungi modal saat krisis cukup mungkin terjadi, dan seberapa sering kamu mengejar hadiah besar.'],
+              ['💭', 'Emosi & bias', 'Reaksi setelah kalah atau menang, ikut-ikutan pilihan mayoritas, rasa yakin vs peluang nyata, dan kecepatan berpikir.'],
+              ['🔦', 'Momen penting', 'Ronde-ronde yang mengubah arah permainanmu, beserta kemungkinan penyebabnya.'],
+              ['💬', 'Refleksi & langkah kecil', 'Pertanyaan refleksi yang bisa dikaitkan dengan pertemanan, keluarga, pekerjaan, atau uang pribadi.']],
+          extra: ['✨ Opsional: cerita analisa yang dirangkai AI (dengan persetujuan pemain)', '🀄 Workshop Mode: profil BaZi & astrologi', '📧 Laporan setiap pemain dikirim ke email HOST'],
+          k4: 'CARA MAIN',
+          s: [['👑', 'HOST membuka game di laptop / proyektor dan membuat room.'],
+              ['📱', 'Pemain scan QR dengan HP — tanpa install aplikasi.'],
+              ['🎲', 'Mainkan ronde demi ronde, lalu bahas laporan analisanya bersama.']],
+          safeT: 'Bukan judi',
+          note: 'Tidak ada uang sungguhan, tidak ada taruhan nyata, dan poin tidak bisa ditukar dengan apa pun. Pemain berlatih membaca peluang, menimbang nilai harapan (EV), melindungi modal dengan asuransi, dan mengenali bias diri — kebiasaan penting untuk investasi dan keputusan hidup nyata.',
+          ready: 'Siap melatih intuisimu?',
+          by: 'Dibuat oleh TECHWINGS untuk kelas & workshop'
+        },
+        en: {
+          lead: 'An educational simulation of <b>finance, decision-making and risk</b>.',
+          b1: 'Probability & expected value', b2: 'Risk management & insurance', b3: 'Emotions & bias in decisions',
+          play: 'PLAY GAME NOW', reg: 'REGISTER AS HOST',
+          regNote: 'A teacher, trainer or coach? Register once as a HOST and keep it for life — every player\'s analysis report is sent to your email.',
+          more: 'Why does this game matter?',
+          k1: 'INTUITION',
+          h1: 'The most successful people share one thing: <span>trained intuition</span>.',
+          p1: 'They always seem to show up at just the right moment. It isn\'t luck — they are used to reading the situation and daring to decide:',
+          f: [['📍', 'The right place', 'Knowing where the best opportunity is right now.'],
+              ['⏱', 'The right time', 'Knowing when to move in, and when it\'s wiser to wait.'],
+              ['🌊', 'The right momentum', 'Reading where things are heading before others notice.'],
+              ['🎯', 'The right decision', 'Daring to commit to success — and knowing how much to put on the line.']],
+          good: '<b>The good news: intuition can be trained!</b> Everyone is born with it. Intuition is experience that has settled into instinct — and CASHINO ROYALE packs dozens of risky decisions into one session, so your intuition sharpens far faster than waiting for life to teach you.',
+          k2: 'WHY IT MATTERS',
+          h2: 'Life never gives you a practice round.',
+          p2a: 'One wrong money decision can wipe out years of savings. One opportunity let slip may never come back. Sadly, most people only learn to manage risk <b>after</b> losing something precious — money, time, trust, even a dream.',
+          p2b: 'At the CASHINO ROYALE table you are allowed to get it wrong — <b>safely</b>. Feel the tension of putting capital at stake, the sting of a loss, the urge to win it back, and the relief when your capital is protected. Then take an honest look: how do you really make decisions?',
+          quote: 'The people you love depend on your decisions. Practise here — before what\'s at stake is your real money, career and future.',
+          forT: 'Great for',
+          fors: ['🎓 Students & schools', '📈 Marketing & sales teams', '🧭 Leaders & managers', '💼 Entrepreneurs', '👨‍👩‍👧 Parents & families', '🌟 Anyone who wants to succeed'],
+          k3: 'AFTER THE GAME',
+          h3: 'An honest mirror of how you make decisions',
+          p3: 'Every choice is recorded. At the end, each player receives a <b>personal analysis report</b>:',
+          a: [['🏷', 'Your decision style', 'A risk-taking profile read from the pattern of your choices throughout the game.'],
+              ['📈', 'Wealth chart', 'How your capital rose and fell each round, total growth, and the share of capital you usually staked.'],
+              ['🧠', 'Decision quality', 'How many of your choices were mathematically sound (expected value / EV) — regardless of the dice.'],
+              ['🍀', 'Luck vs decisions', 'Separates results that came from luck from results that came from your own thinking.'],
+              ['🛡', 'Risk management', 'Whether you protected your capital when a crisis was fairly likely, and how often you chased big prizes.'],
+              ['💭', 'Emotions & bias', 'Reactions after a loss or win, following the crowd, confidence vs real chance, and thinking speed.'],
+              ['🔦', 'Key moments', 'The rounds that changed the course of your game, with their likely causes.'],
+              ['💬', 'Reflection & small steps', 'Reflection questions you can connect to friendships, family, work or personal money.']],
+          extra: ['✨ Optional: an AI-written analysis story (with the player\'s consent)', '🀄 Workshop Mode: BaZi & astrology profile', '📧 Every player\'s report is emailed to the HOST'],
+          k4: 'HOW IT WORKS',
+          s: [['👑', 'The HOST opens the game on a laptop / projector and creates a room.'],
+              ['📱', 'Players scan the QR with their phones — nothing to install.'],
+              ['🎲', 'Play round after round, then go through the analysis reports together.']],
+          safeT: 'Not gambling',
+          note: 'No real money, no real bets, and points cannot be exchanged for anything. Players practise reading probabilities, weighing expected value (EV), protecting capital with insurance, and noticing their own biases — habits that matter for investing and real-life choices.',
+          ready: 'Ready to train your intuition?',
+          by: 'Made by TECHWINGS for classes & workshops'
+        }
       };
-      document.getElementById('sp-info').innerHTML =
-        '<img class="sp-game" src="assets/logo.webp" alt="CASHINO ROYALE">' +
-        '<p class="sp-lead">' + T.lead + '</p>' +
-        '<div class="sp-pills"><span>🎯 ' + T.b1 + '</span><span>🛡 ' + T.b2 + '</span><span>🧠 ' + T.b3 + '</span></div>' +
-        '<p class="sp-note">' + T.note + '</p>' +
-        '<button class="sp-play" id="sp-play">▶ ' + T.play + '</button>' +
-        '<div class="sp-by">' + T.by + '<br><small style="opacity:.7">' + T.credit + '</small></div>';
+      var lang = (function () { try { return localStorage.getItem('dbooming_lang') === 'en' ? 'en' : 'id'; } catch (e) { return 'id'; } })();
+      var isPlayer = document.documentElement.dataset.mode === 'player';
       var sp = document.getElementById('splash');
+      var info = document.getElementById('sp-info');
+      function ctas(T) {
+        return '<div class="sp-cta">' +
+          '<button class="sp-play" data-go="play">▶ ' + T.play + '</button>' +
+          (isPlayer ? '' : '<button class="sp-reg" data-go="register">👑 ' + T.reg + '</button>') +
+          '</div>';
+      }
+      function render() {
+        var T = COPY[lang];
+        info.innerHTML =
+          '<div class="sp-lang"><button data-l="id" class="' + (lang === 'id' ? 'on' : '') + '">ID</button><button data-l="en" class="' + (lang === 'en' ? 'on' : '') + '">EN</button></div>' +
+          '<img class="sp-game" src="assets/logo.webp" alt="CASHINO ROYALE">' +
+          '<p class="sp-lead">' + T.lead + '</p>' +
+          '<div class="sp-pills"><span>🎯 ' + T.b1 + '</span><span>🛡 ' + T.b2 + '</span><span>🧠 ' + T.b3 + '</span></div>' +
+          ctas(T) +
+          (isPlayer ? '' : '<p class="sp-cta-note">' + T.regNote + '</p>') +
+          '<button class="sp-more" data-scroll="1">' + T.more + ' <span>⌄</span></button>' +
+
+          '<section class="sp-sec" id="sp-first"><div class="sp-kicker">' + T.k1 + '</div><h2>' + T.h1 + '</h2><p>' + T.p1 + '</p>' +
+          '<div class="sp-four">' + T.f.map(function (x) { return '<div><i>' + x[0] + '</i><h4>' + x[1] + '</h4><p>' + x[2] + '</p></div>'; }).join('') + '</div>' +
+          '<div class="sp-good">💡 ' + T.good + '</div></section>' +
+
+          '<section class="sp-sec sp-heart"><div class="sp-kicker">' + T.k2 + '</div><h2>' + T.h2 + '</h2><p>' + T.p2a + '</p><p>' + T.p2b + '</p>' +
+          '<blockquote>' + T.quote + '</blockquote>' +
+          '<div class="sp-for"><b>' + T.forT + '</b><div>' + T.fors.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div></div></section>' +
+
+          '<section class="sp-sec"><div class="sp-kicker">' + T.k3 + '</div><h2>' + T.h3 + '</h2><p>' + T.p3 + '</p>' +
+          '<div class="sp-grid">' + T.a.map(function (x) { return '<div><i>' + x[0] + '</i><div><h4>' + x[1] + '</h4><p>' + x[2] + '</p></div></div>'; }).join('') + '</div>' +
+          '<div class="sp-extra">' + T.extra.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div></section>' +
+
+          '<section class="sp-sec"><div class="sp-kicker">' + T.k4 + '</div>' +
+          '<div class="sp-steps">' + T.s.map(function (x, i) { return '<div><b>' + (i + 1) + '</b><i>' + x[0] + '</i><p>' + x[1] + '</p></div>'; }).join('') + '</div>' +
+          '<div class="sp-safe"><b>🚫🎰 ' + T.safeT + '</b><p>' + T.note + '</p></div></section>' +
+
+          '<section class="sp-final"><h2>' + T.ready + '</h2>' + ctas(T) + '</section>' +
+          '<div class="sp-by">' + T.by + '</div>';
+      }
+      render();
       setTimeout(function () { sp.classList.add('show-info'); }, 3000);
       var whisper = new Audio('assets/audio/techwings.mp3');
       whisper.preload = 'auto';
-      document.getElementById('sp-play').addEventListener('click', function () {
+      var going = false;
+      function go(choice) {
+        if (going) return; going = true;
+        window.splashChoice = choice;              // 'play' → HOST/JOIN chooser, 'register' → straight to HOST sign-up
         whisper.volume = 1;
         whisper.play().catch(function () {});
+        try { sp.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { sp.scrollTop = 0; }
         sp.classList.add('replay');
-        if (document.documentElement.dataset.mode === 'player' && window.enterFullscreen && matchMedia('(pointer: coarse)').matches) { try { enterFullscreen(); } catch (e) {} }
+        if (isPlayer && window.enterFullscreen && matchMedia('(pointer: coarse)').matches) { try { enterFullscreen(); } catch (e) {} }
         setTimeout(function () { sp.classList.add('out'); }, 1700);
         setTimeout(function () { sp.remove(); window.dispatchEvent(new Event('splashdone')); }, 2500);
+      }
+      info.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.go) go(b.dataset.go);
+        else if (b.dataset.l) { lang = b.dataset.l; if (window.setLang) setLang(lang); else { try { localStorage.setItem('dbooming_lang', lang); } catch (er) {} } render(); }
+        else if (b.dataset.scroll) { var t = document.getElementById('sp-first'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       });
       window.splashActive = function () { return document.body.contains(sp); };
     })();
@@ -78,23 +195,23 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="assets/firebase-bundle.js"></script>
   <script src="firebase-config.js"></script>
-  <script src="js/data.js?v=21"></script>
-  <script src="js/net.js?v=21"></script>
-  <script src="js/board.js?v=21"></script>
-  <script src="js/engine.js?v=21"></script>
-  <script src="js/extras.js?v=21"></script>
-  <script src="js/chooser.js?v=21"></script>
+  <script src="js/data.js?v=22"></script>
+  <script src="js/net.js?v=22"></script>
+  <script src="js/board.js?v=22"></script>
+  <script src="js/engine.js?v=22"></script>
+  <script src="js/extras.js?v=22"></script>
+  <script src="js/chooser.js?v=22"></script>
   <script src="assets/astronomy.min.js"></script>
-  <script src="js/astro.js?v=21"></script>
-  <script src="js/analysis.js?v=21"></script>
-  <script src="js/report.js?v=21"></script>
-  <script src="js/story.js?v=21"></script>
-  <script src="js/narrative.js?v=21"></script>
-  <script src="js/dice.js?v=21"></script>
-  <script src="js/music.js?v=21"></script>
-  <script src="js/host.js?v=21"></script>
-  <script src="js/hostgate.js?v=21"></script>
-  <script src="js/player.js?v=21"></script>
+  <script src="js/astro.js?v=22"></script>
+  <script src="js/analysis.js?v=22"></script>
+  <script src="js/report.js?v=22"></script>
+  <script src="js/story.js?v=22"></script>
+  <script src="js/narrative.js?v=22"></script>
+  <script src="js/dice.js?v=22"></script>
+  <script src="js/music.js?v=22"></script>
+  <script src="js/host.js?v=22"></script>
+  <script src="js/hostgate.js?v=22"></script>
+  <script src="js/player.js?v=22"></script>
   <script>
     (async function main() {
       const isPlayer = document.documentElement.dataset.mode === 'player';
@@ -106,13 +223,15 @@
       const wantAdmin = /[?&]admin=1/.test(location.search);
       if (!wantAdmin && !/[?&]host=1/.test(location.search)) {
         if (window.splashActive && window.splashActive()) await new Promise(r => window.addEventListener('splashdone', r, { once: true }));
-        Music.setRole('host'); Music.play('lobby');
-        const role = await showChooser();
-        if (role === 'join') {
-          document.documentElement.dataset.mode = 'player';
-          history.replaceState(null, '', location.pathname + '?join=1');
-          playerBoot();
-          return;
+        if (window.splashChoice !== 'register') {   // "REGISTER AS HOST" goes straight to Google sign-in + registration
+          Music.setRole('host'); Music.play('lobby');
+          const role = await showChooser();
+          if (role === 'join') {
+            document.documentElement.dataset.mode = 'player';
+            history.replaceState(null, '', location.pathname + '?join=1');
+            playerBoot();
+            return;
+          }
         }
       }
       if (window.splashActive && window.splashActive()) await new Promise(r => window.addEventListener('splashdone', r, { once: true }));

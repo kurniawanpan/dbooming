@@ -39,10 +39,12 @@ function payBoxHtml(uid) {
 // ---------- screens ----------
 function screenSignIn() {
   return new Promise(resolve => {
+    const reg = window.splashChoice === 'register';
     const draw = () => gateShell(`
       <div class="gate-card">
         <div class="gate-ico">👑</div>
-        <h2>${LX('Masuk sebagai HOST', 'Sign in as HOST')}</h2>
+        <h2>${reg ? LX('Daftar sebagai HOST', 'Register as HOST') : LX('Masuk sebagai HOST', 'Sign in as HOST')}</h2>
+        ${reg ? `<p class="muted" style="font-weight:800">${LX('Langkah 1 dari 3: masuk dengan akun Google yang akan menerima laporan analisa pemain.', 'Step 1 of 3: sign in with the Google account that will receive the players\' analysis reports.')}</p>` : ''}
         <p class="muted">${LX('HOST memandu permainan di proyektor dan menerima laporan analisa setiap pemain lewat email. Akses HOST berbayar sekali (' + rupiah(HOST_PRICE) + ') dan berlaku seterusnya.', 'The HOST runs the game on the projector and receives every player\'s report by email. HOST access is a one-time fee (' + rupiah(HOST_PRICE) + ') with lifetime access.')}</p>
         <button class="btn btn-primary btn-xl g-btn" id="g-signin"><span class="g-logo">G</span> ${LX('Masuk dengan Google', 'Sign in with Google')}</button>
         <p class="muted" style="font-size:12px">${LX('Sudah terdaftar? Masuk dengan akun Google yang sama.', 'Already registered? Sign in with the same Google account.')}</p>
