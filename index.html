@@ -21,8 +21,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=23">
+  <link rel="stylesheet" href="css/app.css?v=24">
   <link rel="preload" href="assets/board.webp" as="image">
+  <link rel="preload" href="assets/landing/host-board.webp" as="image">
   <link rel="preload" href="assets/techwings.webp" as="image">
 </head>
 <body>
@@ -42,132 +43,100 @@
     (function () {
       var COPY = {
         id: {
-          lead: 'Simulasi edukatif tentang <b>keuangan, pengambilan keputusan, dan risiko</b>.',
-          b1: 'Peluang & nilai harapan', b2: 'Manajemen risiko & asuransi', b3: 'Emosi & bias saat memutuskan',
+          lead: 'Game simulasi <b>keuangan, keputusan & risiko</b> untuk kelas dan workshop.',
+          b1: 'Peluang & EV', b2: 'Risiko & asuransi', b3: 'Emosi & bias',
           play: 'PLAY GAME NOW', reg: 'REGISTER AS HOST',
-          regNote: 'Guru, trainer, atau coach? Daftar sekali sebagai HOST (<b>Rp250.000</b>, berlaku seterusnya) — laporan analisa setiap pemain dikirim ke email Anda. Punya kode referal? Hemat <b>Rp55.000</b>.',
-          more: 'Kenapa game ini penting?',
-          k1: 'INTUISI',
-          h1: 'Orang-orang yang sangat sukses punya satu kesamaan: <span>intuisi yang terlatih</span>.',
-          p1: 'Mereka seolah selalu hadir di saat yang pas. Bukan karena kebetulan — mereka terbiasa membaca situasi dan berani memutuskan:',
-          f: [['📍', 'Tempat yang tepat', 'Tahu di mana peluang terbaik sedang berada.'],
-              ['⏱', 'Waktu yang tepat', 'Tahu kapan harus masuk, dan kapan lebih baik menunggu.'],
-              ['🌊', 'Momentum yang tepat', 'Membaca arah perubahan sebelum orang lain menyadarinya.'],
-              ['🎯', 'Keputusan yang tepat', 'Berani memutuskan suksesnya — dan tahu seberapa besar yang dipertaruhkan.']],
-          good: '<b>Kabar baiknya: intuisi bisa dilatih!</b> Setiap orang sudah memilikinya sejak lahir. Intuisi adalah pengalaman yang mengendap menjadi kepekaan — dan CASHINO ROYALE memadatkan puluhan keputusan berisiko ke dalam satu sesi, supaya intuisimu terasah jauh lebih cepat daripada menunggu pengalaman hidup.',
-          k2: 'KENAPA INI PENTING',
-          h2: 'Hidup tidak pernah memberi ronde latihan.',
-          p2a: 'Satu keputusan keuangan yang keliru bisa menghapus tabungan bertahun-tahun. Satu peluang yang dibiarkan lewat belum tentu datang lagi. Sayangnya, kebanyakan orang baru belajar mengelola risiko <b>setelah</b> kehilangan sesuatu yang berharga — uang, waktu, kepercayaan, bahkan mimpi.',
-          p2b: 'Di meja CASHINO ROYALE, kamu boleh salah — <b>dengan aman</b>. Rasakan tegangnya mempertaruhkan modal, perihnya kalah, godaan untuk “membalas” kekalahan, dan leganya ketika modalmu terlindungi. Lalu lihat dengan jujur: seperti apa sebenarnya caramu mengambil keputusan?',
-          quote: 'Orang-orang yang kamu sayangi bergantung pada keputusan-keputusanmu. Latih di sini — sebelum yang dipertaruhkan adalah uang, karier, dan masa depanmu yang sesungguhnya.',
-          forT: 'Cocok untuk',
-          fors: ['🎓 Siswa & sekolah', '📈 Tim marketing & sales', '🧭 Leader & manajer', '💼 Pengusaha', '👨‍👩‍👧 Orang tua & keluarga', '🌟 Siapa saja yang ingin sukses'],
-          k3: 'SETELAH BERMAIN',
-          h3: 'Cermin jujur dari caramu mengambil keputusan',
-          p3: 'Setiap pilihan tercatat. Di akhir permainan, setiap pemain mendapat <b>laporan analisa pribadi</b>:',
-          a: [['🏷', 'Gaya keputusanmu', 'Profil gaya mengambil risiko, dibaca dari pola pilihanmu sepanjang permainan.'],
-              ['📈', 'Grafik kekayaan', 'Naik-turun modal di setiap ronde, pertumbuhan total, dan berapa persen modal yang biasa kamu pasang.'],
-              ['🧠', 'Kualitas keputusan', 'Berapa persen pilihanmu yang secara hitungan (nilai harapan / EV) memang tepat — terlepas dari hasil dadu.'],
-              ['🍀', 'Hoki vs keputusan', 'Memisahkan hasil karena keberuntungan dari hasil karena cara berpikirmu sendiri.'],
-              ['🛡', 'Manajemen risiko', 'Apakah kamu melindungi modal saat krisis cukup mungkin terjadi, dan seberapa sering kamu mengejar hadiah besar.'],
-              ['💭', 'Emosi & bias', 'Reaksi setelah kalah atau menang, ikut-ikutan pilihan mayoritas, rasa yakin vs peluang nyata, dan kecepatan berpikir.'],
-              ['🔦', 'Momen penting', 'Ronde-ronde yang mengubah arah permainanmu, beserta kemungkinan penyebabnya.'],
-              ['💬', 'Refleksi & langkah kecil', 'Pertanyaan refleksi yang bisa dikaitkan dengan pertemanan, keluarga, pekerjaan, atau uang pribadi.']],
-          extra: ['✨ Opsional: cerita analisa yang dirangkai AI (dengan persetujuan pemain)', '🀄 Workshop Mode: profil BaZi & astrologi', '📧 Laporan setiap pemain dikirim ke email HOST'],
-          k4: 'CARA MAIN',
-          s: [['👑', 'HOST membuka game di laptop / proyektor dan membuat room.'],
-              ['📱', 'Pemain scan QR dengan HP — tanpa install aplikasi.'],
-              ['🎲', 'Mainkan ronde demi ronde, lalu bahas laporan analisanya bersama.']],
-          safeT: 'Bukan judi',
-          note: 'Tidak ada uang sungguhan, tidak ada taruhan nyata, dan poin tidak bisa ditukar dengan apa pun. Pemain berlatih membaca peluang, menimbang nilai harapan (EV), melindungi modal dengan asuransi, dan mengenali bias diri — kebiasaan penting untuk investasi dan keputusan hidup nyata.',
-          ready: 'Siap melatih intuisimu?',
+          regNote: 'Guru, trainer, atau coach? Akses HOST <b>Rp250.000</b>, sekali bayar.',
+          shotHost: 'Layar HOST', shotPhone: 'HP pemain',
+          k1: 'CARA MAIN', h1: 'Siap main dalam 3 langkah',
+          s: ['Buka room di laptop atau proyektor.', 'Pemain scan QR dan memilih dari HP. Tanpa install.', 'Tiap pemain dapat laporan analisa pribadi.'],
+          sAlt: ['Lobi HOST dengan kode QR', 'Pemain memilih aset di HP', 'Laporan analisa pemain'],
+          k2: 'COCOK UNTUK', h2: 'Kelas, tim, dan workshop',
+          ph: ['Sekolah & kampus', 'Tim, leader & workshop'], phNote: 'Foto ilustrasi',
+          fors: ['🎓 Siswa', '📈 Tim sales', '🧭 Leader', '💼 Pengusaha', '👨‍👩‍👧 Keluarga'],
+          k3: 'AKSES HOST', h3: 'Sekali bayar, pakai seterusnya',
+          price: 'Rp250.000', priceNote: 'sekali bayar · berlaku seterusnya',
+          perks: ['📧 Laporan tiap pemain masuk ke email Anda', '🏆 Papan skor & podium di layar besar', '🀄 Workshop Mode: profil BaZi & astrologi', '✨ Cerita analisa AI (opsional, dengan izin pemain)', '🎟 Punya kode referal? Hemat Rp55.000'],
+          finalAlt: 'Podium dan papan skor akhir',
+          safe: '<b>🚫🎰 Bukan judi.</b> Tanpa uang sungguhan, dan poin tidak bisa ditukar dengan apa pun.',
           by: 'Dibuat oleh TECHWINGS untuk kelas & workshop'
         },
         en: {
-          lead: 'An educational simulation of <b>finance, decision-making and risk</b>.',
-          b1: 'Probability & expected value', b2: 'Risk management & insurance', b3: 'Emotions & bias in decisions',
+          lead: 'A <b>finance, decision & risk</b> simulation game for classes and workshops.',
+          b1: 'Probability & EV', b2: 'Risk & insurance', b3: 'Emotions & bias',
           play: 'PLAY GAME NOW', reg: 'REGISTER AS HOST',
-          regNote: 'A teacher, trainer or coach? Register once as a HOST (<b>Rp250,000</b>, lifetime access) — every player\'s analysis report is sent to your email. Got a referral code? Save <b>Rp55,000</b>.',
-          more: 'Why does this game matter?',
-          k1: 'INTUITION',
-          h1: 'The most successful people share one thing: <span>trained intuition</span>.',
-          p1: 'They always seem to show up at just the right moment. It isn\'t luck — they are used to reading the situation and daring to decide:',
-          f: [['📍', 'The right place', 'Knowing where the best opportunity is right now.'],
-              ['⏱', 'The right time', 'Knowing when to move in, and when it\'s wiser to wait.'],
-              ['🌊', 'The right momentum', 'Reading where things are heading before others notice.'],
-              ['🎯', 'The right decision', 'Daring to commit to success — and knowing how much to put on the line.']],
-          good: '<b>The good news: intuition can be trained!</b> Everyone is born with it. Intuition is experience that has settled into instinct — and CASHINO ROYALE packs dozens of risky decisions into one session, so your intuition sharpens far faster than waiting for life to teach you.',
-          k2: 'WHY IT MATTERS',
-          h2: 'Life never gives you a practice round.',
-          p2a: 'One wrong money decision can wipe out years of savings. One opportunity let slip may never come back. Sadly, most people only learn to manage risk <b>after</b> losing something precious — money, time, trust, even a dream.',
-          p2b: 'At the CASHINO ROYALE table you are allowed to get it wrong — <b>safely</b>. Feel the tension of putting capital at stake, the sting of a loss, the urge to win it back, and the relief when your capital is protected. Then take an honest look: how do you really make decisions?',
-          quote: 'The people you love depend on your decisions. Practise here — before what\'s at stake is your real money, career and future.',
-          forT: 'Great for',
-          fors: ['🎓 Students & schools', '📈 Marketing & sales teams', '🧭 Leaders & managers', '💼 Entrepreneurs', '👨‍👩‍👧 Parents & families', '🌟 Anyone who wants to succeed'],
-          k3: 'AFTER THE GAME',
-          h3: 'An honest mirror of how you make decisions',
-          p3: 'Every choice is recorded. At the end, each player receives a <b>personal analysis report</b>:',
-          a: [['🏷', 'Your decision style', 'A risk-taking profile read from the pattern of your choices throughout the game.'],
-              ['📈', 'Wealth chart', 'How your capital rose and fell each round, total growth, and the share of capital you usually staked.'],
-              ['🧠', 'Decision quality', 'How many of your choices were mathematically sound (expected value / EV) — regardless of the dice.'],
-              ['🍀', 'Luck vs decisions', 'Separates results that came from luck from results that came from your own thinking.'],
-              ['🛡', 'Risk management', 'Whether you protected your capital when a crisis was fairly likely, and how often you chased big prizes.'],
-              ['💭', 'Emotions & bias', 'Reactions after a loss or win, following the crowd, confidence vs real chance, and thinking speed.'],
-              ['🔦', 'Key moments', 'The rounds that changed the course of your game, with their likely causes.'],
-              ['💬', 'Reflection & small steps', 'Reflection questions you can connect to friendships, family, work or personal money.']],
-          extra: ['✨ Optional: an AI-written analysis story (with the player\'s consent)', '🀄 Workshop Mode: BaZi & astrology profile', '📧 Every player\'s report is emailed to the HOST'],
-          k4: 'HOW IT WORKS',
-          s: [['👑', 'The HOST opens the game on a laptop / projector and creates a room.'],
-              ['📱', 'Players scan the QR with their phones — nothing to install.'],
-              ['🎲', 'Play round after round, then go through the analysis reports together.']],
-          safeT: 'Not gambling',
-          note: 'No real money, no real bets, and points cannot be exchanged for anything. Players practise reading probabilities, weighing expected value (EV), protecting capital with insurance, and noticing their own biases — habits that matter for investing and real-life choices.',
-          ready: 'Ready to train your intuition?',
+          regNote: 'A teacher, trainer or coach? HOST access <b>Rp250,000</b>, paid once.',
+          shotHost: 'HOST screen', shotPhone: 'Player phone',
+          k1: 'HOW IT WORKS', h1: 'Ready to play in 3 steps',
+          s: ['Open a room on a laptop or projector.', 'Players scan the QR and choose on their phones. Nothing to install.', 'Every player gets a personal analysis report.'],
+          sAlt: ['HOST lobby with QR code', 'A player choosing assets on a phone', 'A player\'s analysis report'],
+          k2: 'GREAT FOR', h2: 'Classes, teams and workshops',
+          ph: ['Schools & campuses', 'Teams, leaders & workshops'], phNote: 'Illustrative photo',
+          fors: ['🎓 Students', '📈 Sales teams', '🧭 Leaders', '💼 Entrepreneurs', '👨‍👩‍👧 Families'],
+          k3: 'HOST ACCESS', h3: 'Pay once, use it for good',
+          price: 'Rp250,000', priceNote: 'one-time payment · lifetime access',
+          perks: ['📧 Every player\'s report goes to your email', '🏆 Scoreboard & podium on the big screen', '🀄 Workshop Mode: BaZi & astrology profile', '✨ AI analysis story (optional, with player consent)', '🎟 Got a referral code? Save Rp55,000'],
+          finalAlt: 'Final podium and scoreboard',
+          safe: '<b>🚫🎰 Not gambling.</b> No real money, and points can\'t be exchanged for anything.',
           by: 'Made by TECHWINGS for classes & workshops'
         }
       };
+      var IMG = 'assets/landing/';
       var lang = (function () { try { return localStorage.getItem('dbooming_lang') === 'en' ? 'en' : 'id'; } catch (e) { return 'id'; } })();
       var isPlayer = document.documentElement.dataset.mode === 'player';
       var sp = document.getElementById('splash');
       var info = document.getElementById('sp-info');
       var langBox = document.getElementById('sp-lang');
-      function ctas(T) {
+      function img(file, alt, cls, lazy) {
+        return '<img class="' + cls + '" src="' + (/^https:/.test(file) ? file : IMG + file) + '" alt="' + alt + '"' + (lazy ? ' loading="lazy"' : '') + ' decoding="async" onerror="this.style.display=\'none\'">';
+      }
+      function ctas(T, regOnly) {
         return '<div class="sp-cta">' +
-          '<button class="sp-play" data-go="play">▶ ' + T.play + '</button>' +
+          (regOnly ? '' : '<button class="sp-play" data-go="play">▶ ' + T.play + '</button>') +
           (isPlayer ? '' : '<button class="sp-reg" data-go="register">👑 ' + T.reg + '</button>') +
           '</div>';
       }
       function render() {
         var T = COPY[lang];
         langBox.innerHTML = '<span class="gl">🌐</span><button data-l="id" class="' + (lang === 'id' ? 'on' : '') + '" aria-label="Bahasa Indonesia">ID</button><button data-l="en" class="' + (lang === 'en' ? 'on' : '') + '" aria-label="English">EN</button>';
-        info.innerHTML =
+        var shot = '<div class="sp-shot">' +
+          '<figure class="sp-screen">' + img('host-board.webp', T.shotHost, 'sp-board', false) + '<figcaption>' + T.shotHost + '</figcaption></figure>' +
+          '<figure class="sp-phone">' + img('phone-bet.webp', T.shotPhone, '', false) + '<figcaption>' + T.shotPhone + '</figcaption></figure>' +
+          '</div>';
+        var html =
           '<div class="sp-hero">' +
           '<img class="sp-game" src="assets/logo.webp" alt="CASHINO ROYALE">' +
           '<p class="sp-lead">' + T.lead + '</p>' +
           '<div class="sp-pills"><span>🎯 ' + T.b1 + '</span><span>🛡 ' + T.b2 + '</span><span>🧠 ' + T.b3 + '</span></div>' +
           ctas(T) +
           (isPlayer ? '' : '<p class="sp-cta-note">' + T.regNote + '</p>') +
-          '<button class="sp-more" data-scroll="1">' + T.more + ' <span>⌄</span></button>' +
-          '</div>' +
+          shot +
+          '</div>';
+        if (!isPlayer) {
+          var stepImgs = ['host-lobby.webp', 'phone-bet.webp', 'phone-report.webp'];
+          html +=
+            '<section class="sp-sec"><div class="sp-kicker">' + T.k1 + '</div><h2>' + T.h1 + '</h2>' +
+            '<div class="sp-how">' + T.s.map(function (x, i) {
+              return '<div class="sp-how-' + (i === 0 ? 'wide' : 'tall') + '"><div class="sp-how-img">' + img(stepImgs[i], T.sAlt[i], '', true) + '</div><p><b>' + (i + 1) + '</b>' + x + '</p></div>';
+            }).join('') + '</div></section>' +
 
-          '<section class="sp-sec" id="sp-first"><div class="sp-kicker">' + T.k1 + '</div><h2>' + T.h1 + '</h2><p>' + T.p1 + '</p>' +
-          '<div class="sp-four">' + T.f.map(function (x) { return '<div><i>' + x[0] + '</i><h4>' + x[1] + '</h4><p>' + x[2] + '</p></div>'; }).join('') + '</div>' +
-          '<div class="sp-good">💡 ' + T.good + '</div></section>' +
+            '<section class="sp-sec"><div class="sp-kicker">' + T.k2 + '</div><h2>' + T.h2 + '</h2>' +
+            '<div class="sp-photos">' +
+            '<figure>' + img('https://images.pexels.com/photos/6936137/pexels-photo-6936137.jpeg?auto=compress&cs=tinysrgb&w=900', T.ph[0], '', true) + '<figcaption>' + T.ph[0] + '</figcaption></figure>' +
+            '<figure>' + img('https://images.pexels.com/photos/5324966/pexels-photo-5324966.jpeg?auto=compress&cs=tinysrgb&w=900', T.ph[1], '', true) + '<figcaption>' + T.ph[1] + '</figcaption></figure>' +
+            '</div><div class="sp-ph-note">' + T.phNote + '</div>' +
+            '<div class="sp-for"><div>' + T.fors.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div></div></section>' +
 
-          '<section class="sp-sec sp-heart"><div class="sp-kicker">' + T.k2 + '</div><h2>' + T.h2 + '</h2><p>' + T.p2a + '</p><p>' + T.p2b + '</p>' +
-          '<blockquote>' + T.quote + '</blockquote>' +
-          '<div class="sp-for"><b>' + T.forT + '</b><div>' + T.fors.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div></div></section>' +
-
-          '<section class="sp-sec"><div class="sp-kicker">' + T.k3 + '</div><h2>' + T.h3 + '</h2><p>' + T.p3 + '</p>' +
-          '<div class="sp-grid">' + T.a.map(function (x) { return '<div><i>' + x[0] + '</i><div><h4>' + x[1] + '</h4><p>' + x[2] + '</p></div></div>'; }).join('') + '</div>' +
-          '<div class="sp-extra">' + T.extra.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div></section>' +
-
-          '<section class="sp-sec"><div class="sp-kicker">' + T.k4 + '</div>' +
-          '<div class="sp-steps">' + T.s.map(function (x, i) { return '<div><b>' + (i + 1) + '</b><i>' + x[0] + '</i><p>' + x[1] + '</p></div>'; }).join('') + '</div>' +
-          '<div class="sp-safe"><b>🚫🎰 ' + T.safeT + '</b><p>' + T.note + '</p></div></section>' +
-
-          '<section class="sp-final"><h2>' + T.ready + '</h2>' + ctas(T) + '</section>' +
+            '<section class="sp-sec sp-hostbox"><div class="sp-hb-text"><div class="sp-kicker">' + T.k3 + '</div><h2>' + T.h3 + '</h2>' +
+            '<div class="sp-price"><b>' + T.price + '</b><span>' + T.priceNote + '</span></div>' +
+            '<ul>' + T.perks.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' +
+            ctas(T, true) + '</div>' +
+            '<div class="sp-hb-img">' + img('host-final.webp', T.finalAlt, '', true) + '</div></section>';
+        }
+        html +=
+          '<p class="sp-safe">' + T.safe + '</p>' +
           '<div class="sp-foot"><div class="sp-by">' + T.by + '</div><img class="sp-tw" src="assets/techwings.webp" alt="TECHWINGS"></div>';
+        info.innerHTML = html;
       }
       render();
       setTimeout(function () { sp.classList.add('show-info'); }, 3200);   // TECHWINGS logo fades out, landing fades in
@@ -188,7 +157,6 @@
         var b = e.target.closest('button'); if (!b) return;
         if (b.dataset.go) go(b.dataset.go);
         else if (b.dataset.l) { lang = b.dataset.l; if (window.setLang) setLang(lang); else { try { localStorage.setItem('dbooming_lang', lang); } catch (er) {} } render(); }
-        else if (b.dataset.scroll) { var t = document.getElementById('sp-first'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       }
       info.addEventListener('click', onClick);
       langBox.addEventListener('click', onClick);
@@ -202,23 +170,23 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="assets/firebase-bundle.js"></script>
   <script src="firebase-config.js"></script>
-  <script src="js/data.js?v=23"></script>
-  <script src="js/net.js?v=23"></script>
-  <script src="js/board.js?v=23"></script>
-  <script src="js/engine.js?v=23"></script>
-  <script src="js/extras.js?v=23"></script>
-  <script src="js/chooser.js?v=23"></script>
+  <script src="js/data.js?v=24"></script>
+  <script src="js/net.js?v=24"></script>
+  <script src="js/board.js?v=24"></script>
+  <script src="js/engine.js?v=24"></script>
+  <script src="js/extras.js?v=24"></script>
+  <script src="js/chooser.js?v=24"></script>
   <script src="assets/astronomy.min.js"></script>
-  <script src="js/astro.js?v=23"></script>
-  <script src="js/analysis.js?v=23"></script>
-  <script src="js/report.js?v=23"></script>
-  <script src="js/story.js?v=23"></script>
-  <script src="js/narrative.js?v=23"></script>
-  <script src="js/dice.js?v=23"></script>
-  <script src="js/music.js?v=23"></script>
-  <script src="js/host.js?v=23"></script>
-  <script src="js/hostgate.js?v=23"></script>
-  <script src="js/player.js?v=23"></script>
+  <script src="js/astro.js?v=24"></script>
+  <script src="js/analysis.js?v=24"></script>
+  <script src="js/report.js?v=24"></script>
+  <script src="js/story.js?v=24"></script>
+  <script src="js/narrative.js?v=24"></script>
+  <script src="js/dice.js?v=24"></script>
+  <script src="js/music.js?v=24"></script>
+  <script src="js/host.js?v=24"></script>
+  <script src="js/hostgate.js?v=24"></script>
+  <script src="js/player.js?v=24"></script>
   <script>
     (async function main() {
       const isPlayer = document.documentElement.dataset.mode === 'player';
@@ -246,6 +214,39 @@
       const gate = await hostGate();          // Google sign-in + paid activation
       await hostBoot();
       if (gate.admin && wantAdmin) adminOpen();
+    })();
+  </script>
+  <script>
+    // Keep installed copies current: a network-first service worker, plus a check of the live
+    // deployment id. On the intro/landing screen a new version loads at once; during a game
+    // a small banner offers the reload, so nobody's round is interrupted.
+    (function () {
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+      }
+      var current = null, bannerShown = false;
+      function isEn() { try { return localStorage.getItem('dbooming_lang') === 'en'; } catch (e) { return false; } }
+      function showBanner() {
+        if (bannerShown) return; bannerShown = true;
+        var b = document.createElement('div');
+        b.className = 'upd-banner';
+        b.innerHTML = '<span>' + (isEn() ? '✨ A new version is available' : '✨ Versi baru tersedia') + '</span>' +
+          '<button type="button">' + (isEn() ? 'Reload' : 'Muat ulang') + '</button>';
+        b.querySelector('button').addEventListener('click', function () { location.reload(); });
+        document.body.appendChild(b);
+      }
+      function check() {
+        fetch('/api/version', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+          if (!d || !d.v) return;
+          if (current === null) { current = d.v; return; }
+          if (d.v === current) return;
+          if (window.splashActive && window.splashActive()) location.reload();
+          else showBanner();
+        }).catch(function () {});
+      }
+      check();
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
+      setInterval(check, 5 * 60 * 1000);
     })();
   </script>
 </body>
