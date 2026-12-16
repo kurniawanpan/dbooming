@@ -1089,6 +1089,7 @@ html[data-mode="player"] body { padding-left: env(safe-area-inset-left); padding
 .ref-msg.ok { color: var(--teal); } .ref-msg.bad { color: var(--coral); } .ref-msg b { color: #fff; }
 .pb-old { font: 700 16px var(--font-body); color: var(--muted); margin-left: 6px; }
 .pb-refnote { color: var(--teal) !important; font-weight: 800 !important; }
+.pb-refnote[hidden], .pb-old[hidden] { display: none !important; }
 .wa-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; color: #fff !important; font-weight: 900;
   background: linear-gradient(135deg, #25d366, #128c4a); border: 0; box-shadow: 0 10px 26px rgba(37,211,102,.3); }
 .wa-btn:hover { filter: brightness(1.08); }
@@ -1111,3 +1112,29 @@ html[data-mode="player"] body { padding-left: env(safe-area-inset-left); padding
 .ref-stats b { display: block; font: 800 24px var(--font-head); color: #fff; } .ref-stats span { font-size: 11.5px; font-weight: 700; color: var(--muted); }
 .adm-amt { color: var(--gold); }
 @media (max-width: 560px) { .ref-code { flex-wrap: wrap; } .ref-code span { min-width: 0; width: 100%; } .ref-stats b { font-size: 20px; } }
+
+/* HOST packages (registration step 2) */
+.plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.plan-card { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.05); border: 2px solid var(--line); color: inherit; text-align: left; transition: border-color .15s, background .15s, transform .15s; }
+.plan-card:hover { border-color: rgba(255,200,61,.6); }
+.plan-card:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+.plan-card.on { border-color: var(--gold); background: rgba(255,200,61,.10); transform: translateY(-1px); }
+.plan-card.on .plan-name::after { content: ' ✓'; color: var(--gold); }
+.plan-name { font: 800 17px var(--font-head); }
+.plan-price { font: 900 22px var(--font-head); color: var(--gold); }
+.plan-cap { font-weight: 800; font-size: 14px; margin-bottom: 4px; }
+.plan-feat { font-size: 12.5px; font-weight: 600; opacity: .9; }
+.plan-who { font-size: 12px; font-weight: 700; color: var(--sky); margin-top: 4px; }
+.adm-act { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.adm-plan { background: rgba(0,0,0,.25); color: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: 700 13px var(--font-body); }
+@media (max-width: 520px) { .plan-grid { grid-template-columns: 1fr; } }
+/* pulsa (player credit) */
+.pulsa-line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:2px 0 10px;font-weight:800;font-size:13px;color:var(--muted,#9fb0c8)}
+.pulsa-line .warn{color:#f3c969}.pulsa-line .bad{color:#ff8a8a}
+.pulsa-btn{padding:6px 12px;font-size:13px}
+.topup-grid{grid-template-columns:repeat(3,1fr)}
+.topup-grid .plan-card{align-items:center;text-align:center}
+.adm-top{padding:6px 10px;font-size:13px}
+@media (max-width:520px){.topup-grid{grid-template-columns:1fr}}
+.adm-act { flex: 0 1 330px; justify-content: flex-end; }
+.adm-act .adm-plan { flex: 1 1 100%; }

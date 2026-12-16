@@ -80,16 +80,32 @@ async function changeRoom() {
   sfx.tap();
 }
 
+// Players this host can still take into games (pulsa left). MAIN HOST: no limit
+const hostCap = () => NET.isAdmin ? Infinity : leftOf(NET.hostRec);
+function setRoomFull(full) {
+  if (H.roomFull === full) return;
+  H.roomFull = full;
+  NET.api.update(R('meta'), { full }).catch(() => {});
+}
+
 function onRoster(v) {
   const roster = v || {};
   const active = H.phase !== 'LOBBY';
-  for (const [uid, r] of Object.entries(roster)) {
+  const cap = hostCap();
+  // newcomers in the order they joined, so the first ones in get the seats
+  const entries = Object.entries(roster).sort((a, b) => ((a[1] && a[1].joinedAt) || 0) - ((b[1] && b[1].joinedAt) || 0));
+  for (const [uid, r] of entries) {
     if (!r || typeof r !== 'object') continue;
     const name = String(r.name || 'Pemain').slice(0, 40);
     if (!H.players[uid]) {
       if (active) { // room locked once the game has started
         NET.api.remove(R('roster/' + uid)).catch(() => {});
         toast(t('lateRejected', { n: name }));
+        continue;
+      }
+      if (Object.keys(H.players).length >= cap) { // package limit reached for this game
+        NET.api.remove(R('roster/' + uid)).catch(() => {});
+        toast(fill(LX('{n} tidak bisa masuk: sisa pulsa Anda {c} pemain. Isi pulsa supaya lebih banyak pemain bisa ikut.', '{n} could not join: you have player credit for {c}. Top up so more players can join.'), { n: name, c: cap }), 'bad');
         continue;
       }
       H.players[uid] = {
@@ -110,6 +126,7 @@ function onRoster(v) {
     }
   }
   for (const uid of Object.keys(H.players)) if (!roster[uid]) delete H.players[uid];
+  setRoomFull(Object.keys(H.players).length >= cap);
   refreshPlayers();
 }
 
@@ -137,13 +154,18 @@ function publishGame(extra = {}) {
 }
 
 const standings = () => ranked().map((p, i) => ({ rank: i + 1, uid: p.uid, name: p.name, capital: netWorth(p), cash: p.capital }));
+// Phones only receive the top 10; each phone reads its own rank from its scores entry (keeps traffic small in big games)
+const TOP_N = 10;
+const topStandings = (all = standings()) => all.slice(0, TOP_N);
+const rankMap = (all = standings()) => Object.fromEntries(all.map(s => [s.uid, s.rank]));
 
 function publishResults() {
-  const upd = { standings: standings() };
+  const all = standings(), rk = rankMap(all);
+  const upd = { standings: topStandings(all) };
   for (const p of Object.values(H.players)) {
     const last = lastRow(p);
     const fresh = Boolean(last) && (H.trialNo ? last.trial === H.trialNo : last.round === H.round);
-    upd['scores/' + p.uid] = { capital: p.capital, savings: p.savings || 0, loan: p.loan || 0, round: H.round, trial: H.trialNo || null, net: fresh ? last.net : 0, note: fresh ? last.note : null, intS: fresh ? last.intS : 0, intL: fresh ? last.intL : 0 };
+    upd['scores/' + p.uid] = { capital: p.capital, savings: p.savings || 0, loan: p.loan || 0, round: H.round, trial: H.trialNo || null, net: fresh ? last.net : 0, note: fresh ? last.note : null, intS: fresh ? last.intS : 0, intL: fresh ? last.intL : 0, rank: rk[p.uid] || null, worth: netWorth(p) };
     if (fresh && !H.trialNo) upd['ledger/' + p.uid + '/r' + H.round] = last;
   }
   return NET.api.update(R(), upd).catch(e => console.warn('publish results', e));
@@ -156,7 +178,7 @@ function saveSnapshot() {
     for (const [uid, p] of Object.entries(H.players)) players[uid] = { ...p, bet: null, lockSec: null };
     localStorage.setItem('dbooming_host_snapshot', JSON.stringify({
       room: NET.room, phase: H.phase, round: H.round, pawnPos: H.pawnPos, settings: H.settings, schedule: H.schedule,
-      players, trend: H.trend, savedAt: Date.now()
+      players, trend: H.trend, gameId: H.gameId, savedAt: Date.now()
     }));
   } catch (e) {}
 }
@@ -165,14 +187,41 @@ const clearSnapshot = () => { try { localStorage.removeItem('dbooming_host_snaps
 // =====================================================================
 // Game flow
 // =====================================================================
+// Take one pulsa per player in this game, read fresh from the database (MAIN HOST: free)
+async function chargePulsa(n) {
+  if (NET.isAdmin) return true;
+  const path = 'hosts/' + NET.uid;
+  let rec;
+  try { rec = await NET.api.get(path); } catch (e) { toast(LX('Tidak bisa membaca sisa pulsa. Cek internet lalu coba lagi.', 'Could not read your player credit. Check the internet and try again.'), 'bad'); return false; }
+  if (rec) NET.hostRec = rec;
+  const left = leftOf(rec);
+  if (n > left) {
+    toast(fill(LX('Pulsa kurang: ada {n} pemain, sisa pulsa {l}. Isi pulsa atau keluarkan {d} pemain.', 'Not enough credit: {n} players, {l} left. Top up or remove {d} players.'), { n, l: left, d: n - left }), 'bad');
+    openTopup();
+    return false;
+  }
+  try { await NET.api.set(path + '/used', usedOf(rec) + n); }
+  catch (e) { toast(LX('Gagal memotong pulsa: ', 'Could not use credit: ') + (e.code || e.message), 'bad'); return false; }
+  NET.hostRec = Object.assign({}, rec, { used: usedOf(rec) + n });
+  toast(fill(LX('{n} pulsa terpakai • sisa {l}', '{n} credits used • {l} left'), { n, l: leftOf(NET.hostRec) }), 'ok');
+  return true;
+}
+
 async function startGame() {
   if (!Object.keys(H.players).length) { toast(t('needPlayers'), 'bad'); return; }
+  if (H.starting) return;
+  H.starting = true;
+  try { if (!(await chargePulsa(Object.keys(H.players).length))) return; } finally { H.starting = false; }
   saveSettings();
   H.round = 0; H.pawnPos = 0; H.trend = []; H.lastLanded = null; H.rules = null; H.quote = null; H.trialNo = 0; H.lesson = null; H.realStart = false;
   H.quoteSeed = Math.floor(Math.random() * QUOTES.length);
+  H.aiBlocked = false;
+  H.gameId = Date.now();
   const scores = {};
   for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.savings = 0; p.loan = 0; p.ledger = []; p.trialLedger = []; p.trialLast = null; p.bet = null; scores[p.uid] = { capital: START_CAPITAL, savings: 0, loan: 0, round: 0, net: 0 }; }
-  await NET.api.update(R(), { 'meta/status': 'playing', ledger: null, bets: null, scores, standings: standings() }).catch(e => console.warn(e));
+  const all0 = standings(), rk0 = rankMap(all0);
+  for (const uid of Object.keys(scores)) { scores[uid].rank = rk0[uid] || null; scores[uid].worth = START_CAPITAL; }
+  await NET.api.update(R(), { 'meta/status': 'playing', 'meta/startedAt': NET.api.serverNow(), ledger: null, bets: null, scores, standings: topStandings(all0) }).catch(e => console.warn(e));
   await publishConfig();
   sfx.lock();
   if (H.settings.trial) startTrial(1); else nextRound();
@@ -459,7 +508,9 @@ function endTrial() {
     p.capital = START_CAPITAL; p.savings = 0; p.loan = 0; p.ledger = []; p.bet = null; p.trialLast = null;
     scores[p.uid] = { capital: START_CAPITAL, savings: 0, loan: 0, round: 0, net: 0 };
   }
-  NET.api.update(R(), { scores, standings: standings(), bets: null }).catch(e => console.warn(e));
+  const all1 = standings(), rk1 = rankMap(all1);
+  for (const uid of Object.keys(scores)) { scores[uid].rank = rk1[uid] || null; scores[uid].worth = START_CAPITAL; }
+  NET.api.update(R(), { scores, standings: topStandings(all1), bets: null }).catch(e => console.warn(e));
   toast(LX('Latihan selesai — semua kembali ke 1.000 poin. Permainan sungguhan dimulai!', 'Practice over — everyone is back to 1,000 points. The real game begins!'), 'ok');
   nextRound();
 }
@@ -490,7 +541,7 @@ function endGame(confirmFirst = false) {
   clearInterval(H.timerInt);
   if (H.betUnsub) { H.betUnsub(); H.betUnsub = null; }
   H.phase = 'ENDED';
-  const upd = { 'meta/status': 'ended', 'game/phase': 'ENDED', standings: standings() };
+  const upd = { 'meta/status': 'ended', 'meta/endedAt': NET.api.serverNow(), 'game/phase': 'ENDED', standings: topStandings() };
   for (const p of Object.values(H.players)) {
     const a = analyze(p);
     upd['scores/' + p.uid + '/final'] = { arch: a.key, avgRisk: +a.avgRisk.toFixed(1), insRate: a.insRate === null ? null : Math.round(a.insRate) };
@@ -512,7 +563,7 @@ async function playAgain() {
 }
 
 async function resumeSnapshot(snap) {
-  Object.assign(H, { phase: snap.phase, round: snap.round, pawnPos: snap.pawnPos, trend: snap.trend || [], settings: { ...H.settings, ...snap.settings } });
+  Object.assign(H, { phase: snap.phase, round: snap.round, pawnPos: snap.pawnPos, trend: snap.trend || [], gameId: snap.gameId || snap.savedAt, settings: { ...H.settings, ...snap.settings } });
   if (Array.isArray(snap.schedule) && snap.schedule.length) H.schedule = snap.schedule;
   await hostOpenRoom(snap.room);
   for (const [uid, p] of Object.entries(snap.players || {})) H.players[uid] = { ...p, ledger: p.ledger || [], bet: null };
@@ -615,7 +666,7 @@ const OPT_TIPS = {
   'quotes:false': ['Tanpa kartu kata bijak.', 'No wisdom cards.'],
   'trial:true': ['Sebelum ronde 1 ada 3 ronde latihan: T1 peluang & pengali, T2 asuransi (krisis pasti terjadi), T3 tabungan & pinjaman. Poin latihan tidak dihitung — semua kembali ke 1.000.', 'Before round 1 there are 3 practice rounds: T1 odds & multipliers, T2 insurance (a crisis will happen), T3 savings & loans. Practice points do not count — everyone restarts at 1,000.'],
   'trial:false': ['Langsung masuk ronde 1 tanpa latihan.', 'Go straight to round 1 without practice.'],
-  'ai:true': ['Di akhir permainan, AI (Claude Haiku) menulis "cerita analisa" pribadi untuk setiap peserta yang mencentang persetujuan. Yang dikirim hanya pilihan di game dan hasil hitungan — tanpa nama dan tanggal lahir. Memakai kuota AI akun Anda (1 pemain = 1 kuota).', 'At the end, AI (Claude Haiku) writes a personal "analysis story" for each player who ticked consent. Only game choices and computed results are sent — no name or birth date. Uses your AI quota (1 player = 1).'],
+  'ai:true': ['Di akhir permainan, AI (Claude Haiku) menulis "cerita analisa" pribadi untuk setiap peserta yang mencentang persetujuan. Yang dikirim hanya pilihan di game dan hasil hitungan — tanpa nama dan tanggal lahir. Sudah termasuk dalam paket Anda, untuk semua pemain di setiap game.', 'At the end, AI (Claude Haiku) writes a personal "analysis story" for each player who ticked consent. Only game choices and computed results are sent — no name or birth date. Included in your package, for every player in every game.'],
   'ai:false': ['Tanpa AI — semua peserta tetap mendapat analisa biasa (otomatis, tanpa biaya).', 'No AI — everyone still gets the standard analysis (automatic, free).'],
   'autoReport:true': ['Saat permainan selesai, laporan + CSV otomatis dikirim ke email akun Google Anda.', 'When the game ends, the report + CSV is emailed automatically to your Google account.'],
   'autoReport:false': ['Laporan tidak dikirim otomatis. Anda tetap bisa menekan "Email report" di halaman hasil.', 'No automatic email; you can still press "Email report" on the results page.']
@@ -696,6 +747,7 @@ function lobbyHtml() {
             <div class="card-title">${esc(t('participants'))} <span class="gold" id="pcount">0</span></div>
             <span class="pill teal"><span class="dot pulse"></span>live</span>
           </div>
+          <div class="pulsa-line" id="pulsa-line"></div>
           <div class="player-chips" id="lobby-players"></div>
         </div>
       </div>
@@ -715,7 +767,7 @@ function lobbyHtml() {
             <div>${lbl(t('confOpt'))}${optBtns('conf', [[true, t('on')], [false, t('off')]])}</div>
             <div>${lbl(t('quotesOpt'))}${optBtns('quotes', [[true, t('on')], [false, t('off')]])}</div>
             <div>${lbl('📧 ' + t('reportEmail'))}${optBtns('autoReport', [[true, t('on')], [false, t('off')]])}${hint(LX('Ke: ', 'To: ') + ((NET.api.user ? NET.api.user() : {}).email || '—'))}</div>
-            <div class="trial-set">${lbl('🤖 ' + LX('Analisa naratif AI', 'AI narrative analysis'))}${optBtns('ai', [[true, t('on')], [false, t('off')]])}${hint(LX('Hanya untuk peserta yang mencentang persetujuan di HP.', 'Only for players who tick consent on their phone.'))}<div class="muted set-hint" id="ai-quota">${H.settings.ai ? (H.aiQuota ? fill(LX('Kuota AI: {u} / {l} pemain terpakai', 'AI quota: {u} / {l} players used'), { u: H.aiQuota.used, l: H.aiQuota.limit }) : LX('Mengecek kuota…', 'Checking quota…')) : ''}</div></div>
+            <div class="trial-set">${lbl('🤖 ' + LX('Analisa naratif AI', 'AI narrative analysis'))}${optBtns('ai', [[true, t('on')], [false, t('off')]])}${hint(LX('Hanya untuk peserta yang mencentang persetujuan di HP.', 'Only for players who tick consent on their phone.'))}<div class="muted set-hint" id="ai-quota">${H.settings.ai ? aiPlanText() : ''}</div></div>
           </div>
           <div class="setting-label" style="margin-top:16px">${esc(t('schedule'))}</div>
           ${scheduleHtml()}
@@ -760,7 +812,11 @@ function refreshPlayers() {
   const list = document.getElementById('lobby-players');
   if (list) {
     const ps = playersArr();
+    const cap = hostCap();
     document.getElementById('pcount').textContent = ps.length;
+    if (H.phase === 'LOBBY' && H.view === 'lobby') setRoomFull(ps.length >= cap); // a top-up reopens the room
+    const pl = document.getElementById('pulsa-line');
+    if (pl) pl.innerHTML = cap === Infinity ? '' : `<span class="${cap < ps.length || cap === 0 ? 'bad' : cap - ps.length <= 10 ? 'warn' : ''}">🎫 ${esc(fill(LX('Sisa pulsa: {l} pemain', 'Player credit left: {l}'), { l: cap }))}${ps.length ? ' • ' + esc(fill(LX('game ini memakai {n}', 'this game uses {n}'), { n: ps.length })) : ''}</span><button class="btn btn-ghost pulsa-btn" onclick="openTopup()">➕ ${esc(LX('Isi pulsa', 'Top up'))}</button>`;
     list.innerHTML = ps.length ? ps.map(p => `
       <div class="pchip ${H.presence[p.uid] ? '' : 'offline'}">
         <div class="avatar" style="background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>

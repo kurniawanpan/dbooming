@@ -33,7 +33,7 @@ function pConnect() {
     const had = P.profile;
     P.profile = v;
     if (v) { NET.api.set(R('presence/' + NET.uid), true); NET.api.onDisconnectRemove(R('presence/' + NET.uid)); }
-    else if (had) toast(t('kicked'), 'bad');
+    else if (had) toast(t(P.meta && P.meta.full && P.meta.status === 'lobby' ? 'roomFull' : 'kicked'), 'bad');
     renderPlayer();
   });
   sub('game', onGame);
@@ -279,6 +279,7 @@ function joinHtml() {
   else status = `<div class="pill teal"><span class="dot"></span>${esc(NET.room)}</div>`;
   const roomOk = P.meta && P.meta.hostUid;
   const lateLocked = roomOk && P.meta.status && P.meta.status !== 'lobby';
+  const roomFull = roomOk && !lateLocked && P.meta.full === true;
   return `
     <div style="display:flex;justify-content:flex-end;gap:8px;padding:12px 14px 0">${fsButton()}${langSeg('pLang')}</div>
     <div class="join-hero">
@@ -288,7 +289,7 @@ function joinHtml() {
     </div>
     <div class="p-body">
       <div class="card card-pad" style="display:flex;flex-direction:column;gap:12px">
-        ${lateLocked ? `<div style="text-align:center"><div style="font-size:40px">🔒</div><p style="font-weight:800">${esc(t('lateClosed'))}</p></div>` : roomOk ? `
+        ${lateLocked ? `<div style="text-align:center"><div style="font-size:40px">🔒</div><p style="font-weight:800">${esc(t('lateClosed'))}</p></div>` : roomFull ? `<div style="text-align:center"><div style="font-size:40px">👥</div><p style="font-weight:800">${esc(t('roomFull'))}</p></div>` : roomOk ? `
           <div class="card-title">${esc(t('joinTitle'))}</div>
           <div class="field"><label>${esc(t('yourName'))}</label><input id="j-name" maxlength="40" autocomplete="nickname" placeholder="${esc(t('namePh'))}" onkeydown="if(event.key==='Enter')pJoin()"></div>
           <label class="team-check"><input type="checkbox" id="j-team" onchange="pTeamToggle(this.checked)"> 👥 ${esc(t('teamPlay'))}</label>
@@ -311,7 +312,7 @@ function joinHtml() {
 
 function headerHtml() {
   const g = P.game, cap = myCapital();
-  const myRank = (P.standings.find(s => s.uid === NET.uid) || {}).rank;
+  const myRank = (myStanding() || {}).rank;
   const sub = g && P.meta && P.meta.status !== 'lobby' ? (g.trial ? `🎓 ${LX('Latihan', 'Practice')} ${g.trial}/3` : `${t('round')} ${g.round}/${g.maxRounds}${myRank ? ` • ${t('rank')} #${myRank}` : ''}`) : NET.room;
   return `<div class="p-top"><div class="p-top-row">
     <div style="display:flex;align-items:center;gap:10px;min-width:0">
@@ -464,7 +465,7 @@ function resultHtml() {
 }
 
 function endedHtml() {
-  const myRank = (P.standings.find(s => s.uid === NET.uid) || {}).rank;
+  const myRank = (myStanding() || {}).rank;
   const fin = (P.score && P.score.final) || null;
   return `<div class="outcome win">
       <div style="font-size:40px">🏁</div>
@@ -542,9 +543,16 @@ function pTopic(k) {
   sfx.tap(); renderPlayer();
 }
 
+// The host sends only the top 10; outside it, this phone's own rank comes with its score
+function myStanding() {
+  const top = P.standings.find(s => s.uid === NET.uid);
+  if (top) return top;
+  const sc = P.score;
+  return sc && sc.rank ? { rank: sc.rank, uid: NET.uid, name: (P.profile && P.profile.name) || LX('Kamu', 'You'), capital: sc.worth != null ? sc.worth : sc.capital } : null;
+}
 function standingsHtml() {
   if (!P.standings.length) return '';
-  const me = P.standings.find(s => s.uid === NET.uid);
+  const me = myStanding();
   const top = P.standings.slice(0, 5);
   const showMe = me && !top.includes(me);
   return `<div class="card list-card"><div class="card-title" style="font-size:16px">🏆 ${esc(t('standings'))}</div>

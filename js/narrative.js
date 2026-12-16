@@ -108,6 +108,12 @@ async function aiCall(body) {
   return r.json();
 }
 
+// What the host sees under the AI setting: AI stories are part of the pulsa, no separate quota
+function aiPlanText() {
+  if (NET.isAdmin) return LX('AI aktif: tanpa batas (MAIN HOST).', 'AI on: no limit (MAIN HOST).');
+  return LX('Cerita AI sudah termasuk dalam pulsa pemain, tanpa biaya tambahan.', 'AI stories are included in your player credit at no extra cost.');
+}
+
 async function aiQuotaCheck() {
   const u = NET.api.user ? NET.api.user() : null;
   const show = t => { const el = document.getElementById('ai-quota'); if (el) el.textContent = t; };
@@ -125,8 +131,7 @@ async function aiQuotaCheck() {
   }
   if (res && res.ok) {
     H.aiQuota = { used: res.used, limit: res.limit };
-    show(res.admin ? fill(LX('Kuota AI: tanpa batas (MAIN HOST) · {u} cerita dibuat', 'AI quota: unlimited (MAIN HOST) · {u} stories made'), { u: res.used })
-                   : fill(LX('Kuota AI: {u} / {l} pemain terpakai', 'AI quota: {u} / {l} players used'), { u: res.used, l: res.limit }));
+    show(aiPlanText());
   } else if (res && res.error === 'no api key') show(LX('Kunci API belum dipasang di Apps Script.', 'API key not set in Apps Script yet.'));
   else { console.warn('AI quota', res); show(LX('Cek kuota gagal: ', 'Quota check failed: ') + ((res && res.error) || '?')); }
   return res;
@@ -140,15 +145,15 @@ async function requestNarrative(p) {
   try {
     const audience = audOf(H.settings.mode);
     const payload = narrativePayload(p, p.ledger, astroMode(H.settings.mode) ? p : null, audience, p.topic);
-    const res = await aiCall({ type: 'narrative', idToken: window.__aiMock ? 'mock' : await NET.api.idToken(), room: NET.room, payload });
+    const res = await aiCall({ type: 'narrative', idToken: window.__aiMock ? 'mock' : await NET.api.idToken(), room: NET.room, game: String(H.gameId || ''), payload });
     if (res && res.ok && res.text) {
       const n = { text: String(res.text).slice(0, 8000), at: Date.now(), model: res.model || 'claude-haiku-5-5' };
       (H.narr = H.narr || {})[p.uid] = n;
       await NET.api.set(R('narrative/' + p.uid), n);
       if (res.used != null) H.aiQuota = { used: res.used, limit: res.limit };
     } else if (res && res.error === 'quota') {
-      toast(fill(LX('Kuota analisa AI habis ({u}/{l}). Analisa biasa tetap tersedia.', 'AI analysis quota used up ({u}/{l}). The standard analysis is still available.'), { u: res.used, l: res.limit }), 'bad');
-      H.settings.aiBlocked = true;
+      toast(LX('Cerita AI tidak bisa dibuat: pulsa pemain belum tercatat untuk game ini. Analisa biasa tetap tersedia.', 'AI stories could not be written: player credit is not recorded for this game. The standard analysis is still available.'), 'bad');
+      H.aiBlocked = true;
     } else if (res && res.error) console.warn('AI', res.error);
   } catch (e) { console.warn('AI', e); }
   finally { AI_BUSY.delete(p.uid); }
@@ -156,8 +161,9 @@ async function requestNarrative(p) {
 
 async function requestAllNarratives() {
   if (!H.settings.ai) return;
-  for (const p of Object.values(H.players)) {
-    if (H.settings.aiBlocked) break;
-    if (p.aiOk) { await requestNarrative(p); await new Promise(r => setTimeout(r, 400)); }
+  const todo = Object.values(H.players).filter(p => p.aiOk);
+  for (let i = 0; i < todo.length; i += 10) { // 10 at a time keeps a 500-player game within a few minutes
+    if (H.aiBlocked) break;
+    await Promise.all(todo.slice(i, i + 10).map(p => requestNarrative(p)));
   }
 }

@@ -3,10 +3,14 @@
  *
  *  type 'report'   : end-of-game report → emailed to the signed-in HOST's own verified address
  *  type 'register' : a new HOST asked for activation → notice to the MAIN HOST (the script owner)
- *  type 'narrative': AI analysis story for one consenting player (Claude Haiku) — counted against the host's quota
+ *  type 'narrative': AI analysis story for one consenting player (Claude Haiku) — included in the host's pulsa
  *
  * AI setup (once): Project Settings ▸ Script properties ▸ add ANTHROPIC_KEY = your Anthropic API key.
- * Quota: AI_LIMIT_DEFAULT players per host for life (+ hosts/{uid}/aiBonus from referrals); override one host with property AI_LIMIT_<uid>.
+ * Limit: no separate AI quota. A host can get at most as many stories as player credits they have used
+ * (hosts/{uid}/used, taken when a game starts) plus AI_SLACK. The MAIN HOST has no limit.
+ *
+ * Cleanup (once): run setupCleanup() from the editor. Every night it deletes rooms whose last game
+ * ended more than ROOM_DAYS days ago (the host already has the report and CSV by email).
  *
  * Every request carries the host's Firebase ID token. Google's Identity Toolkit verifies it, then the
  * script reads hosts/{uid} as the project owner; recipients never come from the request body.
@@ -15,7 +19,8 @@
  */
 var DB_URL = 'https://take-risk-to-win-default-rtdb.asia-southeast1.firebasedatabase.app';
 var AI_MODEL = 'claude-haiku-5-5';
-var AI_LIMIT_DEFAULT = 500;
+var AI_SLACK = 20;    // extra stories allowed above the credits used (late consent, retries)
+var ROOM_DAYS = 30;   // rooms are deleted this many days after their last activity
 
 function doPost(e) {
   try {
@@ -53,8 +58,8 @@ function verify_(idToken) {
   if (!rec && !admin) return null;
   return { uid: uid, email: u.email, name: (rec && rec.name) || u.displayName || '', rec: rec, admin: admin, active: admin || (rec && rec.status === 'active') };
 }
-function db_(path) {
-  var r = UrlFetchApp.fetch(DB_URL + path + '.json', { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+function db_(path, query) {
+  var r = UrlFetchApp.fetch(DB_URL + path + '.json' + (query ? '?' + query : ''), { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
   if (r.getResponseCode() !== 200) throw new Error('db ' + r.getResponseCode() + ' — run authorize() once in the editor');
   return JSON.parse(r.getContentText());
 }
@@ -93,22 +98,23 @@ function register_(who, d) {
   var link = String(d.adminUrl || '').indexOf('https://') === 0 ? d.adminUrl : '';
   var html = '<div style="font-family:Arial,sans-serif"><h3>CASHINO ROYALE — host baru menunggu aktivasi</h3>' +
     '<p><b>' + esc_(r.name) + '</b> (' + esc_(r.org || '') + ')<br>📧 ' + esc_(who.email) + (r.wa ? '<br>📱 ' + esc_(r.wa) : '') + '</p>' +
-    '<p>💸 Jumlah: <b>Rp' + Number(r.price || 100000).toLocaleString('id-ID') + '</b> • Pengirim: <b>' + esc_(r.payer) + '</b> • ' + esc_(r.paidOn) + ' • Berita: <b>' + esc_(r.ref) + '</b>' + (r.referral ? '<br>🎟 Kode referal: <b>' + esc_(r.referral) + '</b>' : '') + '</p>' +
+    '<p>📦 Paket: <b>' + esc_(r.plan === 'family' ? 'Teacher & Family (50 pulsa pemain)' : 'Trainer (500 pulsa pemain)') + '</b><br>💸 Jumlah: <b>Rp' + Number(r.price || 100000).toLocaleString('id-ID') + '</b> • Pengirim: <b>' + esc_(r.payer) + '</b> • ' + esc_(r.paidOn) + ' • Berita: <b>' + esc_(r.ref) + '</b>' + (r.referral ? '<br>🎟 Kode referal: <b>' + esc_(r.referral) + '</b>' : '') + '</p>' +
     (link ? '<p><a href="' + esc_(link) + '" style="background:#d6ae54;color:#241500;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold">Buka halaman MAIN HOST</a></p>' : '') +
     '<p style="color:#777;font-size:12px">Cocokkan dengan mutasi rekening sebelum menekan Aktifkan.</p></div>';
   MailApp.sendEmail({ to: owner, subject: 'CASHINO ROYALE — host baru: ' + r.name, htmlBody: html, name: 'CASHINO ROYALE' });
   return out_({ ok: true });
 }
 
-// ---- AI narrative: one call per consenting player, counted per host ----
+// ---- AI narrative: one call per consenting player, covered by the player credit the host used ----
 function narrative_(who, d) {
   var props = PropertiesService.getScriptProperties();
   var key = props.getProperty('ANTHROPIC_KEY');
-  var usedK = 'AI_USED_' + who.uid;
-  // base quota (or a per-host override) + referral bonus: +50 per referred host that was activated
-  var limit = Number(props.getProperty('AI_LIMIT_' + who.uid) || AI_LIMIT_DEFAULT) + (Number(who.rec && who.rec.aiBonus) || 0);
-  var used = Number(props.getProperty(usedK) || 0);
-  if (d.check) return out_({ ok: Boolean(key), error: key ? null : 'no api key', used: used, limit: limit, admin: who.admin });
+  var countK = 'AI_N_' + who.uid;      // stories written since the pulsa model started
+  var totalK = 'AI_USED_' + who.uid;   // lifetime total, for the owner's information only
+  var credits = Number(who.rec && who.rec.used) || 0;
+  var limit = credits + AI_SLACK;
+  var used = Number(props.getProperty(countK) || 0);
+  if (d.check) return out_({ ok: Boolean(key), error: key ? null : 'no api key', used: used, limit: limit, admin: who.admin, total: Number(props.getProperty(totalK) || 0) });
   if (!key) return out_({ ok: false, error: 'no api key' });
   if (!who.admin && used >= limit) return out_({ ok: false, error: 'quota', used: used, limit: limit });
   var data = JSON.stringify(d.payload || {});
@@ -135,11 +141,35 @@ function narrative_(who, d) {
   var text = (j.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('\n').trim();
   if (!text) return out_({ ok: false, error: 'empty answer (' + j.stop_reason + ')' });
   var lock = LockService.getScriptLock();
-  lock.waitLock(5000);
-  used = Number(props.getProperty(usedK) || 0) + 1;
-  props.setProperty(usedK, String(used));
+  lock.waitLock(10000);
+  used = Number(props.getProperty(countK) || 0) + 1;
+  props.setProperty(countK, String(used));
+  props.setProperty(totalK, String(Number(props.getProperty(totalK) || 0) + 1));
   lock.releaseLock();
   return out_({ ok: true, text: text, used: used, limit: limit, model: AI_MODEL });
+}
+
+// ---- nightly cleanup of old rooms (keeps the database small; reports are already in the host's email) ----
+function cleanupRooms() {
+  var cut = Date.now() - ROOM_DAYS * 864e5, gone = 0;
+  var keys = Object.keys(db_('/rooms', 'shallow=true') || {});
+  keys.slice(0, 400).forEach(function (room) {
+    var m = db_('/rooms/' + encodeURIComponent(room) + '/meta') || {};
+    var last = Math.max(Number(m.createdAt) || 0, Number(m.startedAt) || 0, Number(m.endedAt) || 0);
+    if (last < cut) { dbDelete_('/rooms/' + encodeURIComponent(room)); gone++; }
+  });
+  Logger.log('rooms checked ' + keys.length + ', deleted ' + gone);
+  return gone;
+}
+function dbDelete_(path) {
+  var r = UrlFetchApp.fetch(DB_URL + path + '.json', { method: 'delete', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+  if (r.getResponseCode() !== 200) throw new Error('db delete ' + r.getResponseCode());
+}
+// Run once from the editor: schedules cleanupRooms() every night around 02:00 and runs it now
+function setupCleanup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cleanupRooms') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('cleanupRooms').timeBased().everyDays(1).atHour(2).create();
+  Logger.log('cleanup scheduled; deleted now: ' + cleanupRooms());
 }
 
 function aiSystem_(lang, adult) {
