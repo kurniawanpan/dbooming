@@ -1278,3 +1278,12 @@ html[data-mode="player"] body { padding-left: env(safe-area-inset-left); padding
 .el-explain > div { background: rgba(0,0,0,.2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; display: flex; flex-direction: column; }
 .el-explain > div.me { border-color: var(--gold); background: rgba(255,200,61,.12); }
 .el-explain small { font-size: 12px; color: var(--muted); font-weight: 700; }
+/* deeper BaZi / astro reading */
+.ast-more > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.ast-more > summary .acc-k { font-weight: 700; font-size: 12px; color: var(--muted, #9fb3d1); }
+.ast-more .acc-b { padding-top: 8px; display: grid; gap: 8px; }
+.ast-more ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.ast-more .yr { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: grid; gap: 4px; }
+.ast-more .yr.now { border-color: var(--gold, #f5c542); }
+.ast-more .yr-tag { font-size: 11px; font-weight: 900; padding: 1px 7px; border-radius: 999px; background: var(--gold, #f5c542); color: #1a1a1a; }
+.ast-more .hab ul { margin-top: 4px; }

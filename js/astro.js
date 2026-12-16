@@ -451,6 +451,7 @@ function astroHtml(a, rows = [], ga = null, audience = 'adult') {
       <div class="elbars">${Object.entries(bal).map(([e, n]) => `<div class="elb"><span>${esc(L2(W_EL[e]))}</span><i style="width:${n * 9}%" class="el-${{ fire: 'fire', earth: 'earth', air: 'metal', water: 'water' }[e]}"></i><b>${n}</b></div>`).join('')}</div>
       <div>${fill(LX('Paling banyak: <b>{e}</b> — {m}.', 'Most present: <b>{e}</b> — {m}.'), { e: esc(L2(W_EL[topW])), m: esc(L2({ fire: ['semangat dan keberanian', 'energy and courage'], earth: ['kestabilan dan hal yang nyata', 'stability and tangible things'], air: ['ide, percakapan, dan strategi', 'ideas, conversation and strategy'], water: ['perasaan dan intuisi', 'feelings and intuition'] }[topW])) })}</div></div>`;
   }
+  html += astroMoreHtml(a, rows, ga, V);
   // The mirror
   const M = rows.length ? mirrorRows(a, rows, ga) : [];
   if (M.length) {
@@ -485,4 +486,122 @@ function astroHtml(a, rows = [], ga = null, audience = 'adult') {
     ? 'BaZi & astrology are shown as a mirror for reflection, not as a scientific prediction. Your choices matter more than your chart.'
     : V('BaZi & astrologi ditampilkan sebagai cermin untuk refleksi, bukan prediksi ilmiah. Pilihan{mu} lebih menentukan daripada peta lahir{mu}.')}</div></div>`;
   return html;
+}
+
+// =====================================================================
+// Deeper reading (plain language): the years ahead, balancing elements,
+// money style in BaZi and in Western astrology. Works without a birth time.
+// =====================================================================
+const EL_ICON = { wood: '🌳', fire: '🔥', earth: '⛰️', metal: '⚙️', water: '💧' };
+const CLASH = { '子': '午', '午': '子', '丑': '未', '未': '丑', '寅': '申', '申': '寅', '卯': '酉', '酉': '卯', '辰': '戌', '戌': '辰', '巳': '亥', '亥': '巳' };
+const COMBINE = { '子': '丑', '丑': '子', '寅': '亥', '亥': '寅', '卯': '戌', '戌': '卯', '辰': '酉', '酉': '辰', '巳': '申', '申': '巳', '午': '未', '未': '午' };
+const YEAR_ROLE = {
+  peer: ['Tahun teman dan saingan. Banyak orang di sekitar{mu} mengejar hal yang sama. Bagus untuk kerja sama, tapi hati-hati ikut-ikutan saat memakai {cash}.', 'A year of peers and rivals. Many people around you chase the same things. Good for teamwork, but careful not to copy others when spending {cash}.'],
+  output: ['Tahun ide dan ekspresi. Cocok untuk mencoba hal baru dan menunjukkan karya{mu}. Hati-hati belanja hanya karena ingin senang.', 'A year of ideas and expression. Good for trying new things and showing your work. Careful with spending just to feel good.'],
+  wealth: ['Tahun uang dan peluang. Peluang lebih mudah terlihat. Pilih yang benar-benar {k} pahami, tidak perlu semua diambil.', 'A year of money and opportunity. Chances are easier to spot. Pick the ones you truly understand; you don\'t need to take them all.'],
+  power: ['Tahun aturan dan tanggung jawab. Tugas di {work} bisa bertambah. Jadwal dan disiplin akan sangat membantu.', 'A year of rules and responsibility. Tasks at {work} may grow. A schedule and discipline will help a lot.'],
+  resource: ['Tahun belajar dan dukungan. Waktu yang baik untuk belajar, menabung, dan minta nasihat, bukan untuk nekat.', 'A year of learning and support. A good time to learn, save and ask for advice, not to gamble big.']
+};
+const HABITS = {
+  wood: [['Buat rencana kecil tiap minggu, misalnya target tabungan.', 'Make a small weekly plan, such as a savings target.'], ['Pelajari satu hal baru setiap minggu.', 'Learn one new thing every week.'], ['Jalan-jalan di taman atau rawat tanaman.', 'Walk in a park or look after a plant.']],
+  fire: [['Ceritakan rencana{mu} ke teman sebelum memutuskan.', 'Talk your plan through with a friend before deciding.'], ['Olahraga pagi dan kena sinar matahari.', 'Exercise in the morning and get some sunlight.'], ['Rayakan kemajuan kecil, bukan hanya hasil besar.', 'Celebrate small progress, not only big wins.']],
+  earth: [['Sisihkan tabungan dulu, baru belanja.', 'Put savings aside first, then spend.'], ['Jaga jam tidur dan makan yang teratur.', 'Keep regular sleep and meal times.'], ['Catat pengeluaran setiap hari.', 'Write down what you spend each day.']],
+  metal: [['Buat aturan sendiri, misalnya paling banyak 10% untuk coba-coba.', 'Set your own rule, such as at most 10% for trying things out.'], ['Rapikan meja, tas, atau dompet.', 'Tidy your desk, bag or wallet.'], ['Selesaikan satu tugas sebelum mulai yang lain.', 'Finish one task before starting the next.']],
+  water: [['Beri jeda satu malam sebelum keputusan besar.', 'Sleep on big decisions for one night.'], ['Minum air yang cukup dan istirahat.', 'Drink enough water and rest.'], ['Dengarkan dulu sebelum bicara.', 'Listen first before speaking.']]
+};
+const VENUS_MONEY = { fire: ['suka memakai uang untuk pengalaman seru dan hadiah', 'likes spending on fun experiences and gifts'], earth: ['suka barang nyata yang awet, dan senang melihat tabungan bertambah', 'likes real, lasting things and enjoys watching savings grow'], air: ['suka memakai uang untuk bertemu orang dan belajar', 'likes spending on meeting people and learning'], water: ['memakai uang untuk orang tersayang dan rasa aman', 'spends on loved ones and on feeling safe'] };
+const JUP_MONEY = { fire: ['lewat keberanian mencoba hal baru', 'by daring to try new things'], earth: ['lewat sabar dan konsisten, sedikit demi sedikit', 'through patience and consistency, bit by bit'], air: ['lewat belajar dan punya banyak teman', 'through learning and a wide circle of friends'], water: ['lewat membantu dan memahami orang lain', 'by helping and understanding others'] };
+const SAT_MONEY = { fire: ['belajar menunggu sebelum membeli', 'learning to wait before buying'], earth: ['sudah cenderung hemat, jangan sampai terlalu takut memakai uang', 'already thrifty; careful not to be too afraid to spend'], air: ['butuh aturan uang yang jelas dan tertulis', 'needs clear, written money rules'], water: ['jangan belanja karena perasaan sedang naik turun', 'avoid spending when your mood swings'] };
+const HOUSE2_MONEY = { fire: ['menghasilkan uang lewat inisiatif dan keberanian', 'earns through initiative and courage'], earth: ['menghasilkan uang lewat kerja yang tekun dan menyimpannya dengan baik', 'earns through steady work and keeps it well'], air: ['menghasilkan uang lewat ide, bicara, dan jaringan', 'earns through ideas, talking and networks'], water: ['menghasilkan uang lewat kepedulian dan intuisi', 'earns through care and intuition'] };
+
+function baziYearNow() {
+  const now = new Date(), y = now.getFullYear();
+  // the BaZi year starts around 4 February (Li Chun)
+  return (now.getMonth() === 0 || (now.getMonth() === 1 && now.getDate() < 4)) ? y - 1 : y;
+}
+
+function astroMoreHtml(a, rows, ga, V) {
+  const b = a.bazi, d = a.deep, w = a.west, en = LANG === 'en';
+  const T = (id, e) => V(en ? e : id);
+  const sec = (icon, title, sub, body) => `<details class="acc-sub ast-more"><summary>${icon} ${esc(title)}<span class="acc-k">${esc(sub)}</span></summary><div class="acc-b">${body}</div></details>`;
+  let out = '';
+  if (b && d) {
+    const dm = b.dayMaster;
+    // 1. The years ahead
+    const y0 = baziYearNow();
+    const years = [y0, y0 + 1, y0 + 2].map(y => {
+      const p = pillar((y - 4) % 10, (y - 4) % 12);
+      const [role] = tenGod(dm, p.stem);
+      const els = [p.stem.el, p.branch.el];
+      const helps = els.some(e => d.helpful.includes(e));
+      const clash = CLASH[b.day.branch.zh] === p.branch.zh, comb = COMBINE[b.day.branch.zh] === p.branch.zh;
+      const notes = [];
+      notes.push(helps
+        ? T('Elemen tahun ini membantu peta lahir{mu} lebih seimbang.', 'This year\'s elements help balance your chart.')
+        : T('Elemen tahun ini tidak banyak menyeimbangkan, jadi jaga ritme dan jangan memaksakan diri.', 'This year\'s elements don\'t balance much, so keep a steady pace and don\'t push too hard.'));
+      if (clash) notes.push(T('Tahun ini "bertabrakan" dengan pilar Hari{mu}: biasanya tanda banyak perubahan. Siapkan rencana cadangan.', 'This year "clashes" with your Day pillar: often a sign of change. Keep a backup plan.'));
+      if (comb) notes.push(T('Tahun ini "bergandengan" dengan pilar Hari{mu}: biasanya mudah mendapat teman dan kerja sama.', 'This year "pairs up" with your Day pillar: often easier to find friends and partners.'));
+      return `<div class="yr ${y === y0 ? 'now' : ''}"><div class="yr-h"><b>${y}</b> ${p.stem.zh}${p.branch.zh} <span class="muted">${EL_ICON[p.stem.el]} ${esc(elName(p.stem.el))} • ${EL_ICON[p.branch.el]} ${esc(elName(p.branch.el))} • ${esc(L2(p.branch.an))}</span>${y === y0 ? ` <span class="yr-tag">${en ? 'this year' : 'tahun ini'}</span>` : ''}</div>
+        <div>${ROLE[role].icon} ${esc(V(L2(YEAR_ROLE[role])))}</div><div class="muted">${esc(notes.join(' '))}</div></div>`;
+    }).join('');
+    out += sec('📅', en ? 'Your years ahead' : 'Tahun-tahun ke depan', en ? 'this year and the next 2' : 'tahun ini dan 2 tahun berikutnya',
+      `<p class="muted">${esc(T('Setiap tahun punya elemennya sendiri. BaZi membaca bagaimana elemen tahun itu bertemu dengan elemen diri{mu} (Day Master).', 'Every year has its own elements. BaZi reads how that year\'s elements meet your own element (Day Master).'))}</p>${years}
+       <p class="muted" style="font-size:12px">${esc(T('Pilar keberuntungan 10 tahunan butuh jenis kelamin untuk menentukan arah hitungannya. Karena tidak ditanyakan di game, yang ditampilkan adalah energi per tahun.', 'The 10-year luck pillars need gender to set their direction. As the game doesn\'t ask for it, the yearly energy is shown instead.'))}</p>`);
+
+    // 2. Balancing elements and habits
+    const hel = d.helpful.slice(0, 2);
+    out += sec('🌿', en ? 'Elements that balance you' : 'Elemen penyeimbang', hel.map(e => elName(e)).join(' + '),
+      `<p>${esc(T('Elemen penyeimbang adalah elemen yang membuat peta lahir{mu} lebih seimbang. Ini bukan jimat. Anggap saja sebagai kebiasaan kecil yang bisa dicoba.', 'Balancing elements are the ones that make your chart more even. They are not a charm; think of them as small habits worth trying.'))}</p>
+       <p class="muted">${esc(d.strength === 'strong' ? T('Elemen diri{mu} sudah kuat, jadi yang menyeimbangkan adalah elemen yang menyalurkan tenaga itu.', 'Your element is already strong, so balance comes from elements that channel that energy.')
+         : d.strength === 'weak' ? T('Elemen diri{mu} kurang didukung, jadi yang menyeimbangkan adalah elemen yang menguatkan dan menemani.', 'Your element lacks support, so balance comes from elements that strengthen and accompany it.')
+         : T('Peta lahir{mu} cukup seimbang, jadi yang paling membantu adalah elemen yang paling sedikit.', 'Your chart is fairly balanced, so the scarcest element helps most.'))}</p>
+       ${hel.map(e => `<div class="hab"><b>${EL_ICON[e]} ${esc(elName(e))}</b> <span class="muted">(${esc(L2(EL_MEAN[e]))})</span><ul>${HABITS[e].map(h => `<li>${esc(V(L2(h)))}</li>`).join('')}</ul></div>`).join('')}`);
+
+    // 3. Money style in BaZi vs the game
+    const tot = Object.values(d.roles).reduce((x, y) => x + y, 0) || 1;
+    const wShare = d.roles.wealth / tot, steady = d.gods['正财'] || 0, windfall = d.gods['偏财'] || 0, rob = d.gods['劫财'] || 0;
+    const pts = [];
+    pts.push(wShare > 0.25 ? T('Peran "Uang & peluang" menonjol: {k} cepat melihat peluang.', 'The "Money & opportunity" role stands out: you spot chances quickly.')
+      : wShare < 0.12 ? T('Peran "Uang & peluang" kecil: uang bukan pendorong utama{mu}, ada hal lain yang lebih menggerakkan.', 'The "Money & opportunity" role is small: money isn\'t your main driver; other things move you more.')
+      : T('Peran "Uang & peluang" sedang: uang penting, tapi bukan segalanya.', 'The "Money & opportunity" role is moderate: money matters, but it isn\'t everything.'));
+    if (steady + windfall > 0) pts.push(steady >= windfall
+      ? T('Lebih condong ke "Penghasilan tetap": cocok dengan menabung rutin dan hasil yang pasti.', 'Leans to "Steady income": suits regular saving and sure results.')
+      : T('Lebih condong ke "Peluang tak terduga": tertarik pada hasil besar sekaligus. Bagus untuk berani, tapi perlu batas.', 'Leans to "Windfall": drawn to big results at once. Good for courage, but it needs limits.'));
+    if (rob >= 1) pts.push(T('Unsur "Saingan" cukup ada: keputusan uang bisa terpengaruh teman, misalnya ikut membeli atau ikut bertaruh.', 'The "Rival" piece is present: money decisions can be swayed by friends, such as buying or betting along.'));
+    if (wShare > 0.2) pts.push(d.strength === 'weak'
+      ? T('Peluang banyak, tapi tenaga{mu} terbatas: pilih sedikit peluang dan jaga modal.', 'Plenty of chances but limited energy: pick a few and protect your capital.')
+      : d.strength === 'strong' ? T('Elemen diri{mu} kuat, jadi biasanya sanggup memegang peluang besar.', 'Your element is strong, so you can usually handle big chances.') : '');
+    let game = '';
+    if (rows && rows.length && ga) {
+      const gm = gameLeans(rows, ga), ch = chartLeans(a);
+      const band = v => v > 0.25 ? 1 : v < -0.25 ? -1 : 0;
+      const same = band(gm.risk) === band(ch.risk);
+      const habit = [ga.saved ? T('menabung', 'saved') : '', ga.borrowed ? T('meminjam', 'borrowed') : ''].filter(Boolean).join(T(' dan ', ' and '));
+      game = `<div class="ast-card"><div class="ast-k">${esc(T('Dibandingkan dengan cara{mu} bermain', 'Compared with how you played'))}</div>
+        ${esc(fill(T('Di game {k} bermain {l}, rata-rata {s}% modal per ronde{h}. ', 'In the game you played {l}, on average {s}% of capital per round{h}. '), { l: leanWord('risk', gm.risk), s: Math.round(ga.avgStake || 0), h: habit ? fill(T(', dan sempat {x}', ', and you {x}'), { x: habit }) : '' }))}
+        ${esc(same ? T('Ini selaras dengan gaya uang di peta lahir{mu}.', 'This matches the money style in your chart.') : T('Ini berbeda dari gaya uang di peta lahir{mu}. Menarik untuk direnungkan: mana yang lebih menggambarkan diri{mu}?', 'This differs from the money style in your chart. Worth reflecting on: which one describes you better?'))}</div>`;
+    }
+    out += sec('💰', en ? 'Money style in BaZi' : 'Gaya uang menurut BaZi', game ? (en ? 'compared with your game' : 'dibandingkan dengan game') : (en ? 'income and spending' : 'penghasilan dan belanja'),
+      `<ul>${pts.filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${game}`);
+  }
+  // 4. Money style in Western astrology (works without birth time)
+  if (w && w.venus && w.jupiter && w.saturn) {
+    const li = [
+      fill(T('<b>Venus di {s}</b>: {x}.', '<b>Venus in {s}</b>: {x}.'), { s: esc(signName(w.venus.name)), x: esc(L2(VENUS_MONEY[w.venus.el])) }),
+      fill(T('<b>Jupiter di {s}</b>: uang{mu} paling mudah bertumbuh {x}.', '<b>Jupiter in {s}</b>: your money grows best {x}.'), { s: esc(signName(w.jupiter.name)), x: esc(L2(JUP_MONEY[w.jupiter.el])) }),
+      fill(T('<b>Saturnus di {s}</b>: pelajaran uang{mu}, {x}.', '<b>Saturn in {s}</b>: your money lesson, {x}.'), { s: esc(signName(w.saturn.name)), x: esc(L2(SAT_MONEY[w.saturn.el])) })
+    ];
+    let h2 = '';
+    if (w.asc) {
+      const i = SIGNS.findIndex(s => s[0] === w.asc.name), s2 = SIGNS[(i + 1) % 12];
+      li.push(fill(T('<b>Rumah ke-2 di {s}</b> (rumah uang): {x}.', '<b>2nd house in {s}</b> (the money house): {x}.'), { s: esc(signName(s2[0])), x: esc(L2(HOUSE2_MONEY[s2[1]])) }));
+    } else {
+      h2 = `<p class="muted" style="font-size:12px">${esc(T('Jam lahir tidak diisi, jadi "rumah uang" (rumah ke-2) dilewati. Venus, Jupiter, dan Saturnus bergerak lambat, jadi tetap bisa dibaca dari tanggal lahir saja.', 'No birth time was given, so the "money house" (2nd house) is skipped. Venus, Jupiter and Saturn move slowly, so they can still be read from the birth date alone.'))}</p>`;
+    }
+    out += sec('🪐', en ? 'Money style in astrology' : 'Gaya uang menurut astrologi', 'Venus • Jupiter • Saturnus'.replace('Saturnus', en ? 'Saturn' : 'Saturnus'),
+      `<p class="muted">${esc(T('Dalam astrologi, Venus menunjukkan apa yang {k} hargai, Jupiter cara bertumbuh, dan Saturnus pelajaran tentang batas.', 'In astrology, Venus shows what you value, Jupiter how you grow, and Saturn your lessons about limits.'))}</p>
+       <ul>${li.map(x => `<li>${x}</li>`).join('')}</ul>${h2}`);
+  }
+  if (!out) return '';
+  return `<div class="ast-title">🔭 ${en ? 'A deeper look' : 'Lebih dalam'}</div><div class="muted" style="font-size:12px;margin-bottom:6px">${esc(T('Ketuk tiap bagian untuk membuka.', 'Tap each part to open it.'))}</div>${out}`;
 }
