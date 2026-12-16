@@ -78,7 +78,8 @@ function createLocalBackend() {
     get: async p => getAt(p),
     on: (p, cb) => { const l = { path: p, cb }; listeners.add(l); setTimeout(() => cb(getAt(p)), 0); return () => listeners.delete(l); },
     onDisconnectRemove: p => { onLeave.push(p); },
-    serverNow: () => Date.now()
+    serverNow: () => Date.now(),
+    stamp: () => Date.now()
   };
   return api;
 }
@@ -129,7 +130,8 @@ async function createFirebaseBackend(cfg) {
     get: async p => (await F.get(r(p))).val(),
     on: (p, cb) => F.onValue(r(p), s => cb(s.val()), err => console.warn('[firebase] listen', p, err && err.message)),
     onDisconnectRemove: p => F.onDisconnect(r(p)).remove(),
-    serverNow: () => Date.now() + offset
+    serverNow: () => Date.now() + offset,
+    stamp: () => ({ '.sv': 'timestamp' })
   };
   return api;
 }

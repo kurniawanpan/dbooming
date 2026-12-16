@@ -200,7 +200,7 @@ function screenRegister(u, rec) {
         const data = { email: u.email, name, org, wa: val('r-wa'), payer, paidOn, ref: hostRef(u.uid), plan, price: price(), status: 'pending', requestedAt: NET.api.serverNow() };
         if (ref) {
           data.referral = ref.code; data.referrer = ref.uid;
-          data.refAt = v.referrer === ref.uid && typeof v.refAt === 'number' ? v.refAt : NET.api.serverNow();
+          data.refAt = v.referrer === ref.uid && typeof v.refAt === 'number' ? v.refAt : NET.api.stamp();
           if (ref.trial) data.refTrial = true;
         }
         if (v.plan === 'trial' || v.fromTrial) data.fromTrial = true;
@@ -345,7 +345,7 @@ function screenTrial(u, rec) {
         if (org) data.org = org.slice(0, 80);
         if (team) data.team = team;
         const dev = deviceId(); if (dev) data.dev = dev;
-        if (inv) { data.referral = inv.code; data.referrer = inv.uid; data.refAt = NET.api.serverNow(); if (inv.trial) data.refTrial = true; }
+        if (inv) { data.referral = inv.code; data.referrer = inv.uid; data.refAt = NET.api.stamp(); if (inv.trial) data.refTrial = true; }
         try {
           await NET.api.set('hosts/' + u.uid, data);
           if (inv) { try { await NET.api.set('refCodes/' + inv.code + '/uses/' + u.uid, true); } catch (e) {} try { localStorage.removeItem('cr_ref'); } catch (e) {} }
