@@ -211,14 +211,14 @@ const AVATAR_COLORS = ['#ffc83d', '#2ee6c5', '#4cc3ff', '#ff8fa3', '#b794f6', '#
 function avatarColor(name) { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return AVATAR_COLORS[h % AVATAR_COLORS.length]; }
 function initials(name) { return String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?'; }
 
-function toast(msg, kind = '') {
+function toast(msg, kind = '', ms = 3000) {
   const box = document.getElementById('toasts');
   if (!box) return;
   const el = document.createElement('div');
   el.className = 'toast ' + kind;
   el.textContent = msg;
   box.appendChild(el);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(8px)'; setTimeout(() => el.remove(), 300); }, 3000);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(8px)'; setTimeout(() => el.remove(), 300); }, ms);
 }
 
 // Catatan hasil ronde disimpan terstruktur lalu ditulis dalam bahasa yang aktif

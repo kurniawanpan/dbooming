@@ -353,12 +353,24 @@ function screenTrial(u, rec) {
           sfx.win();
           toast(LX('Trial HOST aktif! Kamu punya ' + TRIAL_CREDITS + ' pulsa pemain gratis.', 'Your HOST trial is live! You have ' + TRIAL_CREDITS + ' free player credits.'), 'ok');
           resolve('active');
-        } catch (e) { toast(LX('Gagal mengaktifkan: ', 'Could not activate: ') + (e.code || e.message), 'bad'); }
+        } catch (e) { toast(await trialWhy(u, data, e), 'bad', 12000); }
       };
     };
     gateRerender = () => { draw(); bind(); };
     draw(); bind();
   });
+}
+
+// Why a trial sign-up was refused, in words the person (and the admin) can act on
+async function trialWhy(u, data, e) {
+  const code = (e && (e.code || e.message)) || '';
+  let rec = null, readErr = '';
+  try { rec = await NET.api.get('hosts/' + u.uid); } catch (x) { readErr = (x && (x.code || x.message)) || 'read failed'; }
+  console.warn('[trial] refused', { code, uid: u.uid, email: u.email, verified: u.verified, existing: rec, readErr, keys: Object.keys(data || {}) });
+  if (!/permission/i.test(code)) return LX('Gagal mengaktifkan: ', 'Could not activate: ') + code;
+  if (!u.verified) return LX('Trial ditolak: Google belum memverifikasi email ' + u.email + '. Coba dengan akun Gmail lain.', 'Trial refused: Google has not verified the email ' + u.email + '. Please try another Gmail account.');
+  if (rec && !(rec.status === 'pending' && !rec.fromTrial)) return LX('Trial ditolak: akun ' + u.email + ' sudah punya data HOST (status: ' + (rec.status || '?') + (rec.plan ? ', paket: ' + rec.plan : '') + '). Admin bisa menghapusnya dulu di halaman Admin.', 'Trial refused: ' + u.email + ' already has a HOST record (status: ' + (rec.status || '?') + (rec.plan ? ', package: ' + rec.plan : '') + '). The admin can delete it first on the Admin page.');
+  return LX('Trial ditolak oleh database (' + code + '). Kirim pesan ini ke admin: ' + u.email, 'Trial refused by the database (' + code + '). Send this to the admin: ' + u.email);
 }
 
 // An account the MAIN HOST switched off: say so plainly instead of showing the sign-up form again
