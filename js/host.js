@@ -16,7 +16,8 @@ const H = {
   settings: { ...DEFAULT_SETTINGS }, schedule: PRESET_SCHEDULE.map(r => ({ ...r })), rules: null, rulesChanged: false,
   players: {}, presence: {}, trend: [], lastLanded: null, quote: null, quoteSeed: 0,
   unsubs: [], betUnsub: null, timerInt: null, animPos: null, view: null, dicePrev: null,
-  trialNo: 0, scripted: null, lesson: null, realStart: false
+  trialNo: 0, scripted: null, lesson: null, realStart: false,
+  demo: false, demoSaved: null, paused: false, pausedLeft: 0, botTimers: []
 };
 const roundKey = () => H.trialNo ? 't' + H.trialNo : 'r' + H.round;
 const digitalDice = () => Boolean(H.trialNo) || H.settings.dice === 'digital';
@@ -27,7 +28,7 @@ try { Object.assign(H.settings, JSON.parse(localStorage.getItem('dbooming_host_s
 H.settings.reportUrl = REPORT_URL;
 if (H.settings.autoReport == null) H.settings.autoReport = true;
 try { const sc = JSON.parse(localStorage.getItem('dbooming_host_schedule') || 'null'); if (Array.isArray(sc) && sc.length) H.schedule = sc; } catch (e) {}
-const saveSettings = () => { try { localStorage.setItem('dbooming_host_settings', JSON.stringify(H.settings)); localStorage.setItem('dbooming_host_schedule', JSON.stringify(H.schedule)); } catch (e) {} };
+const saveSettings = () => { if (H.demo) return; try { localStorage.setItem('dbooming_host_settings', JSON.stringify(H.settings)); localStorage.setItem('dbooming_host_schedule', JSON.stringify(H.schedule)); } catch (e) {} };
 
 function rulesForRound(r) {
   const rows = [...H.schedule].sort((a, b) => a.from - b.from);
@@ -61,7 +62,7 @@ async function hostOpenRoom(code, attempt = 0) {
     toast('Room error: ' + (e.code || e.message), 'bad');
   }
   H.unsubs.push(NET.api.on(R('roster'), onRoster));
-  H.unsubs.push(NET.api.on(R('presence'), v => { H.presence = v || {}; refreshPlayers(); }));
+  H.unsubs.push(NET.api.on(R('presence'), v => { H.presence = Object.assign(v || {}, botPresence()); refreshPlayers(); }));
   H.unsubs.push(NET.api.on(R('narrative'), v => { H.narr = v || {}; }));
 }
 
@@ -92,6 +93,7 @@ function onRoster(v) {
   const roster = v || {};
   const active = H.phase !== 'LOBBY';
   const cap = hostCap();
+  const realN = () => Object.values(H.players).filter(p => !p.bot).length;
   // newcomers in the order they joined, so the first ones in get the seats
   const entries = Object.entries(roster).sort((a, b) => ((a[1] && a[1].joinedAt) || 0) - ((b[1] && b[1].joinedAt) || 0));
   for (const [uid, r] of entries) {
@@ -103,7 +105,7 @@ function onRoster(v) {
         toast(t('lateRejected', { n: name }));
         continue;
       }
-      if (Object.keys(H.players).length >= cap) { // package limit reached for this game
+      if (realN() >= cap) { // package limit reached for this game
         NET.api.remove(R('roster/' + uid)).catch(() => {});
         toast(fill(LX('{n} tidak bisa masuk: sisa pulsa Anda {c} pemain. Isi pulsa supaya lebih banyak pemain bisa ikut.', '{n} could not join: you have player credit for {c}. Top up so more players can join.'), { n: name, c: cap }), 'bad');
         continue;
@@ -125,8 +127,8 @@ function onRoster(v) {
       if (H.phase === 'ENDED' && H.players[uid].aiOk && !wasOk) requestNarrative(H.players[uid]);
     }
   }
-  for (const uid of Object.keys(H.players)) if (!roster[uid]) delete H.players[uid];
-  setRoomFull(Object.keys(H.players).length >= cap);
+  for (const uid of Object.keys(H.players)) if (!roster[uid] && !H.players[uid].bot) delete H.players[uid];
+  setRoomFull(realN() >= cap);
   refreshPlayers();
 }
 
@@ -148,7 +150,7 @@ function publishConfig() {
 function publishGame(extra = {}) {
   const g = {
     round: H.round, roundKey: roundKey(), trial: H.trialNo || null, realStart: H.realStart || null, lesson: H.lesson || null, maxRounds: H.maxRounds, phase: H.phase, pawnPos: H.pawnPos,
-    die1: H.die1, die2: H.die2, timerEndsAt: H.timerEndsAt, roundStartAt: H.roundStart, rules: H.rules, rulesChanged: H.rulesChanged, ...extra
+    die1: H.die1, die2: H.die2, timerEndsAt: H.timerEndsAt, roundStartAt: H.roundStart, rules: H.rules, rulesChanged: H.rulesChanged, demo: H.demo || null, paused: H.paused || null, ...extra
   };
   return NET.api.set(R('game'), g).catch(e => console.warn('publish game', e));
 }
@@ -172,7 +174,7 @@ function publishResults() {
 }
 
 function saveSnapshot() {
-  if (H.trialNo) return; // practice rounds are not resumable
+  if (H.trialNo || H.demo) return; // practice rounds and Mode Coba are not resumable
   try {
     const players = {};
     for (const [uid, p] of Object.entries(H.players)) players[uid] = { ...p, bet: null, lockSec: null };
@@ -208,12 +210,14 @@ async function chargePulsa(n) {
   return true;
 }
 
-async function startGame() {
-  if (!Object.keys(H.players).length) { toast(t('needPlayers'), 'bad'); return; }
+async function startGame(demo = false) {
+  if (!demo && !Object.keys(H.players).length) { toast(t('needPlayers'), 'bad'); return; }
   if (H.starting) return;
-  H.starting = true;
-  try { if (!(await chargePulsa(Object.keys(H.players).length))) return; } finally { H.starting = false; }
-  saveSettings();
+  if (!demo) {
+    H.starting = true;
+    try { if (!(await chargePulsa(Object.keys(H.players).length))) return; } finally { H.starting = false; }
+    saveSettings();
+  }
   H.round = 0; H.pawnPos = 0; H.trend = []; H.lastLanded = null; H.rules = null; H.quote = null; H.trialNo = 0; H.lesson = null; H.realStart = false;
   H.quoteSeed = Math.floor(Math.random() * QUOTES.length);
   H.aiBlocked = false;
@@ -222,7 +226,7 @@ async function startGame() {
   for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.savings = 0; p.loan = 0; p.ledger = []; p.trialLedger = []; p.trialLast = null; p.bet = null; scores[p.uid] = { capital: START_CAPITAL, savings: 0, loan: 0, round: 0, net: 0 }; }
   const all0 = standings(), rk0 = rankMap(all0);
   for (const uid of Object.keys(scores)) { scores[uid].rank = rk0[uid] || null; scores[uid].worth = START_CAPITAL; }
-  await NET.api.update(R(), { 'meta/status': 'playing', 'meta/startedAt': NET.api.serverNow(), ledger: null, bets: null, scores, standings: topStandings(all0) }).catch(e => console.warn(e));
+  await NET.api.update(R(), { 'meta/status': 'playing', 'meta/startedAt': NET.api.serverNow(), 'meta/demo': H.demo || null, ledger: null, bets: null, scores, standings: topStandings(all0) }).catch(e => console.warn(e));
   await publishConfig();
   sfx.lock();
   if (H.settings.trial) startTrial(1); else nextRound();
@@ -236,8 +240,9 @@ function nextRound() {
   H.rules = rulesForRound(H.round);
   H.rulesChanged = Boolean(prev) && ['minBet', 'maxBet', 'chipStep', 'maxBetsPerRound'].some(k => (prev.baseMax && k === 'maxBet' ? prev.baseMax : prev[k]) !== H.rules[k]);
   drawEvent(prev);
-  H.quote = null; closeQuote();
-  H.phase = 'BETTING';
+  H.quote = null; H.recap = null; closeQuote();
+  if (H.demo && H.round === 2) demoCrisis();
+  H.phase = 'BETTING'; H.paused = false; H.pausedLeft = 0;
   H.die1 = H.die2 = null;
   H.lastLanded = null;
   H.roundStart = NET.api.serverNow();
@@ -247,12 +252,14 @@ function nextRound() {
   publishGame();
   saveSnapshot();
   startTimer();
+  scheduleBots();
   renderHost();
   if (H.rulesChanged) { sfx.rulesChange(); toast(t('rulesChanged') + ' ' + t('rulesNow', { min: H.rules.minBet, max: H.rules.maxBet, s: H.rules.maxBetsPerRound }), 'ok'); }
 }
 
 // Market news: never in round 1, never two rounds in a row
 function drawEvent(prev) {
+  if (H.demo) { if (H.round === 4) { H.rules.event = { id: 'rate' }; setTimeout(() => { sfx.rulesChange(); toast(eventTitle(H.rules.event) + ' — ' + eventDesc(H.rules.event), 'ok'); }, 400); } return; }
   const chance = { off: 0, some: 0.25, often: 0.4 }[H.settings.events] || 0;
   if (H.round < 2 || (prev && prev.event) || Math.random() >= chance) return;
   const ids = Object.keys(MARKET_EVENTS).filter(id => !MARKET_EVENTS[id].needsBank || H.settings.bank);
@@ -275,15 +282,19 @@ function watchBets() {
     const { byChar } = reachable(H.pawnPos);
     const all = v || {};
     for (const p of Object.values(H.players)) {
+      if (p.bot) continue;
       p.bet = sanitizeBet(all[p.uid], { capital: p.capital, savings: p.savings || 0, loan: p.loan || 0 }, H.rules, byChar);
       if (p.bet && p.bet.locked && p.lockSec == null) p.lockSec = Math.round((NET.api.serverNow() - H.roundStart) / 100) / 10;
       if (!p.bet || !p.bet.locked) p.lockSec = null;
     }
     refreshPlayers();
-    const ps = Object.values(H.players);
-    const btn = document.getElementById('g-primary');
-    if (btn) btn.classList.toggle('pulse', ps.length > 0 && ps.every(p => (p.bet && p.bet.locked) || !canStillPlay(p)));
+    pulseIfAllLocked();
   });
+}
+function pulseIfAllLocked() {
+  const ps = Object.values(H.players);
+  const btn = document.getElementById('g-primary');
+  if (btn) btn.classList.toggle('pulse', ps.length > 0 && ps.every(p => (p.bet && p.bet.locked) || !canStillPlay(p)));
 }
 
 function roundSeconds() { return H.trialNo ? Math.max(60, H.settings.timer) : H.settings.timer; }
@@ -292,6 +303,7 @@ function startTimer() {
   H.timerInt = setInterval(() => {
     const el = document.getElementById('g-timer');
     if (H.phase !== 'BETTING') { clearInterval(H.timerInt); if (el) el.textContent = ''; return; }
+    if (H.paused) { if (el) { el.textContent = '⏸ ' + LX('Jeda', 'Paused'); el.classList.remove('low'); } return; }
     const left = Math.max(0, Math.ceil((H.timerEndsAt - NET.api.serverNow()) / 1000));
     Music.setIntensity(1 - left / roundSeconds());
     if (el) {
@@ -306,8 +318,10 @@ function startTimer() {
 function closeBets(thenRoll = false) {
   if (H.phase !== 'BETTING') return;
   clearInterval(H.timerInt);
+  clearBotTimers();
+  for (const p of Object.values(H.players)) if (p.bot && !p.bet) p.bet = botBet(p);
   H.phase = 'CLOSED';
-  H.timerEndsAt = null;
+  H.timerEndsAt = null; H.paused = false; H.pausedLeft = 0;
   for (const p of Object.values(H.players)) if (p.bet) p.bet.locked = true;
   publishGame();
   saveSnapshot();
@@ -374,9 +388,10 @@ function settleRound(d1, d2, startPos, hadEel) {
   H.lastLanded = { tile, c, d1, d2 };
   if (H.trialNo) H.lesson = trialLesson(H.trialNo, c, startPos);
   else H.trend.push({ round: H.round, d1, d2, sum: d1 + d2, c, tile });
-  if (!H.trialNo && H.settings.quotes && H.round % 3 === 0 && H.round < H.maxRounds) {
-    H.quote = (H.quoteSeed + H.round / 3 - 1) % QUOTES.length;
-    setTimeout(() => { if (H.phase === 'RESULT' && H.quote != null) openQuote(H.quote); }, 2600);
+  if (!H.trialNo && H.round % 3 === 0 && H.round < H.maxRounds) {
+    H.recap = recapData();
+    if (H.settings.quotes) H.quote = (H.quoteSeed + H.round / 3 - 1) % QUOTES.length;
+    setTimeout(() => { if (H.phase === 'RESULT' && H.recap) openQuote(H.quote); }, 2600);
   }
   publishResults();
   publishGame({ startPos, landed: { tile, c }, quote: H.quote });
@@ -390,6 +405,142 @@ function continueGame() {
   closeQuote();
   if (H.trialNo) { if (H.trialNo < 3) startTrial(H.trialNo + 1); else endTrial(); return; }
   if (H.round >= H.maxRounds) endGame(); else nextRound();
+}
+
+// =====================================================================
+// Mode Coba (try mode): 5 robots, 5 rounds, no credit, no email, no AI
+// =====================================================================
+const BOTS = [
+  { uid: 'bot1', name: 'Robot Andi', style: 'bold' },
+  { uid: 'bot2', name: 'Robot Sari', style: 'careful' },
+  { uid: 'bot3', name: 'Robot Budi', style: 'saver' },
+  { uid: 'bot4', name: 'Robot Citra', style: 'borrower' },
+  { uid: 'bot5', name: 'Robot Dewi', style: 'random' }
+];
+const botPresence = () => Object.fromEntries(Object.values(H.players).filter(p => p.bot).map(p => [p.uid, true]));
+
+async function startDemo() {
+  if (H.starting || H.phase !== 'LOBBY') return;
+  const real = Object.values(H.players).filter(p => !p.bot);
+  if (real.length > 1) { toast(LX('Mode Coba hanya untuk Anda dengan 1 HP lain. Keluarkan pemain lain dulu, atau mulai permainan biasa.', 'Try mode is for you with 1 other phone. Remove the other players first, or start a normal game.'), 'bad'); return; }
+  H.demoSaved = { settings: { ...H.settings }, maxRounds: H.maxRounds };
+  H.demo = true;
+  Object.assign(H.settings, { bank: true, quotes: true, ai: false, autoReport: false, trial: false, dice: 'digital', events: 'some' });
+  H.maxRounds = 5;
+  const t0 = Date.now();
+  BOTS.forEach((b, i) => {
+    H.players[b.uid] = { uid: b.uid, name: b.name, bot: true, style: b.style, email: '', birthDate: '', birthCity: '', joinedAt: t0 + 1 + i,
+      capital: START_CAPITAL, savings: 0, loan: 0, ledger: [], bet: null, lockSec: null, team: '', aiOk: false, topic: '' };
+  });
+  Object.assign(H.presence, botPresence());
+  toast(LX('🧪 Mode Coba dimulai: 5 robot ikut main, pulsa tidak terpakai.', '🧪 Try mode started: 5 robots join in, no credit used.'), 'ok');
+  await startGame(true);
+}
+
+function endDemo() {
+  clearBotTimers();
+  for (const uid of Object.keys(H.players)) if (H.players[uid].bot) { delete H.players[uid]; delete H.presence[uid]; }
+  if (H.demoSaved) { H.settings = { ...H.demoSaved.settings }; H.maxRounds = H.demoSaved.maxRounds; }
+  H.demo = false; H.demoSaved = null;
+  publishConfig();
+}
+
+// Round 2 of Mode Coba always lands on a crisis tile
+function demoCrisis() {
+  const { byChar } = reachable(H.pawnPos);
+  const eel = byChar.BELUT_BESAR || byChar.BELUT_KECIL;
+  if (!eel) { setupCrisisScenario(); return; }
+  const step = eel.steps[Math.floor(Math.random() * eel.steps.length)];
+  const lo = Math.max(1, step - 6), hi = Math.min(6, step - 1);
+  const d1 = lo + Math.floor(Math.random() * (hi - lo + 1));
+  H.scripted = [d1, step - d1];
+}
+
+function clearBotTimers() { (H.botTimers || []).forEach(clearTimeout); H.botTimers = []; }
+function scheduleBots() {
+  clearBotTimers();
+  for (const p of Object.values(H.players)) {
+    if (!p.bot) continue;
+    H.botTimers.push(setTimeout(() => {
+      if (H.phase !== 'BETTING' || p.bet) return;
+      p.bet = botBet(p);
+      if (p.bet) p.lockSec = Math.round((NET.api.serverNow() - H.roundStart) / 100) / 10;
+      refreshPlayers(); updateActionPanel(); pulseIfAllLocked();
+    }, 2000 + Math.random() * 6000));
+  }
+}
+
+// A robot's choice, shaped by its personality, then checked like any phone's bet
+function botBet(p) {
+  const r = H.rules;
+  if (!r) return null;
+  const { byChar } = reachable(H.pawnPos);
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const st = p.style === 'random' ? pick(['bold', 'careful', 'saver', 'borrower']) : p.style;
+  const step = r.chipStep || 10;
+  const roundTo = v => Math.max(0, Math.floor(v / step) * step);
+  const bank = { save: 0, loan: 0 };
+  if (r.bank) {
+    if (st === 'saver' && p.capital > 200) bank.save = roundTo(p.capital * 0.3);
+    if (st === 'careful' && p.capital > 200) bank.save = roundTo(p.capital * 0.2);
+    if (st === 'borrower' && !(p.loan > 0) && H.round <= 2) bank.loan = 200;
+    if (st === 'borrower' && p.loan > 0 && H.round >= 4 && p.capital > p.loan + 200) bank.loan = -p.loan;
+  }
+  const cash = p.capital - bank.save + bank.loan;
+  const animals = Object.values(byChar).filter(x => x.char.type === 'animal').sort((a, b) => b.prob - a.prob);
+  let chosen = [];
+  if (animals.length) {
+    if (st === 'bold') chosen = animals.slice(-2);
+    else if (st === 'careful' || st === 'saver') chosen = animals.slice(0, 1);
+    else chosen = [pick(animals)];
+  }
+  chosen = chosen.slice(0, r.maxBetsPerRound);
+  const frac = { bold: 0.3, careful: 0.08, saver: 0.08, borrower: 0.2 }[st] || 0.1;
+  const bets = {};
+  for (const x of chosen) bets[x.c] = Math.min(r.maxBet, Math.max(r.minBet, roundTo(cash * frac / chosen.length) || r.minBet));
+  const insure = st === 'careful' || ((st === 'saver' || st === 'borrower') && Math.random() < 0.6);
+  const insurance = { BELUT_KECIL: insure && Boolean(byChar.BELUT_KECIL), BELUT_BESAR: insure && Boolean(byChar.BELUT_BESAR) };
+  const acct = { capital: p.capital, savings: p.savings || 0, loan: p.loan || 0 };
+  const conf = { bold: 80, careful: 40, saver: 50, borrower: 60 }[st] || 50;
+  let bet = sanitizeBet({ bets, insurance, bank, locked: true, conf }, acct, r, byChar);
+  if (!bet) bet = sanitizeBet({ bets, insurance: {}, bank, locked: true, conf }, acct, r, byChar);
+  if (!bet) bet = sanitizeBet({ bets: {}, insurance: {}, bank: { save: 0, loan: 0 }, locked: true, conf }, acct, r, byChar);
+  return bet;
+}
+
+// Pause and extra time while players choose
+function togglePause() {
+  if (H.phase !== 'BETTING') return;
+  if (H.paused) { H.paused = false; H.timerEndsAt = NET.api.serverNow() + H.pausedLeft; H.pausedLeft = 0; }
+  else { H.paused = true; H.pausedLeft = Math.max(1000, H.timerEndsAt - NET.api.serverNow()); H.timerEndsAt = null; }
+  publishGame(); updateActionPanel(); sfx.tap();
+}
+function addTime(sec) {
+  if (H.phase !== 'BETTING') return;
+  if (H.paused) H.pausedLeft += sec * 1000;
+  else H.timerEndsAt = Math.max(H.timerEndsAt || 0, NET.api.serverNow()) + sec * 1000;
+  publishGame(); sfx.tap();
+  toast(fill(LX('+{s} detik untuk memilih', '+{s} seconds to choose'), { s: sec }), 'ok');
+}
+
+// Summary every 3 rounds: top 3 and the biggest climber over the last 3 rounds
+function recapData() {
+  const rk = ranked();
+  const top = rk.slice(0, 3).map(p => ({ name: p.name, worth: netWorth(p), bot: Boolean(p.bot) }));
+  let riser = null;
+  for (const p of rk) {
+    const before = p.ledger.length >= 4 ? p.ledger[p.ledger.length - 4].netWorth : START_CAPITAL;
+    const gain = netWorth(p) - before;
+    if (!riser || gain > riser.gain) riser = { name: p.name, gain };
+  }
+  return { round: H.round, top, riser: riser && riser.gain > 0 ? riser : null };
+}
+function recapHtml(rc) {
+  if (!rc) return '';
+  const medal = ['🥇', '🥈', '🥉'];
+  return `<div class="recap-card"><div class="wisdom-k">📊 ${esc(fill(LX('Ringkasan setelah ronde {r}', 'Summary after round {r}'), { r: rc.round }))}</div>
+    <div class="recap-top">${rc.top.map((x, i) => `<div class="recap-row"><span>${medal[i]} ${esc(x.name)}</span><b>${fmt(x.worth)}</b></div>`).join('')}</div>
+    ${rc.riser ? `<div class="recap-riser">🚀 ${esc(LX('Naik paling tinggi 3 ronde terakhir:', 'Biggest climb in the last 3 rounds:'))} <b>${esc(rc.riser.name)}</b> <span class="pos">+${fmt(rc.riser.gain)}</span></div>` : ''}</div>`;
 }
 
 // =====================================================================
@@ -551,15 +702,19 @@ function endGame(confirmFirst = false) {
   clearSnapshot();
   closeQuote();
   renderHost();
+  if (H.demo) return; // Mode Coba: no email, no AI story
   if (H.settings.autoReport !== false) sendReport(true);
   requestAllNarratives();
 }
 
 async function playAgain() {
+  const wasDemo = H.demo;
+  if (wasDemo) endDemo();
   H.phase = 'LOBBY'; H.round = 0; H.pawnPos = 0; H.trend = []; H.lastLanded = null; H.die1 = H.die2 = null; H.rules = null;
   for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.savings = 0; p.loan = 0; p.ledger = []; p.bet = null; }
   H.narr = {};
-  await NET.api.update(R(), { 'meta/status': 'lobby', game: null, scores: null, ledger: null, bets: null, standings: null, narrative: null }).catch(e => console.warn(e));
+  await NET.api.update(R(), { 'meta/status': 'lobby', 'meta/demo': null, game: null, scores: null, ledger: null, bets: null, standings: null, narrative: null }).catch(e => console.warn(e));
+  if (wasDemo) setRoomFull(Object.keys(H.players).length >= hostCap());
   renderHost();
 }
 
@@ -776,7 +931,8 @@ function lobbyHtml() {
         </div>
         <div class="start-row">
           <span class="muted" style="font-weight:800">${esc(t('startCapital', { c: fmt(START_CAPITAL) }))} • ${H.settings.trial ? '3 trial + ' : ''}15 ${esc(t('rounds'))}</span>
-          <button class="btn btn-primary btn-xl" id="start-btn" onclick="startGame()">▶ ${esc(t('startGame'))}</button>
+          <div class="start-btns"><button class="btn btn-ghost btn-xl demo-btn" id="demo-btn" onclick="startDemo()" data-tip="${esc(LX('Coba permainan sendiri: 5 robot ikut main, 5 ronde, tidak memakai pulsa. Scan QR dengan 1 HP lain untuk ikut sebagai pemain.', 'Try the game yourself: 5 robots play along, 5 rounds, no credit used. Scan the QR with 1 other phone to join as a player.'))}">🧪 ${esc(LX('Mode Coba', 'Try mode'))}</button>
+          <button class="btn btn-primary btn-xl" id="start-btn" onclick="startGame()">▶ ${esc(t('startGame'))}</button></div>
         </div>
       </div>
     </div>
@@ -865,7 +1021,7 @@ function updateGame() {
       ${H.phase === 'BRIEF' ? '' : `<span class="pill ${pillCls}"><span class="dot ${H.phase === 'BETTING' ? 'pulse' : ''}"></span>${esc(phaseLabel())}</span>`}
       <span class="pill">🎰 ${esc(t('rulesNow', { min: r.minBet, max: r.maxBet, s: r.maxBetsPerRound }))}</span>
       ${H.rules && H.rules.event ? `<span class="pill gold event-pill">📰 ${esc(eventTitle(H.rules.event))}</span>` : ''}
-      <span class="pill">${esc(t('roomLocked'))}</span>
+      ${H.demo ? `<span class="pill demo-pill">🧪 ${esc(LX('MODE COBA', 'TRY MODE'))}</span>` : `<span class="pill">${esc(t('roomLocked'))}</span>`}
     </div>
     <div style="display:flex;align-items:center;gap:16px">
       ${H.die1 && H.die2 && ['MOVING', 'RESULT'].includes(H.phase) ? `<div class="dice-row"><div class="die">${H.die1}</div><div class="die">${H.die2}</div><span class="big-num">= ${H.die1 + H.die2}</span></div>` : ''}
@@ -906,6 +1062,7 @@ function updateActionPanel() {
   } else if (H.phase === 'BETTING') {
     html = `<div class="phase-title">${esc(t('phBetting'))}</div>
       <p class="card-sub">${esc(t('lockedCount', { n: lockedN, t: ps.length }))}</p>
+      <div class="time-btns"><button class="btn btn-ghost" id="g-pause" onclick="togglePause()">${H.paused ? '▶ ' + esc(LX('Lanjut', 'Resume')) : '⏸ ' + esc(LX('Jeda', 'Pause'))}</button><button class="btn btn-ghost" id="g-plus" onclick="addTime(15)">＋15 ${esc(LX('detik', 'sec'))}</button></div>
       <button id="g-primary" class="btn btn-primary btn-block btn-xl" style="margin-top:12px" onclick="${digitalDice() ? 'rollDigital()' : 'closeBets()'}">${esc(digitalDice() ? t('closeAndRoll') : t('closeBets'))}</button>`;
   } else if (H.phase === 'CLOSED') {
     html = digitalDice()
@@ -1110,8 +1267,8 @@ function reportHtml() {
   const workshop = astroMode(H.settings.mode);
   return `<div class="host-wrap">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-      <div><div class="card-title" style="font-size:30px">🏁 ${esc(t('finalTitle'))}</div><p class="card-sub">${esc(NET.room)} • ${H.round} ${esc(t('rounds'))}</p></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="window.print()">🖨 ${esc(t('printAll'))}</button><button class="btn btn-ghost" onclick="exportCsv()">📥 ${esc(t('csv'))}</button><button class="btn btn-ghost" onclick="sendReport()">📧 ${esc(t('sendReport'))}</button><button class="btn btn-primary" onclick="playAgain()">↻ ${esc(t('playAgain'))}</button></div>
+      <div><div class="card-title" style="font-size:30px">🏁 ${esc(t('finalTitle'))}</div><p class="card-sub">${H.demo ? `<span class="pill demo-pill">🧪 ${esc(LX('MODE COBA', 'TRY MODE'))}</span> ` : ''}${esc(NET.room)} • ${H.round} ${esc(t('rounds'))}</p></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="window.print()">🖨 ${esc(t('printAll'))}</button><button class="btn btn-ghost" onclick="exportCsv()">📥 ${esc(t('csv'))}</button>${H.demo ? '' : `<button class="btn btn-ghost" onclick="sendReport()">📧 ${esc(t('sendReport'))}</button>`}<button class="btn btn-primary" onclick="playAgain()">↻ ${esc(t('playAgain'))}</button></div>
     </div>
     ${podiumHtml(rk.slice(0, 3).map(p => ({ name: p.name, value: netWorth(p), team: p.team })))}
     <div class="card card-pad" style="overflow:auto">
@@ -1225,12 +1382,15 @@ function openQuote(i) {
   closeQuote();
   const m = document.createElement('div');
   m.className = 'modal quote-modal'; m.id = 'quote-modal';
-  m.innerHTML = `<div class="flip-card"><div class="flip-in"><div class="flip-back"><img src="assets/emblem.webp" alt=""><span>CASHINO ROYALE</span></div><div class="flip-front">${quoteCardHtml(i)}<div class="muted" style="font-size:12px;font-weight:800;margin-top:10px">${esc(t('tapClose'))}</div></div></div></div>`;
-  m.onclick = closeQuote;
+  const card = i == null ? '' : `<div class="flip-card"><div class="flip-in"><div class="flip-back"><img src="assets/emblem.webp" alt=""><span>CASHINO ROYALE</span></div><div class="flip-front">${quoteCardHtml(i)}</div></div></div>`;
+  m.innerHTML = `<div class="quote-stack">${card}${recapHtml(H.recap)}<div class="quote-go">▶ ${esc(LX('Ketuk layar untuk lanjut ke ronde', 'Tap the screen to go on to round'))} ${H.round + 1}</div></div>`;
+  m.onclick = quoteDone;
   document.body.appendChild(m);
   setTimeout(() => m.classList.add('flipped'), 80);
   sfx.rulesChange();
 }
+// Host taps the card: it closes on every screen and the next round starts
+function quoteDone() { closeQuote(); continueGame(); }
 function closeQuote() { const m = document.getElementById('quote-modal'); if (m) m.remove(); }
 
 // =====================================================================

@@ -53,6 +53,7 @@ function pConnect() {
 function onGame(g) {
   const prev = P.game;
   P.game = g;
+  syncQuoteOverlay(g);
   syncPlayerDice();
   playerMood();
   if (!g) { renderPlayer(); return; }
@@ -317,7 +318,7 @@ function headerHtml() {
   return `<div class="p-top"><div class="p-top-row">
     <div style="display:flex;align-items:center;gap:10px;min-width:0">
       <div class="avatar" style="background:${avatarColor(P.profile.name)}">${esc(initials(P.profile.name))}</div>
-      <div style="min-width:0"><div class="p-name">${esc(P.profile.name)}</div><div class="p-meta">${esc(sub)}</div></div>
+      <div style="min-width:0"><div class="p-name">${esc(P.profile.name)}</div><div class="p-meta">${g && g.demo ? `<span class="demo-pill sm">🧪 ${esc(LX('MODE COBA', 'TRY MODE'))}</span> ` : ''}${esc(sub)}</div></div>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
       <button class="icon-btn" title="${esc(t('music'))}" onclick="Music.toggle(); this.style.opacity = Music.enabled ? 1 : .4" style="opacity:${Music.enabled ? 1 : 0.4}">🎵</button>
@@ -459,9 +460,9 @@ function resultHtml() {
     <img class="art" src="${artSrc(c)}" alt="">
     <div style="font:800 24px var(--font-head)">${esc(charName(c))} ${ch.type === 'animal' ? `<span class="lev">×${ch.leverage}</span>` : ''}</div>
     ${net !== null ? `<div class="delta ${net > 0 ? 'pos' : net < 0 ? 'neg' : 'muted'}">${signed(net)}</div><div class="muted" style="font-weight:800">${esc(noteText(P.score.note))}</div>` : `<div class="muted">…</div>`}
-    ${mine && (P.score.intS || P.score.intL) ? `<div class="muted" style="font-size:12px;font-weight:800">🏦 ${P.score.intS ? '+' + fmt(P.score.intS) + ' ' + esc(t('savings')) : ''}${P.score.intL ? ' • −' + fmt(P.score.intL) + ' ' + esc(t('loan')) : ''}</div>` : ''}
+    ${mine ? interestHtml(P.score, g) : ''}
     <div class="muted" style="font-size:12px;margin-top:8px">${esc(t('waitingNext'))}</div>
-  </div>` + (g.trial ? lessonHtml(g.lesson, true) : (g.quote != null ? quoteCardHtml(g.quote, true) : '') + (g.round < g.maxRounds ? nextStripHtml(g.pawnPos, true) : ''));
+  </div>` + (g.trial ? lessonHtml(g.lesson, true) : (g.round < g.maxRounds ? nextStripHtml(g.pawnPos, true) : ''));
 }
 
 function endedHtml() {
@@ -597,6 +598,7 @@ function bottomHtml() {
 function tickPlayerTimer() {
   const el = document.getElementById('p-timer');
   const g = P.game;
+  if (el && g && g.phase === 'BETTING' && g.paused) { el.textContent = '⏸ ' + LX('Jeda', 'Paused'); el.style.color = 'var(--gold)'; return; }
   if (!el || !g || g.phase !== 'BETTING' || !g.timerEndsAt) return;
   const left = Math.max(0, Math.ceil((g.timerEndsAt - NET.api.serverNow()) / 1000));
   el.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
@@ -614,4 +616,26 @@ function drawPlayerBoard() {
     die1: P.game.die1, moving: P.animating, focusChar: P.selected,
     zoom: ['BETTING', 'CLOSED', 'ROLLING', 'REVEAL_D1', 'MOVING'].includes(P.game.phase) || P.animating, showSteps: cfg('revealSteps')
   });
+}
+
+// Interest earned (savings) and paid (loan) this round, shown as clear badges
+function interestHtml(sc, g) {
+  if (!sc || !(sc.intS || sc.intL)) return '';
+  const hike = g && g.rules && g.rules.event && g.rules.event.id === 'rate';
+  return `<div class="int-badges">${sc.intS ? `<span class="int-badge good">💰 ${esc(LX('Bunga tabungan', 'Savings interest'))} <b>+${fmt(sc.intS)}</b>${hike ? ' <i>×2</i>' : ''}</span>` : ''}${sc.intL ? `<span class="int-badge bad">💳 ${esc(LX('Bunga utang', 'Loan interest'))} <b>−${fmt(sc.intL)}</b>${hike ? ' <i>×2</i>' : ''}</span>` : ''}</div>`;
+}
+
+// Wisdom card: full screen on every phone, locked until the host taps it on the host screen
+function syncQuoteOverlay(g) {
+  const show = g && g.phase === 'RESULT' && g.quote != null && !g.trial;
+  let el = document.getElementById('p-quote');
+  const key = show ? g.roundKey + ':' + g.quote : '';
+  if (!show) { if (el) el.remove(); return; }
+  if (el && el.dataset.key === key) return;
+  if (el) el.remove();
+  el = document.createElement('div');
+  el.id = 'p-quote'; el.className = 'p-quote'; el.dataset.key = key;
+  el.innerHTML = `<div class="p-quote-in">${quoteCardHtml(g.quote)}<div class="p-quote-wait"><span class="dot pulse"></span> ${esc(LX('Tunggu host melanjutkan permainan…', 'Waiting for the host to continue…'))}</div></div>`;
+  el.addEventListener('click', e => e.stopPropagation());
+  document.body.appendChild(el);
 }
