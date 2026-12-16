@@ -29,8 +29,8 @@ const START_CAPITAL = 1000;
 // HOST packages (Dec 2026): a one-time fee; the package sets how many players can join ONE game.
 // The AI story is included in both — no separate AI quota.
 const HOST_PLANS = {
-  family:  { price: 150000, cap: 50,  name: ['Teacher & Family', 'Teacher & Family'], who: ['Guru di kelas, keluarga, kelompok kecil', 'Teachers in class, families, small groups'] },
-  trainer: { price: 300000, cap: 500, name: ['Trainer', 'Trainer'], who: ['Trainer, workshop, seminar, acara besar', 'Trainers, workshops, seminars, big events'] }
+  family:  { price: 150000, cap: 50,  name: ['Classic', 'Classic'], who: ['Untuk guru di kelas, keluarga, kelompok kecil', 'For teachers in class, families, small groups'] },
+  trainer: { price: 300000, cap: 500, name: ['Royale', 'Royale'], who: ['Untuk trainer, workshop, seminar, acara besar', 'For trainers, workshops, seminars, big events'] }
 };
 const DEFAULT_PLAN = 'trainer';   // hosts registered before the packages (and free coach/partner access) count as Trainer
 const planOf = rec => (rec && HOST_PLANS[rec.plan]) ? rec.plan : DEFAULT_PLAN;

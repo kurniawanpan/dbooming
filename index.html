@@ -129,8 +129,11 @@
       var info = document.getElementById('sp-info');
       var langBox = document.getElementById('sp-lang');
       var slide = 0, slideTimer = null;
+      // report and game screenshots have an English version, shown when EN is picked
+      var EN_IMG = { 'host-board.webp': 1, 'host-lobby.webp': 1, 'host-final.webp': 1, 'phone-bet.webp': 1, 'phone-report.webp': 1, 'rep-ai.webp': 1, 'rep-bazi.webp': 1, 'rep-astro.webp': 1 };
+      function imgSrc(file) { return IMG + (lang === 'en' && EN_IMG[file] ? file.replace('.webp', '-en.webp') : file); }
       function img(file, alt, cls, lazy) {
-        return '<img class="' + cls + '" src="' + IMG + file + '" alt="' + alt + '"' + (lazy ? ' loading="lazy"' : '') + ' decoding="async" onerror="this.style.display=\'none\'">';
+        return '<img class="' + cls + '" src="' + imgSrc(file) + '" alt="' + alt + '"' + (lazy ? ' loading="lazy"' : '') + ' decoding="async" onerror="this.style.display=\'none\'">';
       }
       function ctas(T, regOnly) {
         return '<div class="sp-cta">' +
@@ -143,7 +146,7 @@
         if (!box) return;
         slide = (n + SLIDE_IMG.length) % SLIDE_IMG.length;
         var im = box.querySelector('.sp-car-view img');
-        im.src = IMG + SLIDE_IMG[slide]; im.alt = T.slides[slide];
+        im.src = imgSrc(SLIDE_IMG[slide]); im.alt = T.slides[slide];
         box.querySelector('.sp-car-cap').textContent = T.slides[slide];
         box.querySelectorAll('.sp-car-dots button').forEach(function (d, k) { d.classList.toggle('on', k === slide); });
       }
@@ -207,7 +210,7 @@
           '<p class="sp-safe">' + T.safe + '</p>' +
           '<div class="sp-foot"><div class="sp-by">' + T.by + '</div><img class="sp-tw" src="assets/techwings.webp" alt="TECHWINGS"></div>';
         info.innerHTML = html;
-        if (!isPlayer) { startTimer(); new Image().src = IMG + SLIDE_IMG[1]; }
+        if (!isPlayer) { startTimer(); new Image().src = imgSrc(SLIDE_IMG[1]); }
       }
       render();
       setTimeout(function () { sp.classList.add('show-info'); }, 3200);   // TECHWINGS logo fades out, landing fades in
@@ -244,7 +247,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="assets/firebase-bundle.js"></script>
   <script src="firebase-config.js"></script>
-  <script src="js/data.js?v=25"></script>
+  <script src="js/data.js?v=27"></script>
   <script src="js/net.js?v=25"></script>
   <script src="js/board.js?v=25"></script>
   <script src="js/engine.js?v=25"></script>
@@ -259,7 +262,7 @@
   <script src="js/dice.js?v=25"></script>
   <script src="js/music.js?v=25"></script>
   <script src="js/host.js?v=25"></script>
-  <script src="js/hostgate.js?v=26"></script>
+  <script src="js/hostgate.js?v=27"></script>
   <script src="js/player.js?v=25"></script>
   <script>
     (async function main() {

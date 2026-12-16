@@ -18,6 +18,9 @@ Captured from CASHINO ROYALE itself (local demo room, sample player names), Dece
 | rep-bazi.webp | BaZi part of a player's report (Workshop Mode) |
 | rep-astro.webp | Astrology part of a player's report (Workshop Mode) |
 
+## English versions (our own captures, December 2026)
+Files ending in -en.webp (host-board, host-lobby, host-final, phone-bet, phone-report, rep-ai, rep-bazi, rep-astro) are the same screens captured with the game set to English. The page shows them when EN is selected.
+
 ## Logo lockup
 emblem.webp, wordmark.webp (one line) and wordmark2.webp (two lines, phones) are cut from the CASHINO ROYALE logo.
 

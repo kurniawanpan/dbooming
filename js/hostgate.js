@@ -349,9 +349,9 @@ async function openReferral() {
   const F = HOST_PLANS.family.price, T = HOST_PLANS.trainer.price;
   const msg = LX(
     'Halo! Saya memakai *CASHINO ROYALE* — simulasi keuangan, pengambilan keputusan & risiko untuk kelas dan workshop. Setiap pemain dapat laporan analisa pribadi di akhir permainan.\n\n' +
-    'Daftar jadi HOST dengan kode referal saya *' + code + '* dan dapat potongan ' + rupiah(REF_DISCOUNT) + ' (Teacher & Family ' + rupiah(F) + ' → ' + rupiah(F - REF_DISCOUNT) + ', Trainer ' + rupiah(T) + ' → ' + rupiah(T - REF_DISCOUNT) + '; sekali bayar, pulsa pemain tidak hangus).\n\n👉 ' + link,
+    'Daftar jadi HOST dengan kode referal saya *' + code + '* dan dapat potongan ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(F) + ' → ' + rupiah(F - REF_DISCOUNT) + ', Royale ' + rupiah(T) + ' → ' + rupiah(T - REF_DISCOUNT) + '; sekali bayar, pulsa pemain tidak hangus).\n\n👉 ' + link,
     'Hi! I use *CASHINO ROYALE* — a finance, decision & risk simulation for classes and workshops. Every player gets a personal analysis report at the end.\n\n' +
-    'Register as a HOST with my referral code *' + code + '* and save ' + rupiah(REF_DISCOUNT) + ' (Teacher & Family ' + rupiah(F) + ' → ' + rupiah(F - REF_DISCOUNT) + ', Trainer ' + rupiah(T) + ' → ' + rupiah(T - REF_DISCOUNT) + '; one-time fee, player credits never expire).\n\n👉 ' + link);
+    'Register as a HOST with my referral code *' + code + '* and save ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(F) + ' → ' + rupiah(F - REF_DISCOUNT) + ', Royale ' + rupiah(T) + ' → ' + rupiah(T - REF_DISCOUNT) + '; one-time fee, player credits never expire).\n\n👉 ' + link);
   const copy = (txt) => `navigator.clipboard && navigator.clipboard.writeText(${JSON.stringify(txt).replace(/"/g, '&quot;')}); toast('${LX('Disalin', 'Copied')}', 'ok')`;
   const m = document.createElement('div');
   m.className = 'modal';
@@ -420,7 +420,7 @@ async function adminTopup(uid, n) {
 async function adminPlan(uid, plan) {
   const h = ADM.hosts[uid]; if (!h || !HOST_PLANS[plan] || planOf(h) === plan && h.plan) return;
   if (!confirm(LX('Ubah paket ' + h.email + ' menjadi ' + planName(plan) + '?', 'Change ' + h.email + '\'s package to ' + planName(plan) + '?'))) { adminRender(); return; }
-  // the package's credit moves with it (e.g. Teacher & Family → Trainer adds 450)
+  // the package's credit moves with it (e.g. Classic → Royale adds 450)
   const upd = { plan };
   if (typeof h.quota === 'number') upd.quota = Math.max(usedOf(h), h.quota + HOST_PLANS[plan].cap - HOST_PLANS[planOf(h)].cap);
   try { await NET.api.update('hosts/' + uid, upd); sfx.lock(); toast(LX('Paket diubah: ', 'Package changed: ') + h.email + ' → ' + planName(plan), 'ok'); }
@@ -483,7 +483,7 @@ function adminRender() {
     </div>
     ${ADM.tab === 'free' ? `<div class="gate-card left" style="max-width:none;margin-bottom:12px">
       <div class="card-title" style="font-size:18px">🎟 ${LX('Beri akses HOST gratis', 'Give free HOST access')}</div>
-      <p class="muted" style="margin:4px 0 10px">${LX('Untuk coach atau partner. Begitu orang ini masuk dengan akun Google di bawah, akses HOST-nya langsung aktif tanpa bayar. Paketnya Trainer dengan 500 pulsa pemain; tambah pulsa di tab Aktif kapan saja.', 'For coaches or partners. As soon as this person signs in with the Google account below, their HOST access goes live without payment, on the Trainer package with 500 player credits; add more in the Active tab any time.')}</p>
+      <p class="muted" style="margin:4px 0 10px">${LX('Untuk coach atau partner. Begitu orang ini masuk dengan akun Google di bawah, akses HOST-nya langsung aktif tanpa bayar. Paketnya Royale dengan 500 pulsa pemain; tambah pulsa di tab Aktif kapan saja.', 'For coaches or partners. As soon as this person signs in with the Google account below, their HOST access goes live without payment, on the Royale package with 500 player credits; add more in the Active tab any time.')}</p>
       <div style="display:grid;grid-template-columns:2fr 1.4fr 1fr auto;gap:10px;align-items:end">
         <div class="field"><label>${LX('Email Google', 'Google email')}</label><input id="fp-email" type="email" maxlength="80" placeholder="nama@gmail.com"></div>
         <div class="field"><label>${LX('Nama', 'Name')}</label><input id="fp-name" maxlength="60" placeholder="Coach …"></div>
@@ -498,6 +498,6 @@ function adminRender() {
           <div class="adm-act"><button class="btn btn-ghost" onclick="adminRemovePass('${esc(p.key)}')">✕ ${LX('Cabut undangan', 'Withdraw invite')}</button></div>
         </div>`; }).join('') : `<div class="empty-state"><div style="font-size:34px">🎟</div><div style="font-weight:800;margin-top:6px">${LX('Belum ada akses gratis', 'No free access yet')}</div></div>`}</div>` : ''}
     ${ADM.tab === 'free' ? '' : hostsList}
-    <div class="muted" style="font-size:12px;margin-top:10px">${LX('Cocokkan jumlah, nama pengirim, tanggal, dan berita transfer dengan bukti di WhatsApp & mutasi BCA sebelum menekan Aktifkan. Kode referal memotong ' + rupiah(REF_DISCOUNT) + ' (Teacher & Family ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Trainer ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = host lama tanpa paket, dihitung Trainer (500 pulsa). Tombol +50/+100/+250 menambah pulsa setelah transfer isi ulang dicek (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Setiap host yang diaktifkan dengan kode referal memberi pemilik kode +' + REF_BONUS + ' pulsa.', 'Match the amount, sender name, date and transfer note against the WhatsApp proof & your BCA statement before pressing Activate. A referral code takes off ' + rupiah(REF_DISCOUNT) + ' (Teacher & Family ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Trainer ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = older host without a package, counted as Trainer (500 credits). The +50/+100/+250 buttons add credit after a top-up transfer is checked (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Each host activated with a referral code gives the code owner +' + REF_BONUS + ' credits.')}</div>
+    <div class="muted" style="font-size:12px;margin-top:10px">${LX('Cocokkan jumlah, nama pengirim, tanggal, dan berita transfer dengan bukti di WhatsApp & mutasi BCA sebelum menekan Aktifkan. Kode referal memotong ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Royale ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = host lama tanpa paket, dihitung Royale (500 pulsa). Tombol +50/+100/+250 menambah pulsa setelah transfer isi ulang dicek (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Setiap host yang diaktifkan dengan kode referal memberi pemilik kode +' + REF_BONUS + ' pulsa.', 'Match the amount, sender name, date and transfer note against the WhatsApp proof & your BCA statement before pressing Activate. A referral code takes off ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Royale ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = older host without a package, counted as Royale (500 credits). The +50/+100/+250 buttons add credit after a top-up transfer is checked (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Each host activated with a referral code gives the code owner +' + REF_BONUS + ' credits.')}</div>
   </div>`;
 }
