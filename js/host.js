@@ -211,6 +211,7 @@ async function chargePulsa(n) {
 }
 
 async function startGame(demo = false) {
+  trialClamp();
   if (!demo && !Object.keys(H.players).length) { toast(t('needPlayers'), 'bad'); return; }
   if (H.starting) return;
   if (!demo) {
@@ -762,6 +763,10 @@ function hostTopbar() {
 function accountPills() {
   const u = NET.api && NET.api.user ? NET.api.user() : null;
   if (!u || u.anon) return '';
+  if (isTrialHost()) return `<span class="pill acct" title="${esc(u.email)}">👤 ${esc(u.email)}</span>` +
+    `<button class="icon-btn credit-btn trial-pill" onclick="openTrialInfo()" title="${esc(LX('Trial gratis: sisa pulsa pemain', 'Free trial: player credit left'))}">🎁 Trial • <b id="hdr-credit">${leftOf(NET.hostRec)}</b>/${quotaOf(NET.hostRec)}</button>` +
+    `<button class="icon-btn upgrade-btn" onclick="openUpgrade()">👑 Upgrade</button>` +
+    (['LOBBY', 'ENDED'].includes(H.phase) ? `<button class="icon-btn" onclick="gateSignOut()" title="${esc(LX('Keluar', 'Sign out'))}">⎋</button>` : '');
   return `<span class="pill acct" title="${esc(u.email)}">👤 ${esc(u.email)}</span>` +
     (NET.mode === 'firebase' && !isMainHost() && NET.hostRec ? `<button class="icon-btn credit-btn" onclick="openTopup()" title="${esc(LX('Sisa pulsa pemain — ketuk untuk isi ulang', 'Player credit left — tap to top up'))}">🎫 <b id="hdr-credit">${leftOf(NET.hostRec)}</b> ${LX('pulsa', 'credits')}</button>` : '') +
     (NET.mode === 'firebase' ? `<button class="icon-btn ref-btn" onclick="openReferral()" title="${esc(LX('Ajak host lain', 'Invite a host'))}">🤝 ${LX('Ajak host', 'Invite')}</button>` : '') +
@@ -794,6 +799,7 @@ function renderHost() {
 function optBtns(key, opts) {
   return `<div class="opt-group">${opts.map(([v, label]) => {
     const tip = optTip(key, v);
+    if (trialLocked(key, v)) return `<button class="opt locked" data-tip="${esc(LX('Terbuka setelah upgrade dari trial', 'Opens after upgrading from the trial'))}" onclick="openTrialInfo()">🔒 ${esc(label)}</button>`;
     return `<button class="opt ${String(H.settings[key]) === String(v) ? 'on' : ''}" ${tip ? `data-tip="${esc(tip)}"` : ''} onclick="setSetting('${key}', ${JSON.stringify(v).replace(/"/g, '&quot;')})">${esc(label)}</button>`;
   }).join('')}</div>`;
 }
@@ -852,7 +858,14 @@ function optTip(key, v) { const x = OPT_TIPS[key + ':' + v]; return x ? x[LANG =
   });
   document.addEventListener('scroll', hide, true);
 })();
-function setSetting(k, v) { H.settings[k] = v; saveSettings(); publishConfig(); renderHost(); sfx.tap(); if (k === 'ai' && v) aiQuotaCheck(); }
+// Free trial hosts: no AI story, no email report, no Workshop / astro modes
+function trialLocked(k, v) { return isTrialHost() && ((k === 'ai' && v === true) || (k === 'autoReport' && v === true) || (k === 'mode' && astroMode(v))); }
+function trialClamp() {
+  if (!isTrialHost()) return;
+  H.settings.ai = false; H.settings.autoReport = false;
+  if (astroMode(H.settings.mode)) H.settings.mode = 'school';
+}
+function setSetting(k, v) { if (trialLocked(k, v)) { openTrialInfo(); return; } H.settings[k] = v; saveSettings(); publishConfig(); renderHost(); sfx.tap(); if (k === 'ai' && v) aiQuotaCheck(); }
 function setTextSetting(k, v) { H.settings[k] = String(v || '').trim(); saveSettings(); }
 
 function setStage(i, k, v) {
@@ -914,7 +927,7 @@ function lobbyHtml() {
       </div>
       <div class="lobby-right">
         <div class="card settings">
-          <div class="card-title">${esc(t('settings'))} <span class="muted" style="font-size:13px;font-weight:700">— ${esc(LX('arahkan mouse ke tombol untuk penjelasan', 'hover a button to see what it does'))}</span></div>
+          <div class="card-title">${esc(t('settings'))} ${isTrialHost() ? `<span class="trial-lock-line">🔒 ${esc(LX('Trial: AI, laporan email & Workshop terbuka setelah upgrade', 'Trial: AI, email reports & Workshop open after the upgrade'))} <button class="btn btn-ghost" onclick="openTrialInfo()">👑 Upgrade</button></span>` : `<span class="muted" style="font-size:13px;font-weight:700">— ${esc(LX('arahkan mouse ke tombol untuk penjelasan', 'hover a button to see what it does'))}</span>`}</div>
           <div class="settings-grid">
             <div>${lbl(t('context'))}${optBtns('mode', [['school', t('school')], ['schoolAstro', t('schoolAstro')], ['workshop', t('workshop')]])}</div>
             <div>${lbl(t('dice'))}${optBtns('dice', [['digital', '🎲 ' + t('digital')], ['physical', '✋ ' + t('physical')]])}</div>
@@ -973,7 +986,7 @@ function refreshPlayers() {
     document.getElementById('pcount').textContent = ps.length;
     if (H.phase === 'LOBBY' && H.view === 'lobby') setRoomFull(ps.length >= cap); // a top-up reopens the room
     const pl = document.getElementById('pulsa-line');
-    if (pl) pl.innerHTML = cap === Infinity ? '' : `<span class="${cap < ps.length || cap === 0 ? 'bad' : cap - ps.length <= 10 ? 'warn' : ''}">🎫 ${esc(fill(LX('Sisa pulsa: {l} pemain', 'Player credit left: {l}'), { l: cap }))}${ps.length ? ' • ' + esc(fill(LX('game ini memakai {n}', 'this game uses {n}'), { n: ps.length })) : ''}</span><button class="btn btn-ghost pulsa-btn" onclick="openTopup()">➕ ${esc(LX('Isi pulsa', 'Top up'))}</button>`;
+    if (pl) pl.innerHTML = cap === Infinity ? '' : `<span class="${cap < ps.length || cap === 0 ? 'bad' : cap - ps.length <= 10 ? 'warn' : ''}">🎫 ${esc(fill(LX('Sisa pulsa: {l} pemain', 'Player credit left: {l}'), { l: cap }))}${ps.length ? ' • ' + esc(fill(LX('game ini memakai {n}', 'this game uses {n}'), { n: ps.length })) : ''}</span>${isTrialHost() ? `<button class="btn btn-ghost pulsa-btn" onclick="openTrialInfo()">👑 ${esc(LX('Upgrade', 'Upgrade'))}</button>` : `<button class="btn btn-ghost pulsa-btn" onclick="openTopup()">➕ ${esc(LX('Isi pulsa', 'Top up'))}</button>`}`;
     list.innerHTML = ps.length ? ps.map(p => `
       <div class="pchip ${H.presence[p.uid] ? '' : 'offline'}">
         <div class="avatar" style="background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>
@@ -1351,7 +1364,7 @@ function reportHtml() {
   return `<div class="host-wrap">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
       <div><div class="card-title" style="font-size:30px">🏁 ${esc(t('finalTitle'))}</div><p class="card-sub">${H.demo ? `<span class="pill demo-pill">🧪 ${esc(LX('MODE COBA', 'TRY MODE'))}</span> ` : ''}${esc(NET.room)} • ${H.round} ${esc(t('rounds'))}</p></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="window.print()">🖨 ${esc(t('printAll'))}</button><button class="btn btn-ghost" onclick="exportCsv()">📥 ${esc(t('csv'))}</button>${H.demo ? '' : `<button class="btn btn-ghost" onclick="sendReport()">📧 ${esc(t('sendReport'))}</button>`}<button class="btn btn-primary" onclick="playAgain()">↻ ${esc(t('playAgain'))}</button></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="window.print()">🖨 ${esc(t('printAll'))}</button><button class="btn btn-ghost" onclick="exportCsv()">📥 ${esc(t('csv'))}</button>${H.demo ? '' : `<button class="btn btn-ghost" onclick="sendReport()">${isTrialHost() ? '🔒' : '📧'} ${esc(t('sendReport'))}</button>`}<button class="btn btn-primary" onclick="playAgain()">↻ ${esc(t('playAgain'))}</button></div>
     </div>
     ${podiumHtml(rk.slice(0, 3).map(p => ({ name: p.name, value: netWorth(p), team: p.team })))}
     <div class="card card-pad" style="overflow:auto">
@@ -1446,6 +1459,7 @@ function exportCsv() {
 // Email report through the CASHINO ROYALE Apps Script (apps-script/Code.gs). The script checks the host's
 // Google sign-in token and sends only to that host's own verified address.
 async function sendReport(auto = false) {
+  if (isTrialHost()) { if (!auto) { toast(LX('Laporan email terbuka setelah upgrade', 'Email reports open after the upgrade'), 'bad'); openTrialInfo(); } return; }
   const u = NET.api.user ? NET.api.user() : null;
   if (NET.mode !== 'firebase' || !u || u.anon) { if (!auto) toast(t('reportNeedUrl'), 'bad'); return; }
   const url = REPORT_URL, to = u.email;
@@ -1482,6 +1496,7 @@ function closeQuote() { const m = document.getElementById('quote-modal'); if (m)
 // =====================================================================
 async function hostBoot() {
   Music.setRole('host');
+  trialClamp();
   let snap = null;
   try { snap = JSON.parse(localStorage.getItem('dbooming_host_snapshot') || 'null'); } catch (e) {}
   if (snap && snap.room && snap.phase && !['LOBBY', 'ENDED'].includes(snap.phase) && Date.now() - (snap.savedAt || 0) < 6 * 3600 * 1000) {

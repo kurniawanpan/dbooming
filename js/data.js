@@ -46,6 +46,14 @@ const LEGACY_PRICE = 100000;    // what hosts paid before the Dec 2026 price cha
 const OWNER_WA = '6287858779713'; // MAIN HOST WhatsApp — new hosts send their transfer proof here
 const HOST_BANK = { bank: 'BCA', number: '6710073706', name: 'Kurniawan Prayitno' };
 const isMainHost = () => Boolean(NET.isAdmin);
+// Free trial HOST (Dec 2026): signs up alone, gets TRIAL_CREDITS player credits once, max that many players.
+// No AI story, no email report, no Workshop/astro modes, no referral code until they upgrade to a paid package.
+const TRIAL_CREDITS = 5;
+const isTrialRec = rec => Boolean(rec && rec.plan === 'trial');
+const isTrialHost = () => !NET.isAdmin && isTrialRec(NET.hostRec);
+const planLabel = rec => isTrialRec(rec) ? LX('Trial gratis', 'Free trial') : planName(planOf(rec));
+const cleanTeam = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+const normWa = w => { let d = String(w || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '62' + d.slice(1); else if (d.startsWith('8')) d = '62' + d; return d; };
 
 function wrapTile(pos) { return ((pos - 1) % TILE_COUNT + TILE_COUNT) % TILE_COUNT + 1; }
 function tileChar(pos) { return pos === 0 ? null : BOARD_TILES[wrapTile(pos) - 1].c; }

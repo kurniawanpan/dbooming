@@ -17,11 +17,13 @@
     document.documentElement.dataset.mode = /[?&](join=1|play=)/.test(location.search) ? 'player' : 'host';
     // Referral links (?ref=CR-XXXXXX) are remembered until the visitor registers as a HOST
     (function () { var m = location.search.match(/[?&]ref=([A-Za-z0-9-]{4,12})/); if (m) { try { localStorage.setItem('cr_ref', m[1].toUpperCase()); } catch (e) {} } })();
+    // Team links (?tim=CODE) lead to the free HOST trial; the code is saved with the trial account
+    (function () { var m = location.search.match(/[?&]tim=([A-Za-z0-9]{3,12})/); if (m) { window.__teamInvite = true; try { localStorage.setItem('cr_team', m[1].toUpperCase()); sessionStorage.setItem('cr_trial', '1'); } catch (e) {} } })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=34">
+  <link rel="stylesheet" href="css/app.css?v=35">
   <link rel="preload" href="assets/board.webp" as="image">
   <link rel="preload" href="assets/landing/wordmark.webp" as="image">
   <link rel="preload" href="assets/landing/host-board.webp" as="image">
@@ -47,6 +49,8 @@
           lead: 'Game simulasi <b>keuangan, keputusan & risiko</b> untuk keluarga, kelas, dan workshop.',
           play: 'PLAY GAME NOW', reg: 'REGISTER AS HOST',
           regNote: 'Guru, trainer, coach, atau orang tua? <b>Daftar sekali, <span class="nw">jadi HOST seumur hidup.</span></b>',
+          trial: 'Coba gratis sebagai HOST', trialSub: '5 pulsa pemain, tanpa transfer',
+          invite: '🎁 Kamu diundang mencoba jadi HOST <b>gratis</b>. Klik tombol di bawah untuk mulai.',
           nav: [['kenapa', 'Kenapa penting?', 'Intuisi bisa dilatih'], ['cara', 'Cara mainnya', '3 langkah, tanpa install'], ['untuk', 'Untuk siapa?', 'Keluarga, kelas, workshop']],
           navLabel: 'Info lebih lanjut',
           shotHost: 'Layar HOST', shotPhone: 'HP pemain',
@@ -83,6 +87,8 @@
           lead: 'A <b>finance, decision & risk</b> simulation game for families, classes and workshops.',
           play: 'PLAY GAME NOW', reg: 'REGISTER AS HOST',
           regNote: 'A teacher, trainer, coach or parent? <b>Register once, <span class="nw">HOST for life.</span></b>',
+          trial: 'Try HOST for free', trialSub: '5 player credits, no transfer',
+          invite: '🎁 You\'re invited to try being a HOST <b>for free</b>. Click the button below to start.',
           nav: [['kenapa', 'Why it matters', 'Intuition can be trained'], ['cara', 'How it works', '3 steps, nothing to install'], ['untuk', 'Who it\'s for', 'Families, classes, workshops']],
           navLabel: 'Learn more',
           shotHost: 'HOST screen', shotPhone: 'Player phone',
@@ -141,7 +147,8 @@
         return '<div class="sp-cta">' +
           (regOnly ? '' : '<button class="sp-play" data-go="play">▶ ' + T.play + '</button>') +
           (isPlayer ? '' : '<button class="sp-reg" data-go="register">👑 ' + T.reg + '</button>') +
-          '</div>';
+          '</div>' +
+          (isPlayer ? '' : '<div class="sp-trial-row"><button class="sp-trial' + (window.__teamInvite ? ' hot' : '') + '" data-go="trial">🎁 ' + T.trial + ' <small>' + T.trialSub + '</small></button></div>');
       }
       function showSlide(n) {
         var T = COPY[lang], box = info.querySelector('.sp-car');
@@ -168,6 +175,7 @@
           '<h1 class="sp-brand"><span class="sp-lock sp-lock-1">' + img('emblem.webp', '', 'sp-emb', false) + img('wordmark.webp', 'CASHINO ROYALE', 'sp-word', false) + '</span>' +
           '<span class="sp-lock sp-lock-2">' + img('emblem.webp', '', 'sp-emb', false) + img('wordmark2.webp', 'CASHINO ROYALE', 'sp-word', false) + '</span></h1>' +
           '<p class="sp-lead">' + T.lead + '</p>' +
+          (window.__teamInvite && !isPlayer ? '<p class="sp-invite">' + T.invite + '</p>' : '') +
           ctas(T) +
           (isPlayer ? '' : '<p class="sp-cta-note">' + T.regNote + '</p>' +
             '<nav class="sp-nav" aria-label="' + T.navLabel + '">' + T.nav.map(function (n) {
@@ -221,7 +229,8 @@
       var going = false;
       function go(choice) {
         if (going) return; going = true;
-        window.splashChoice = choice;              // 'play' → HOST/JOIN chooser, 'register' → straight to HOST sign-up
+        window.splashChoice = choice;              // 'play' → HOST/JOIN chooser, 'register' → straight to HOST sign-up, 'trial' → free HOST trial
+        try { if (choice === 'trial') sessionStorage.setItem('cr_trial', '1'); else sessionStorage.removeItem('cr_trial'); } catch (e) {}
         whisper.volume = 1;
         whisper.play().catch(function () {});
         sp.classList.add('replay');
@@ -240,6 +249,8 @@
       info.addEventListener('click', onClick);
       langBox.addEventListener('click', onClick);
       window.splashActive = function () { return document.body.contains(sp); };
+      // A trial host pressed Upgrade: go straight to the sign-up form, no intro
+      try { if (!isPlayer && sessionStorage.getItem('cr_upgrade') === '1') { window.splashChoice = 'register'; clearInterval(slideTimer); sp.remove(); } } catch (e) {}
     })();
   </script>
   <div id="host-app"></div>
@@ -249,7 +260,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="assets/firebase-bundle.js"></script>
   <script src="firebase-config.js"></script>
-  <script src="js/data.js?v=32"></script>
+  <script src="js/data.js?v=33"></script>
   <script src="js/net.js?v=25"></script>
   <script src="js/board.js?v=30"></script>
   <script src="js/engine.js?v=25"></script>
@@ -263,8 +274,8 @@
   <script src="js/narrative.js?v=25"></script>
   <script src="js/dice.js?v=25"></script>
   <script src="js/music.js?v=25"></script>
-  <script src="js/host.js?v=32"></script>
-  <script src="js/hostgate.js?v=28"></script>
+  <script src="js/host.js?v=33"></script>
+  <script src="js/hostgate.js?v=29"></script>
   <script src="js/player.js?v=34"></script>
   <script>
     (async function main() {
@@ -277,7 +288,7 @@
       const wantAdmin = /[?&]admin=1/.test(location.search);
       if (!wantAdmin && !/[?&]host=1/.test(location.search)) {
         if (window.splashActive && window.splashActive()) await new Promise(r => window.addEventListener('splashdone', r, { once: true }));
-        if (window.splashChoice !== 'register') {   // "REGISTER AS HOST" goes straight to Google sign-in + registration
+        if (window.splashChoice !== 'register' && window.splashChoice !== 'trial') {   // "REGISTER AS HOST" / free trial go straight to Google sign-in
           Music.setRole('host'); Music.play('lobby');
           const role = await showChooser();
           if (role === 'join') {

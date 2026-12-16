@@ -12,6 +12,13 @@ const cleanRef = c => String(c || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').s
 const priceOf = rec => (rec && rec.price) || LEGACY_PRICE;   // records from before the price field = old price
 const pendingRef = () => { try { return cleanRef(localStorage.getItem('cr_ref')); } catch (e) { return ''; } };
 const shareLink = code => location.origin + location.pathname + '?ref=' + encodeURIComponent(code);
+const teamLink = code => location.origin + location.pathname + '?tim=' + encodeURIComponent(code);
+const ssGet = k => { try { return sessionStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const ssDel = k => { try { sessionStorage.removeItem(k); } catch (e) {} };
+const pendingTeam = () => { try { return cleanTeam(localStorage.getItem('cr_team')); } catch (e) { return ''; } };
+// A random id kept on this browser, so the MAIN HOST can see when several trial accounts come from one device
+const deviceId = () => { try { let d = localStorage.getItem('cr_dev'); if (!d) { d = 'd' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); localStorage.setItem('cr_dev', d); } return d.slice(0, 40); } catch (e) { return ''; } };
+const wantsTrial = () => ssGet('cr_trial') === '1' || window.splashChoice === 'trial';
 
 function gateShell(inner) {
   const root = document.getElementById('host-app');
@@ -48,12 +55,13 @@ function payBoxHtml(uid, price, refCode = '', plan = DEFAULT_PLAN) {
 // ---------- screens ----------
 function screenSignIn() {
   return new Promise(resolve => {
-    const reg = window.splashChoice === 'register';
+    const reg = window.splashChoice === 'register', trial = wantsTrial();
     const draw = () => gateShell(`
       <div class="gate-card">
-        <div class="gate-ico">👑</div>
-        <h2>${reg ? LX('Daftar sebagai HOST', 'Register as HOST') : LX('Masuk sebagai HOST', 'Sign in as HOST')}</h2>
-        ${reg ? `<p class="muted" style="font-weight:800">${LX('Langkah 1 dari 3: masuk dengan akun Google yang akan menerima laporan analisa pemain.', 'Step 1 of 3: sign in with the Google account that will receive the players\' analysis reports.')}</p>` : ''}
+        <div class="gate-ico">${trial ? '🎁' : '👑'}</div>
+        <h2>${trial ? LX('Coba gratis sebagai HOST', 'Try HOST for free') : reg ? LX('Daftar sebagai HOST', 'Register as HOST') : LX('Masuk sebagai HOST', 'Sign in as HOST')}</h2>
+        ${trial ? `<p class="muted" style="font-weight:800">${LX('Langkah 1 dari 2: masuk dengan akun Google. Gratis ' + TRIAL_CREDITS + ' pulsa pemain, tanpa transfer.', 'Step 1 of 2: sign in with your Google account. ' + TRIAL_CREDITS + ' free player credits, no transfer.')}</p>` : ''}
+        ${reg && !trial ? `<p class="muted" style="font-weight:800">${LX('Langkah 1 dari 3: masuk dengan akun Google yang akan menerima laporan analisa pemain.', 'Step 1 of 3: sign in with the Google account that will receive the players\' analysis reports.')}</p>` : ''}
         <p class="muted">${LX('HOST memandu permainan di proyektor dan menerima laporan analisa setiap pemain lewat email. Masuk atau daftar dengan akun Google untuk mulai memandu permainan.', 'The HOST runs the game on the projector and receives every player\'s report by email. Sign in or sign up with Google to start hosting games.')}</p>
         <button class="btn btn-primary btn-xl g-btn" id="g-signin"><span class="g-logo">G</span> ${LX('Masuk dengan Google', 'Sign in with Google')}</button>
         <p class="muted" style="font-size:12px">${LX('Sudah terdaftar? Masuk dengan akun Google yang sama.', 'Already registered? Sign in with the same Google account.')}</p>
@@ -101,7 +109,8 @@ function screenRegister(u, rec) {
     const draw = () => gateShell(`
       <div class="gate-grid">
         <div class="gate-card left">
-          <h2>${LX('Daftar sebagai HOST', 'Register as HOST')}</h2>
+          <h2>${v.plan === 'trial' ? LX('Upgrade akses HOST', 'Upgrade HOST access') : LX('Daftar sebagai HOST', 'Register as HOST')}</h2>
+          ${v.plan === 'trial' || v.fromTrial ? `<div class="trial-note">🎁 ${LX('Pulsa trial yang tersisa diganti dengan pulsa paket barumu setelah pembayaran dicek. Kode referalmu aktif setelah upgrade.', 'Any trial credit left is replaced by your new package credit once the payment is checked. Your referral code goes live after the upgrade.')}</div>` : ''}
           <p class="muted" style="font-weight:800">${LX('Langkah 2 dari 3: isi data di sini, pilih paket di samping, lalu transfer.', 'Step 2 of 3: fill in your details here, choose a package alongside, then transfer.')}</p>
           <p class="muted">${LX('Isi data di bawah, transfer biaya akses, lalu kirim permintaan aktivasi. Akunmu aktif setelah pembayaran dicek.', 'Fill in your details, transfer the access fee, then send the activation request. Your account goes live once the payment is checked.')}</p>
           <div class="field"><label>${LX('Nama lengkap', 'Full name')} *</label><input id="r-name" maxlength="60" value="${esc(v.name || u.name || '')}"></div>
@@ -116,6 +125,8 @@ function screenRegister(u, rec) {
           <div class="field"><label>${LX('Tanggal transfer', 'Transfer date')} *</label><input id="r-date" type="date" value="${esc(v.paidOn || new Date().toISOString().slice(0, 10))}"></div>
           <label class="team-check"><input type="checkbox" id="r-ok"> ${LX('Saya sudah mentransfer', 'I have transferred')} <b class="r-amt">${plan ? rupiah(price()) : '—'}</b> ${LX('ke rekening di samping.', 'to the account shown.')}</label>
           <button class="btn btn-primary btn-xl" id="r-send" style="width:100%;margin-top:12px">${LX('Kirim & lanjut konfirmasi pembayaran', 'Send & continue to payment confirmation')}</button>
+          ${v.plan === 'trial' ? `<button class="gate-link trial-link" id="r-back" type="button">← ${LX('Kembali ke trial', 'Back to the trial')}</button>` : ''}
+          ${v.plan === 'trial' || v.fromTrial ? '' : `<button class="gate-link trial-link" id="r-trial" type="button">🎁 ${LX('Belum yakin? Coba gratis dulu dengan ' + TRIAL_CREDITS + ' pulsa pemain', 'Not sure yet? Try it free first with ' + TRIAL_CREDITS + ' player credits')}</button>`}
         </div>
         <div class="gate-card right">
           <h3 class="pk-title">${LX('Pilih paket HOST', 'Choose a HOST package')}</h3>
@@ -156,6 +167,8 @@ function screenRegister(u, rec) {
         sfx.tap(); showPrice();
       }; });
       document.getElementById('r-ref-apply').onclick = () => applyRef(false);
+      { const bb = document.getElementById('r-back'); if (bb) bb.onclick = () => { ssDel('cr_upgrade'); resolve('back'); }; }
+      { const tb = document.getElementById('r-trial'); if (tb) tb.onclick = () => { try { sessionStorage.setItem('cr_trial', '1'); } catch (e) {} resolve('trial'); }; }
       document.getElementById('r-ref').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); applyRef(false); } };
       if (refInput && !ref) applyRef(true);
       document.getElementById('r-send').onclick = async () => {
@@ -167,10 +180,14 @@ function screenRegister(u, rec) {
         if (!document.getElementById('r-ok').checked) { toast(LX('Centang konfirmasi transfer dulu', 'Please tick the transfer confirmation'), 'bad'); return; }
         const data = { email: u.email, name, org, wa: val('r-wa'), payer, paidOn, ref: hostRef(u.uid), plan, price: price(), status: 'pending', requestedAt: NET.api.serverNow() };
         if (ref) { data.referral = ref.code; data.referrer = ref.uid; }
+        if (v.plan === 'trial' || v.fromTrial) data.fromTrial = true;
+        if (v.team) data.team = v.team;
+        if (v.dev) data.dev = v.dev;
         try {
           await NET.api.set('hosts/' + u.uid, data);
           if (ref) { try { await NET.api.set('refCodes/' + ref.code + '/uses/' + u.uid, true); } catch (e) {} }
           try { localStorage.removeItem('cr_ref'); } catch (e) {}
+          ssDel('cr_upgrade');
           notifyOwner();
           resolve();
         } catch (e) { toast(LX('Gagal mengirim: ', 'Could not send: ') + (e.code || e.message), 'bad'); }
@@ -238,16 +255,102 @@ async function notifyOwner() {
   } catch (e) {}
 }
 
+// ---------- Free trial: sign up alone, TRIAL_CREDITS player credits, no transfer ----------
+function screenTrial(u, rec) {
+  return new Promise(resolve => {
+    const v = rec || {};
+    let teamInput = v.team || pendingTeam();
+    const feat = (ok, txt) => `<li class="${ok ? 'ok' : 'no'}"><b>${ok ? '✓' : '✕'}</b><span>${txt}</span></li>`;
+    const draw = () => gateShell(`
+      <div class="gate-grid">
+        <div class="gate-card left">
+          <h2>🎁 ${LX('Coba gratis sebagai HOST', 'Try HOST for free')}</h2>
+          <p class="muted" style="font-weight:800">${LX('Langkah 2 dari 2: isi data singkat ini. Akses trial langsung aktif, tanpa transfer.', 'Step 2 of 2: fill in these few details. Trial access goes live at once, no transfer.')}</p>
+          <div class="field"><label>${LX('Nama lengkap', 'Full name')} *</label><input id="t-name" maxlength="60" value="${esc(v.name || u.name || '')}"></div>
+          <div class="field"><label>${LX('Sekolah / organisasi', 'School / organisation')}</label><input id="t-org" maxlength="80" value="${esc(v.org || '')}"></div>
+          <div class="field"><label>${LX('No. WhatsApp', 'WhatsApp no.')} *</label><input id="t-wa" maxlength="20" inputmode="tel" value="${esc(v.wa || '')}" placeholder="08…"></div>
+          <div class="field"><label>${LX('Email (akun Google)', 'Email (Google account)')}</label><input value="${esc(u.email)}" disabled></div>
+          <div class="field"><label>🤝 ${LX('Kode tim (opsional)', 'Team code (optional)')}</label><input id="t-team" maxlength="12" value="${esc(teamInput)}" placeholder="${LX('dari link yang kamu terima', 'from the link you received')}" autocapitalize="characters"></div>
+          <button class="btn btn-primary btn-xl" id="t-send" style="width:100%;margin-top:12px">🎁 ${LX('Aktifkan trial gratis', 'Start the free trial')}</button>
+          <p class="muted" style="font-size:12px;margin-top:8px">${LX('Satu akun trial untuk setiap orang. Nomor WhatsApp dipakai admin untuk menghubungimu.', 'One trial account per person. The admin uses your WhatsApp number to contact you.')}</p>
+          <button class="gate-link trial-link" id="t-paid" type="button">👑 ${LX('Langsung daftar paket berbayar', 'Register for a paid package instead')}</button>
+        </div>
+        <div class="gate-card right">
+          <h3 class="pk-title">${LX('Isi trial gratis', 'What the free trial includes')}</h3>
+          <ul class="trial-feats">
+            ${feat(true, LX(TRIAL_CREDITS + ' pulsa pemain (1 pulsa = 1 pemain ikut 1 game)', TRIAL_CREDITS + ' player credits (1 credit = 1 player in 1 game)'))}
+            ${feat(true, LX('Mode Coba dengan 5 bot, gratis tanpa memakai pulsa', 'Practice Mode with 5 bots, free and uses no credit'))}
+            ${feat(true, LX('Mode Sekolah, papan skor, dan analisa tiap pemain di layar', 'School mode, the scoreboard and each player\'s analysis on screen'))}
+            ${feat(false, LX('Cerita analisa AI', 'AI analysis story'))}
+            ${feat(false, LX('Laporan analisa ke email', 'Analysis reports by email'))}
+            ${feat(false, LX('Mode Workshop dan profil BaZi & astrologi', 'Workshop mode and the BaZi & astrology profile'))}
+            ${feat(false, LX('Kode referal (bonus +' + REF_BONUS + ' pulsa per host baru)', 'Referral code (+' + REF_BONUS + ' credits per new host)'))}
+          </ul>
+          <div class="trial-up">👑 ${LX('Upgrade kapan saja ke Classic (' + rupiah(HOST_PLANS.family.price) + ', ' + HOST_PLANS.family.cap + ' pulsa) atau Royale (' + rupiah(HOST_PLANS.trainer.price) + ', ' + HOST_PLANS.trainer.cap + ' pulsa) untuk membuka semuanya.', 'Upgrade any time to Classic (' + rupiah(HOST_PLANS.family.price) + ', ' + HOST_PLANS.family.cap + ' credits) or Royale (' + rupiah(HOST_PLANS.trainer.price) + ', ' + HOST_PLANS.trainer.cap + ' credits) to unlock everything.')}</div>
+        </div>
+      </div>`);
+    const bind = () => {
+      document.getElementById('t-paid').onclick = () => { ssDel('cr_trial'); window.splashChoice = 'register'; resolve('paid'); };
+      document.getElementById('t-send').onclick = async () => {
+        const val = id => (document.getElementById(id).value || '').trim();
+        const name = val('t-name'), org = val('t-org'), wa = val('t-wa'), team = cleanTeam(val('t-team'));
+        teamInput = team;
+        if (!name) { toast(LX('Isi nama dulu', 'Please enter your name'), 'bad'); return; }
+        const digits = wa.replace(/\D/g, '');
+        if (digits.length < 8 || digits.length > 15) { toast(LX('Isi nomor WhatsApp yang benar', 'Please enter a valid WhatsApp number'), 'bad'); return; }
+        if (team) {
+          let tc = null;
+          try { tc = await NET.api.get('teamCodes/' + team); } catch (e) { tc = null; }
+          if (!tc) { toast(LX('Kode tim tidak ditemukan. Periksa lagi atau kosongkan.', 'Team code not found. Check it or leave it empty.'), 'bad'); return; }
+        }
+        const data = { email: u.email, name, wa: wa.slice(0, 20), plan: 'trial', quota: TRIAL_CREDITS, status: 'active', requestedAt: NET.api.serverNow() };
+        if (org) data.org = org.slice(0, 80);
+        if (team) data.team = team;
+        const dev = deviceId(); if (dev) data.dev = dev;
+        try {
+          await NET.api.set('hosts/' + u.uid, data);
+          ssDel('cr_trial'); try { localStorage.removeItem('cr_team'); } catch (e) {}
+          sfx.win();
+          toast(LX('Trial HOST aktif! Kamu punya ' + TRIAL_CREDITS + ' pulsa pemain gratis.', 'Your HOST trial is live! You have ' + TRIAL_CREDITS + ' free player credits.'), 'ok');
+          resolve('active');
+        } catch (e) { toast(LX('Gagal mengaktifkan: ', 'Could not activate: ') + (e.code || e.message), 'bad'); }
+      };
+    };
+    gateRerender = () => { draw(); bind(); };
+    draw(); bind();
+  });
+}
+
+// An account the MAIN HOST switched off: say so plainly instead of showing the sign-up form again
+function screenDisabled(u, rec) {
+  return new Promise(() => {
+    const msg = LX('Halo Admin CASHINO ROYALE, akses HOST saya dinonaktifkan. Email: ' + u.email + '. Mohon bantuannya 🙏', 'Hello CASHINO ROYALE Admin, my HOST access was deactivated. Email: ' + u.email + '. Could you help me? 🙏');
+    const draw = () => gateShell(`
+      <div class="gate-card">
+        <div class="gate-ico">⛔</div>
+        <h2>${LX('Akses HOST dinonaktifkan', 'HOST access deactivated')}</h2>
+        <p class="muted">${LX('Akses HOST untuk akun ' + esc(u.email) + ' sedang tidak aktif. Hubungi admin lewat WhatsApp kalau menurutmu ini keliru.', 'HOST access for ' + esc(u.email) + ' is switched off. Contact the admin on WhatsApp if you think this is a mistake.')}</p>
+        <a class="btn btn-xl wa-btn" href="https://wa.me/${OWNER_WA}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><span class="wa-ico">✆</span> ${LX('Hubungi admin', 'Contact the admin')}</a>
+        <a class="gate-link" href="${location.pathname}?join=1">📱 ${LX('Saya pemain — gabung ke permainan', 'I am a player — join a game')}</a>
+      </div>`);
+    gateRerender = draw;
+    draw();
+  });
+}
+
 // Returns { admin } once this device may host
 async function hostGate() {
   for (;;) {
     const u = NET.api.user();
     if (!u || u.anon) { await screenSignIn(); continue; }
     try { NET.isAdmin = (await NET.api.get('admins/' + u.uid)) === true; } catch (e) { NET.isAdmin = false; }
-    if (NET.isAdmin) { ensureRefCode(u, null); NET.plan = 'trainer'; return { admin: true }; }
+    if (NET.isAdmin) { ssDel('cr_trial'); ssDel('cr_upgrade'); ensureRefCode(u, null); NET.plan = 'trainer'; return { admin: true }; }
     let rec = null;
     try { rec = await NET.api.get('hosts/' + u.uid); } catch (e) { rec = null; }
-    if (rec && rec.status === 'active') { ensureRefCode(u, rec); watchHostRec(u, rec); return { admin: false }; }
+    if (rec && rec.status === 'disabled') { await screenDisabled(u, rec); continue; }
+    // A trial host who pressed Upgrade: the paid sign-up form, prefilled
+    if (rec && rec.status === 'active' && isTrialRec(rec) && ssGet('cr_upgrade') === '1') { ssDel('cr_trial'); await screenRegister(u, rec); continue; }
+    if (rec && rec.status === 'active') { ssDel('cr_trial'); ssDel('cr_upgrade'); if (!isTrialRec(rec)) ensureRefCode(u, rec); watchHostRec(u, rec); return { admin: false }; }
     // Free access granted by the MAIN HOST to this Google email (coach / partner): activate straight away
     if (!rec || rec.status === 'pending') {
       let fp = null;
@@ -257,6 +360,7 @@ async function hostGate() {
         if (fp.org || (rec && rec.org)) data.org = String((rec && rec.org) || fp.org).slice(0, 80);
         try {
           await NET.api.set('hosts/' + u.uid, data);
+          ssDel('cr_trial');
           toast(LX('Selamat datang, ' + data.name + '! Akses HOST gratis sudah aktif.', 'Welcome, ' + data.name + '! Your free HOST access is live.'), 'ok');
           ensureRefCode(u, data);
           watchHostRec(u, data);
@@ -264,14 +368,27 @@ async function hostGate() {
         } catch (e) { console.warn('free pass', e); }
       }
     }
+    // Free trial: offered once per account (not after an upgrade request from a trial)
+    if (wantsTrial() && (!rec || (rec.status === 'pending' && !rec.fromTrial))) {
+      const r = await screenTrial(u, rec);
+      if (r === 'active') { const nr = await NET.api.get('hosts/' + u.uid).catch(() => null); if (nr && nr.status === 'active') { watchHostRec(u, nr); return { admin: false }; } }
+      continue;
+    }
+    ssDel('cr_trial');
     if (rec && rec.status === 'pending') {
       const r = await screenPending(u, rec);
-      if (r === 'active') { ensureRefCode(u, rec); watchHostRec(u, rec); return { admin: false }; }
+      if (r === 'active') { const nr = await NET.api.get('hosts/' + u.uid).catch(() => null) || rec; ensureRefCode(u, nr); watchHostRec(u, nr); return { admin: false }; }
       await screenRegister(u, rec);
       continue;
     }
     await screenRegister(u, rec);
   }
+}
+
+// Trial host → paid package: reload into the prefilled sign-up form
+function openUpgrade() {
+  try { sessionStorage.setItem('cr_upgrade', '1'); } catch (e) {}
+  location.href = location.pathname + '?host=1';
 }
 
 // Keeps this host's record (package, pulsa) live while the app is open
@@ -290,6 +407,7 @@ function watchHostRec(u, rec) {
 // ---------- "Isi pulsa": buy more player credit (transfer + WhatsApp, added by the MAIN HOST) ----------
 function openTopup() {
   const u = NET.api.user(); if (!u || u.anon || NET.isAdmin) return;
+  if (isTrialHost()) { openTrialInfo(); return; }
   const prev = document.getElementById('topup-modal'); if (prev) prev.remove();
   let pick = 1;
   const m = document.createElement('div');
@@ -330,9 +448,34 @@ function openTopup() {
   document.body.appendChild(m);
 }
 
+// Trial host: credit left, what the trial leaves out, and the way to upgrade
+function openTrialInfo(fromReferral) {
+  const prev = document.getElementById('trial-modal'); if (prev) prev.remove();
+  const left = leftOf(NET.hostRec);
+  const m = document.createElement('div');
+  m.className = 'modal'; m.id = 'trial-modal';
+  m.innerHTML = `<div class="modal-card ref-card" onclick="event.stopPropagation()">
+    <div class="card-title">🎁 ${LX('Trial HOST gratis', 'Free HOST trial')}</div>
+    <p class="card-sub">${fromReferral
+      ? LX('Kode referal terbuka setelah upgrade. Setelah itu kamu dapat +' + REF_BONUS + ' pulsa pemain setiap kali host baru bergabung lewat link-mu, dan mereka hemat ' + rupiah(REF_DISCOUNT) + '.', 'Your referral code opens after the upgrade. Then you get +' + REF_BONUS + ' player credits every time a new host joins through your link, and they save ' + rupiah(REF_DISCOUNT) + '.')
+      : LX('Sisa pulsa trial: <b>' + left + ' dari ' + quotaOf(NET.hostRec) + '</b>. Pulsa trial tidak bisa diisi ulang. Upgrade untuk membuka semuanya.', 'Trial credit left: <b>' + left + ' of ' + quotaOf(NET.hostRec) + '</b>. Trial credit can\'t be topped up. Upgrade to unlock everything.')}</p>
+    <ul class="trial-feats">
+      <li class="ok"><b>✓</b><span>${LX('Classic: ' + HOST_PLANS.family.cap + ' pulsa, ' + rupiah(HOST_PLANS.family.price) + ' sekali bayar', 'Classic: ' + HOST_PLANS.family.cap + ' credits, ' + rupiah(HOST_PLANS.family.price) + ' one-time')}</span></li>
+      <li class="ok"><b>✓</b><span>${LX('Royale: ' + HOST_PLANS.trainer.cap + ' pulsa, ' + rupiah(HOST_PLANS.trainer.price) + ' sekali bayar', 'Royale: ' + HOST_PLANS.trainer.cap + ' credits, ' + rupiah(HOST_PLANS.trainer.price) + ' one-time')}</span></li>
+      <li class="ok"><b>✓</b><span>${LX('Cerita analisa AI, laporan ke email, Mode Workshop dengan BaZi & astrologi', 'AI analysis story, email reports, Workshop mode with BaZi & astrology')}</span></li>
+      <li class="ok"><b>✓</b><span>${LX('Kode referal sendiri: +' + REF_BONUS + ' pulsa per host baru', 'Your own referral code: +' + REF_BONUS + ' credits per new host')}</span></li>
+    </ul>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="this.closest('.modal').remove()">${LX('Nanti saja', 'Later')}</button>
+      <button class="btn btn-primary" onclick="openUpgrade()">👑 ${LX('Upgrade sekarang', 'Upgrade now')}</button>
+    </div></div>`;
+  m.onclick = () => m.remove();
+  document.body.appendChild(m);
+}
+
 // Every active host gets a public referral code entry (refCodes/{code} → uid, name)
 async function ensureRefCode(u, rec) {
-  if (NET.mode !== 'firebase' || !u || u.anon) return;
+  if (NET.mode !== 'firebase' || !u || u.anon || isTrialRec(rec)) return;
   const code = refCodeOf(u.uid);
   try {
     const cur = await NET.api.get('refCodes/' + code);
@@ -343,6 +486,7 @@ async function ensureRefCode(u, rec) {
 // ---------- "Invite a host" (referral) ----------
 async function openReferral() {
   const u = NET.api.user(); if (!u || u.anon) return;
+  if (isTrialHost()) { openTrialInfo(true); return; }
   const code = refCodeOf(u.uid), link = shareLink(code);
   let uses = 0, credited = 0;
   try { const r = await NET.api.get('refCodes/' + code + '/uses'); uses = r ? Object.keys(r).length : 0; } catch (e) {}
@@ -371,7 +515,7 @@ async function openReferral() {
 }
 
 // ---------- MAIN HOST: activate new hosts with one click ----------
-let ADM = { tab: 'pending', hosts: {}, passes: {}, unsub: null, unsubP: null };
+let ADM = { tab: 'pending', hosts: {}, passes: {}, teams: {}, unsub: null, unsubP: null, unsubT: null };
 function adminOpen() {
   const prev = document.getElementById('admin-view'); if (prev) prev.remove();
   const el = document.createElement('div');
@@ -381,9 +525,11 @@ function adminOpen() {
   ADM.unsub = NET.api.on('hosts', v => { ADM.hosts = v || {}; adminRender(); });
   if (ADM.unsubP) ADM.unsubP();
   ADM.unsubP = NET.api.on('freePass', v => { ADM.passes = v || {}; adminRender(); });
+  if (ADM.unsubT) ADM.unsubT();
+  ADM.unsubT = NET.api.on('teamCodes', v => { ADM.teams = v || {}; adminRender(); });
   adminRender();
 }
-function adminClose() { if (ADM.unsubP) { ADM.unsubP(); ADM.unsubP = null; } if (ADM.unsub) { ADM.unsub(); ADM.unsub = null; } const el = document.getElementById('admin-view'); if (el) el.remove(); }
+function adminClose() { if (ADM.unsubT) { ADM.unsubT(); ADM.unsubT = null; } if (ADM.unsubP) { ADM.unsubP(); ADM.unsubP = null; } if (ADM.unsub) { ADM.unsub(); ADM.unsub = null; } const el = document.getElementById('admin-view'); if (el) el.remove(); }
 function adminTab(tab) { ADM.tab = tab; adminRender(); }
 async function adminSet(uid, status) {
   const h = ADM.hosts[uid]; if (!h) return;
@@ -429,13 +575,31 @@ async function adminTopup(uid, n) {
   } catch (e) { toast(e.code || e.message, 'bad'); }
 }
 async function adminPlan(uid, plan) {
-  const h = ADM.hosts[uid]; if (!h || !HOST_PLANS[plan] || planOf(h) === plan && h.plan) return;
-  if (!confirm(LX('Ubah paket ' + h.email + ' menjadi ' + planName(plan) + '?', 'Change ' + h.email + '\'s package to ' + planName(plan) + '?'))) { adminRender(); return; }
-  // the package's credit moves with it (e.g. Classic → Royale adds 450)
+  const h = ADM.hosts[uid]; if (!h || !HOST_PLANS[plan] || planOf(h) === plan && h.plan && !isTrialRec(h)) return;
+  if (!confirm(LX('Ubah paket ' + h.email + ' menjadi ' + planName(plan) + '?' + (isTrialRec(h) ? ' (trial → berbayar: pulsa menjadi ' + HOST_PLANS[plan].cap + ')' : ''), 'Change ' + h.email + '\'s package to ' + planName(plan) + '?' + (isTrialRec(h) ? ' (trial → paid: credit becomes ' + HOST_PLANS[plan].cap + ')' : '')))) { adminRender(); return; }
+  // the package's credit moves with it (e.g. Classic → Royale adds 450); a trial's leftover is replaced by the full package
   const upd = { plan };
-  if (typeof h.quota === 'number') upd.quota = Math.max(usedOf(h), h.quota + HOST_PLANS[plan].cap - HOST_PLANS[planOf(h)].cap);
+  if (isTrialRec(h)) { upd.quota = usedOf(h) + HOST_PLANS[plan].cap; upd.fromTrial = true; }
+  else if (typeof h.quota === 'number') upd.quota = Math.max(usedOf(h), h.quota + HOST_PLANS[plan].cap - HOST_PLANS[planOf(h)].cap);
   try { await NET.api.update('hosts/' + uid, upd); sfx.lock(); toast(LX('Paket diubah: ', 'Package changed: ') + h.email + ' → ' + planName(plan), 'ok'); }
   catch (e) { toast(e.code || e.message, 'bad'); adminRender(); }
+}
+// Team links: each team member shares ?tim=CODE; trial hosts who came through it are counted per code
+async function adminAddTeam() {
+  const name = (document.getElementById('tm-name').value || '').trim();
+  if (!name) { toast(LX('Isi nama anggota tim', 'Enter the team member\'s name'), 'bad'); return; }
+  const base = cleanTeam(name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).slice(0, 6) || 'TIM';
+  let code = '';
+  for (let i = 0; i < 20 && (!code || ADM.teams[code]); i++) code = base + String(Math.floor(10 + Math.random() * 90));
+  try {
+    await NET.api.set('teamCodes/' + code, { name: name.slice(0, 60), addedAt: NET.api.serverNow() });
+    sfx.lock(); toast(LX('Link tim dibuat: ', 'Team link created: ') + code, 'ok');
+  } catch (e) { toast(e.code || e.message, 'bad'); }
+}
+async function adminRemoveTeam(code) {
+  const t = ADM.teams[code]; if (!t) return;
+  if (!confirm(LX('Hapus link tim ' + code + ' (' + t.name + ')? Host yang sudah bergabung tetap aktif, tapi link ini tidak bisa dipakai lagi.', 'Remove team link ' + code + ' (' + t.name + ')? Hosts who already joined stay active, but the link stops working.'))) return;
+  try { await NET.api.remove('teamCodes/' + code); toast(LX('Link tim dihapus', 'Team link removed'), 'ok'); } catch (e) { toast(e.code || e.message, 'bad'); }
 }
 async function adminAddPass() {
   const v = id => (document.getElementById(id).value || '').trim();
@@ -455,25 +619,37 @@ function adminRender() {
   const el = document.getElementById('admin-view'); if (!el) return;
   const all = Object.entries(ADM.hosts).map(([uid, h]) => ({ uid, ...h })).sort((a, b) => (b.requestedAt || 0) - (a.requestedAt || 0));
   const pend = all.filter(h => h.status === 'pending'), act = all.filter(h => h.status === 'active'), off = all.filter(h => h.status !== 'pending' && h.status !== 'active');
-  const paid = act.filter(h => !h.free), passes = Object.entries(ADM.passes || {}).map(([key, p]) => ({ key, ...p }));
+  const trials = act.filter(h => isTrialRec(h)), paidAct = act.filter(h => !isTrialRec(h));
+  const paid = paidAct.filter(h => !h.free), passes = Object.entries(ADM.passes || {}).map(([key, p]) => ({ key, ...p }));
   const usedBy = em => all.find(h => String(h.email || '').toLowerCase() === em);
   const meUid = (NET.api.user() || {}).uid;
   const nameOf = id => { const r = ADM.hosts[id]; return r ? (r.name || r.email) : id === meUid ? 'MAIN HOST (' + LX('kode Anda', 'your code') + ')' : id; };
   const invited = id => all.filter(x => x.referrer === id);
-  const list = { pending: pend, active: act, other: off, free: [] }[ADM.tab] || [];
+  const list = { pending: pend, active: paidAct, trial: trials, other: off, free: [], team: [] }[ADM.tab] || [];
+  // Same WhatsApp number or same browser on several accounts → shown as a warning on each of them
+  const waMap = {}, devMap = {};
+  all.forEach(h => { const w = normWa(h.wa); if (w.length >= 8) (waMap[w] = waMap[w] || []).push(h.uid); if (h.dev) (devMap[h.dev] = devMap[h.dev] || []).push(h.uid); });
+  const dupOf = h => { const w = normWa(h.wa), a = (w.length >= 8 && waMap[w] || []).filter(x => x !== h.uid), b = (h.dev && devMap[h.dev] || []).filter(x => x !== h.uid); return { wa: a, dev: b }; };
+  const dupHtml = h => { const d = dupOf(h); if (!d.wa.length && !d.dev.length) return ''; const names = ids => ids.map(id => esc((ADM.hosts[id] || {}).email || id)).join(', ');
+    return `<div class="adm-sub adm-dup">⚠️ ${d.wa.length ? LX('No. WA sama dengan', 'Same WhatsApp no. as') + ' ' + names(d.wa) : ''}${d.wa.length && d.dev.length ? ' • ' : ''}${d.dev.length ? LX('Perangkat sama dengan', 'Same device as') + ' ' + names(d.dev) : ''}</div>`; };
+  const dupCount = all.filter(h => { const d = dupOf(h); return d.wa.length || d.dev.length; }).length;
+  const teamName = c => (ADM.teams[c] || {}).name || '';
+  const teams = Object.entries(ADM.teams || {}).map(([code, t]) => ({ code, ...t, hosts: all.filter(h => h.team === code) })).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
   const d = ms => ms ? new Date(ms).toLocaleString(LANG === 'en' ? 'en-GB' : 'id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
   const hostsList = `<div class="admin-list">${list.length ? list.map(h => `
       <div class="adm-row ${h.status}">
         <div class="adm-main">
-          <div class="adm-name">${esc(h.name || '—')}${h.role ? ` <span class="role-badge">${esc(roleName(h.role))}</span>` : ''}${h.free ? ` <span class="role-badge free">${LX('Gratis', 'Free')}</span>` : ''} <span class="role-badge">${esc(planName(planOf(h)))}${h.plan ? '' : '*'}</span> <span class="muted">${h.org ? '• ' + esc(h.org) : ''}</span></div>
+          <div class="adm-name">${esc(h.name || '—')}${h.role ? ` <span class="role-badge">${esc(roleName(h.role))}</span>` : ''}${h.free ? ` <span class="role-badge free">${LX('Gratis', 'Free')}</span>` : ''} <span class="role-badge ${isTrialRec(h) ? 'trial' : ''}">${isTrialRec(h) ? '🎁 ' : ''}${esc(planLabel(h))}${h.plan ? '' : '*'}</span>${h.fromTrial ? ` <span class="role-badge trial">${LX('dari trial', 'from trial')}</span>` : ''} <span class="muted">${h.org ? '• ' + esc(h.org) : ''}</span></div>
           <div class="adm-sub">📧 ${esc(h.email || '')}${h.wa ? ` • 📱 <a href="https://wa.me/${esc(String(h.wa).replace(/\D/g, '').replace(/^0/, '62'))}" target="_blank" rel="noopener">${esc(h.wa)}</a>` : ''}</div>
-          ${h.free ? '' : `<div class="adm-sub">💸 <b class="adm-amt">${rupiah(priceOf(h))}</b> • ${LX('Pengirim', 'Sender')}: <b>${esc(h.payer || '—')}</b> • ${esc(h.paidOn || '')} • Ref <b class="mono">${esc(h.ref || '')}</b></div>`}
+          ${h.team ? `<div class="adm-sub">🤝 ${LX('Link tim', 'Team link')} <b class="mono">${esc(h.team)}</b>${teamName(h.team) ? ' • ' + esc(teamName(h.team)) : ''}</div>` : ''}
+          ${dupHtml(h)}
+          ${h.free || isTrialRec(h) ? '' : `<div class="adm-sub">💸 <b class="adm-amt">${rupiah(priceOf(h))}</b> • ${LX('Pengirim', 'Sender')}: <b>${esc(h.payer || '—')}</b> • ${esc(h.paidOn || '')} • Ref <b class="mono">${esc(h.ref || '')}</b></div>`}
           ${h.referral ? `<div class="adm-sub">🎟 ${LX('Referal', 'Referral')} <b class="mono">${esc(h.referral)}</b> ${LX('dari', 'from')} <b>${esc(nameOf(h.referrer))}</b></div>` : ''}
           ${invited(h.uid).length ? `<div class="adm-sub">🤝 ${LX('Mengajak', 'Invited')} <b>${invited(h.uid).length}</b> ${LX('host', 'host(s)')} (${invited(h.uid).filter(x => x.status === 'active').length} ${LX('aktif', 'active')})</div>` : ''}
           <div class="adm-sub">🎫 ${LX('Pulsa', 'Credit')}: <b>${leftOf(h)}</b> ${LX('sisa dari', 'left of')} ${quotaOf(h)} • ${LX('terpakai', 'used')} ${usedOf(h)}${h.toppedUp ? ' • ' + LX('isi ulang', 'top-ups') + ' +' + h.toppedUp : ''}${h.refBonus ? ' • ' + LX('bonus referal', 'referral bonus') + ' +' + h.refBonus : ''}</div>
           <div class="adm-sub muted">${LX('Diminta', 'Requested')} ${d(h.requestedAt)}${h.activatedAt ? ' • ' + LX('Aktif sejak', 'Active since') + ' ' + d(h.activatedAt) : ''}</div>
         </div>
-        <div class="adm-act"><select class="adm-plan" title="${LX('Paket', 'Package')}" onchange="adminPlan('${esc(h.uid)}', this.value)">${Object.keys(HOST_PLANS).map(k => `<option value="${k}" ${planOf(h) === k ? 'selected' : ''}>${esc(planName(k))} (${HOST_PLANS[k].cap})</option>`).join('')}</select>${h.status === 'active'
+        <div class="adm-act"><select class="adm-plan" title="${LX('Paket', 'Package')}" onchange="adminPlan('${esc(h.uid)}', this.value)">${isTrialRec(h) ? `<option value="trial" selected disabled>${esc(planLabel(h))} (${quotaOf(h)})</option>` : ''}${Object.keys(HOST_PLANS).map(k => `<option value="${k}" ${planOf(h) === k && !isTrialRec(h) ? 'selected' : ''}>${esc(planName(k))} (${HOST_PLANS[k].cap})</option>`).join('')}</select>${h.status === 'active'
           ? `${TOPUPS.map(o => `<button class="btn btn-ghost adm-top" onclick="adminTopup('${esc(h.uid)}', ${o.n})" title="${rupiah(o.price)}">+${o.n}</button>`).join('')}<button class="btn btn-ghost" onclick="adminSet('${esc(h.uid)}', 'disabled')">⛔ ${LX('Nonaktifkan', 'Deactivate')}</button>`
           : `<button class="btn btn-primary" onclick="adminSet('${esc(h.uid)}', 'active')">✅ ${LX('Aktifkan', 'Activate')}</button><button class="btn btn-ghost adm-del" onclick="adminDelete('${esc(h.uid)}')">🗑 ${LX('Hapus', 'Delete')}</button>`}</div>
       </div>`).join('') : `<div class="empty-state"><div style="font-size:34px">🗂</div><div style="font-weight:800;margin-top:6px">${LX('Belum ada data', 'Nothing here yet')}</div></div>`}</div>`;
@@ -484,14 +660,17 @@ function adminRender() {
     </div>
     <div class="admin-stats">
       <div><b>${pend.length}</b><span>${LX('Menunggu', 'Pending')}</span></div>
-      <div><b>${act.length}</b><span>${LX('Host aktif', 'Active hosts')}</span></div>
-      <div><b>${rupiah(paid.reduce((s, h) => s + priceOf(h), 0))}</b><span>${LX('Total diterima', 'Total received')}${act.length > paid.length ? ' (' + (act.length - paid.length) + ' ' + LX('gratis', 'free') + ')' : ''}</span></div>
+      <div><b>${paidAct.length}</b><span>${LX('Host aktif', 'Active hosts')}</span></div>
+      <div><b>${trials.length}</b><span>🎁 ${LX('Trial aktif', 'Active trials')}${dupCount ? ' • ⚠️ ' + dupCount + ' ' + LX('ganda', 'duplicate') : ''}</span></div>
+      <div><b>${rupiah(paid.reduce((s, h) => s + priceOf(h), 0))}</b><span>${LX('Total diterima', 'Total received')}${paidAct.length > paid.length ? ' (' + (paidAct.length - paid.length) + ' ' + LX('gratis', 'free') + ')' : ''}</span></div>
     </div>
     <div class="seg admin-tabs">
       <button class="${ADM.tab === 'pending' ? 'on' : ''}" onclick="adminTab('pending')">${LX('Menunggu', 'Pending')} (${pend.length})</button>
-      <button class="${ADM.tab === 'active' ? 'on' : ''}" onclick="adminTab('active')">${LX('Aktif', 'Active')} (${act.length})</button>
+      <button class="${ADM.tab === 'active' ? 'on' : ''}" onclick="adminTab('active')">${LX('Aktif', 'Active')} (${paidAct.length})</button>
+      <button class="${ADM.tab === 'trial' ? 'on' : ''}" onclick="adminTab('trial')">🎁 Trial (${trials.length})</button>
       <button class="${ADM.tab === 'other' ? 'on' : ''}" onclick="adminTab('other')">${LX('Nonaktif', 'Disabled')} (${off.length})</button>
       <button class="${ADM.tab === 'free' ? 'on' : ''}" onclick="adminTab('free')">🎟 ${LX('Akses gratis', 'Free access')} (${passes.length})</button>
+      <button class="${ADM.tab === 'team' ? 'on' : ''}" onclick="adminTab('team')">🤝 ${LX('Link tim', 'Team links')} (${teams.length})</button>
     </div>
     ${ADM.tab === 'free' ? `<div class="gate-card left" style="max-width:none;margin-bottom:12px">
       <div class="card-title" style="font-size:18px">🎟 ${LX('Beri akses HOST gratis', 'Give free HOST access')}</div>
@@ -509,7 +688,22 @@ function adminRender() {
             <div class="adm-sub muted">${h ? (h.status === 'active' ? '✅ ' + LX('Sudah masuk & aktif', 'Signed in & active') : '⏸ ' + LX('Status host: ', 'Host status: ') + esc(h.status)) : '⏳ ' + LX('Belum pernah masuk', 'Not signed in yet')} • ${LX('Diberikan', 'Granted')} ${d(p.addedAt)}</div></div>
           <div class="adm-act"><button class="btn btn-ghost" onclick="adminRemovePass('${esc(p.key)}')">✕ ${LX('Cabut undangan', 'Withdraw invite')}</button></div>
         </div>`; }).join('') : `<div class="empty-state"><div style="font-size:34px">🎟</div><div style="font-weight:800;margin-top:6px">${LX('Belum ada akses gratis', 'No free access yet')}</div></div>`}</div>` : ''}
-    ${ADM.tab === 'free' ? '' : hostsList}
+    ${ADM.tab === 'team' ? `<div class="gate-card left" style="max-width:none;margin-bottom:12px">
+      <div class="card-title" style="font-size:18px">🤝 ${LX('Link trial untuk tim', 'Trial links for your team')}</div>
+      <p class="muted" style="margin:4px 0 10px">${LX('Buat satu link per anggota tim. Orang yang membuka link itu langsung diarahkan ke trial HOST gratis (' + TRIAL_CREDITS + ' pulsa), dan tercatat di sini sebagai hasil ajakan anggota tim tersebut.', 'Make one link per team member. People who open it go straight to the free HOST trial (' + TRIAL_CREDITS + ' credits), and are counted here for that team member.')}</p>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end">
+        <div class="field"><label>${LX('Nama anggota tim', 'Team member\'s name')}</label><input id="tm-name" maxlength="60" placeholder="${LX('mis. Budi', 'e.g. Budi')}"></div>
+        <button class="btn btn-primary" onclick="adminAddTeam()">${LX('Buat link', 'Create link')}</button>
+      </div></div>
+      <div class="admin-list">${teams.length ? teams.map(t => { const lk = teamLink(t.code), tr = t.hosts.filter(h => isTrialRec(h) && h.status === 'active').length, up = t.hosts.filter(h => !isTrialRec(h) && h.status === 'active').length, wt = t.hosts.filter(h => h.status === 'pending').length; return `
+        <div class="adm-row active">
+          <div class="adm-main"><div class="adm-name">${esc(t.name)} <span class="role-badge mono">${esc(t.code)}</span></div>
+            <div class="adm-sub mono team-link">${esc(lk)}</div>
+            <div class="adm-sub">👥 <b>${t.hosts.length}</b> ${LX('pendaftar', 'sign-ups')} • 🎁 ${tr} trial • 👑 ${up} ${LX('sudah upgrade', 'upgraded')}${wt ? ' • ⏳ ' + wt + ' ' + LX('menunggu bayar', 'awaiting payment') : ''}</div>
+            <div class="adm-sub muted">${LX('Dibuat', 'Created')} ${d(t.addedAt)}</div></div>
+          <div class="adm-act"><button class="btn btn-ghost" onclick="navigator.clipboard && navigator.clipboard.writeText('${esc(lk)}'); toast('${LX('Link disalin', 'Link copied')}', 'ok')">⧉ ${LX('Salin link', 'Copy link')}</button><button class="btn btn-ghost adm-del" onclick="adminRemoveTeam('${esc(t.code)}')">🗑</button></div>
+        </div>`; }).join('') : `<div class="empty-state"><div style="font-size:34px">🤝</div><div style="font-weight:800;margin-top:6px">${LX('Belum ada link tim', 'No team links yet')}</div></div>`}</div>` : ''}
+    ${ADM.tab === 'free' || ADM.tab === 'team' ? '' : hostsList}
     <div class="muted" style="font-size:12px;margin-top:10px">${LX('Cocokkan jumlah, nama pengirim, tanggal, dan berita transfer dengan bukti di WhatsApp & mutasi BCA sebelum menekan Aktifkan. Kode referal memotong ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Royale ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = host lama tanpa paket, dihitung Royale (500 pulsa). Tombol +50/+100/+250 menambah pulsa setelah transfer isi ulang dicek (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Setiap host yang diaktifkan dengan kode referal memberi pemilik kode +' + REF_BONUS + ' pulsa secara otomatis (kecuali kode milik MAIN HOST). Pendaftar yang tidak jadi bayar: tekan Hapus.', 'Match the amount, sender name, date and transfer note against the WhatsApp proof & your BCA statement before pressing Activate. A referral code takes off ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Royale ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = older host without a package, counted as Royale (500 credits). The +50/+100/+250 buttons add credit after a top-up transfer is checked (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Each host activated with a referral code gives the code owner +' + REF_BONUS + ' credits automatically (except the MAIN HOST\'s own code). Sign-ups that never paid: press Delete.')}</div>
   </div>`;
 }

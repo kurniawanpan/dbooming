@@ -29,6 +29,8 @@ function doPost(e) {
     if (!who) return out_({ ok: false, error: 'not authorised' });
     if (d.type === 'register') return register_(who, d);
     if (!who.active) return out_({ ok: false, error: 'host not active' });
+    // Free trial hosts get no AI story and no email report until they upgrade
+    if (!who.admin && who.rec && who.rec.plan === 'trial') return out_({ ok: false, error: 'trial' });
     if (d.type === 'narrative') return narrative_(who, d);
     return report_(who, d);
   } catch (err) {
