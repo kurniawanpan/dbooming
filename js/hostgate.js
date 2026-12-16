@@ -366,8 +366,14 @@ async function trialWhy(u, data, e) {
   const code = (e && (e.code || e.message)) || '';
   let rec = null, readErr = '';
   try { rec = await NET.api.get('hosts/' + u.uid); } catch (x) { readErr = (x && (x.code || x.message)) || 'read failed'; }
-  console.warn('[trial] refused', { code, uid: u.uid, email: u.email, verified: u.verified, existing: rec, readErr, keys: Object.keys(data || {}) });
+  // Rules published with the trial (Dec 16) let any signed-in user read teamCodes/<code>; older rules refuse it
+  let rulesOld = false;
+  try { await NET.api.get('teamCodes/ZZPROBE'); } catch (x) { rulesOld = /permission/i.test((x && (x.code || x.message)) || ''); }
+  const claims = NET.api.claims ? await NET.api.claims() : null;
+  console.warn('[trial] refused', { code, uid: u.uid, email: u.email, verified: u.verified, claims, rulesOld, existing: rec, readErr, data });
   if (!/permission/i.test(code)) return LX('Gagal mengaktifkan: ', 'Could not activate: ') + code;
+  if (rulesOld) return LX('Trial ditolak: aturan database yang AKTIF di Firebase masih versi lama. Admin perlu menekan Publish di Firebase → Realtime Database → Rules.', 'Trial refused: the database rules ACTIVE in Firebase are still an old version. The admin needs to press Publish in Firebase → Realtime Database → Rules.');
+  if (claims && claims.email_verified !== true) u = Object.assign({}, u, { verified: false });
   if (!u.verified) return LX('Trial ditolak: Google belum memverifikasi email ' + u.email + '. Coba dengan akun Gmail lain.', 'Trial refused: Google has not verified the email ' + u.email + '. Please try another Gmail account.');
   if (rec && !(rec.status === 'pending' && !rec.fromTrial)) return LX('Trial ditolak: akun ' + u.email + ' sudah punya data HOST (status: ' + (rec.status || '?') + (rec.plan ? ', paket: ' + rec.plan : '') + '). Admin bisa menghapusnya dulu di halaman Admin.', 'Trial refused: ' + u.email + ' already has a HOST record (status: ' + (rec.status || '?') + (rec.plan ? ', package: ' + rec.plan : '') + '). The admin can delete it first on the Admin page.');
   return LX('Trial ditolak oleh database (' + code + '). Kirim pesan ini ke admin: ' + u.email, 'Trial refused by the database (' + code + '). Send this to the admin: ' + u.email);

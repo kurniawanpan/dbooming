@@ -122,6 +122,7 @@ async function createFirebaseBackend(cfg) {
     },
     signOut: async () => { await F.signOut(auth); await F.signInAnonymously(auth); NET.uid = auth.currentUser.uid; },
     idToken: async () => auth.currentUser ? auth.currentUser.getIdToken() : null,
+    claims: async () => { try { const t = await auth.currentUser.getIdTokenResult(); return { email: t.claims.email, email_verified: t.claims.email_verified, provider: t.signInProvider }; } catch (e) { return null; } },
     set: (p, v) => F.set(r(p), clean(v)),
     update: (p, obj) => F.update(r(p), clean(obj)),
     remove: p => F.remove(r(p)),
