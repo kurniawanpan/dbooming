@@ -61,6 +61,37 @@ function payBoxHtml(uid, price, refCode = '', plan = DEFAULT_PLAN) {
   </div>`;
 }
 
+// ---------- QRIS through Xendit (server: api/pay-create.js, api/xendit-webhook.js) ----------
+// Hidden until the Xendit and Firebase keys are set in Vercel; bank transfer stays as the other way.
+let QRIS_ON = null;
+async function qrisOn() {
+  if (QRIS_ON !== null) return QRIS_ON;
+  if (NET.mode !== 'firebase' && !window.QRIS_TEST) return (QRIS_ON = false);
+  try { const r = await fetch('/api/pay-create', { cache: 'no-store' }); QRIS_ON = r.ok && (await r.json()).enabled === true; } catch (e) { QRIS_ON = false; }
+  return QRIS_ON;
+}
+// Opens Xendit's payment page. Returns false (and says why) if the bill could not be made.
+async function startQris(kind, n, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const idToken = await NET.api.idToken();
+    const r = await fetch('/api/pay-create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, kind, n: n || 0 }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.url || !/^https:\/\/[a-z0-9-]+\.xendit\.co\//.test(j.url)) throw new Error(j.error || ('HTTP ' + r.status));
+    location.href = j.url;
+    return true;
+  } catch (e) {
+    toast(LX('Gagal membuka pembayaran QRIS: ', 'Could not open the QRIS payment: ') + (e.message || e), 'bad', 8000);
+    if (btn) btn.disabled = false;
+    return false;
+  }
+}
+const qrisStepsHtml = () => `<ol class="gate-steps">
+            <li>${LX('Isi data di samping, lalu tekan <b>Lanjut bayar QRIS</b>.', 'Fill in your details, then press <b>Continue to QRIS payment</b>.')}</li>
+            <li>${LX('Scan kode QR dengan m-banking atau e-wallet apa saja.', 'Scan the QR code with any banking or e-wallet app.')}</li>
+            <li>${LX('Akses HOST langsung aktif begitu pembayaran masuk, tanpa kirim bukti.', 'HOST access goes live as soon as the payment lands, no proof needed.')}</li>
+          </ol>`;
+
 // ---------- screens ----------
 function screenSignIn() {
   return new Promise(resolve => {
@@ -87,9 +118,11 @@ function screenSignIn() {
   });
 }
 
-function screenRegister(u, rec) {
+async function screenRegister(u, rec) { await qrisOn(); return screenRegisterForm(u, rec); }
+function screenRegisterForm(u, rec) {
   return new Promise(resolve => {
     const v = rec || {};
+    let method = QRIS_ON ? 'qris' : 'bank';   // QRIS (activates by itself) or BCA transfer (checked by hand)
     // referral state survives language re-renders; prefilled from ?ref= links
     let ref = v.referral && v.referrer ? { code: v.referral, uid: v.referrer, name: '', trial: !!v.refTrial } : null;
     let refInput = v.referral || pendingRef();
@@ -111,20 +144,33 @@ function screenRegister(u, rec) {
             <span class="plan-feat">✓ ${LX('Rekap hasil & file CSV ke email Anda', 'Results summary & CSV file to your email')}</span>
             <span class="plan-feat">✓ ${LX('Bisa isi ulang pulsa kapan saja', 'Top up credits any time')}</span>
             <span class="plan-feat">✓ ${LX('Link ajak sendiri: +' + REF_BONUS + ' pulsa tiap host berbayar yang bergabung lewat link-mu', 'Your own invite link: +' + REF_BONUS + ' credits for every paying host who joins through it')}</span></button>`; };
-    const payHtml = () => plan ? `${payBoxHtml(u.uid, price(), ref ? ref.code : '', plan)}
+    const bankHtml = () => `${payBoxHtml(u.uid, price(), ref ? ref.code : '', plan)}
           <ol class="gate-steps">
             <li>${LX('Transfer', 'Transfer')} <b class="r-amt">${rupiah(price())}</b> ${LX('ke rekening di atas. Tulis berita transfer', 'to the account above with the note')} <b>${hostRef(u.uid)}</b>.</li>
             <li>${LX('Isi formulir dan kirim.', 'Fill in the form and send it.')}</li>
             <li>${LX('Kirim <b>bukti transfer</b> lewat tombol WhatsApp di halaman berikutnya.', 'Send the <b>transfer proof</b> with the WhatsApp button on the next page.')}</li>
             <li>${LX('Setelah pembayaran dicek, akses HOST aktif. Halaman ini otomatis lanjut.', 'Once the payment is checked your HOST access goes live — this page continues by itself.')}</li>
-          </ol>` : `<div class="pay-wait">👆 ${LX('Pilih salah satu paket di atas. Total biaya dan rekening transfer muncul di sini.', 'Choose one of the packages above. The total and the bank account appear here.')}</div>`;
+          </ol>`;
+    const PAYWAIT = `<div class="pay-wait">👆 ${LX('Pilih salah satu paket di atas. Total biaya dan rekening transfer muncul di sini.', 'Choose one of the packages above. The total and the bank account appear here.')}</div>`;
+    const qrisHtml = () => `<div class="paybox">
+            <div class="pb-k">${LX('Biaya akses HOST', 'HOST access fee')} • <span id="pb-plan">${esc(planName(plan || DEFAULT_PLAN))}</span></div>
+            <div class="pb-price"><span id="pq-amt">${rupiah(qrisPrice(price()))}</span>
+              <small>${LX('bayar QRIS • sudah termasuk biaya QRIS • sekali bayar', 'paid by QRIS • QRIS fee included • one-time')}</small>
+              <small id="pb-refnote" class="pb-refnote" ${ref && !refOff() ? '' : 'hidden'}>🎟 ${LX('Potongan referal', 'Referral discount')} −${rupiah(REF_DISCOUNT)}${ref ? ' • ' + esc(ref.code) : ''}</small></div>
+          </div>${qrisStepsHtml()}`;
+    const methodsHtml = () => QRIS_ON ? `<div class="pay-methods">
+            <button type="button" class="pm-btn ${method === 'qris' ? 'on' : ''}" data-m="qris"><span>⚡ QRIS</span><small>${LX('aktif otomatis', 'goes live by itself')}</small><b class="pm-q">${rupiah(qrisPrice(price()))}</b></button>
+            <button type="button" class="pm-btn ${method === 'bank' ? 'on' : ''}" data-m="bank"><span>🏦 ${LX('Transfer BCA', 'BCA transfer')}</span><small>${LX('dicek manual', 'checked by hand')}</small><b class="pm-b">${rupiah(price())}</b></button>
+          </div>` : '';
+    const payHtml = () => plan ? methodsHtml() + (method === 'qris' ? qrisHtml() : bankHtml()) : PAYWAIT;
+    const sendLabel = () => method === 'qris' ? '⚡ ' + LX('Lanjut bayar QRIS', 'Continue to QRIS payment') : LX('Kirim & lanjut konfirmasi pembayaran', 'Send & continue to payment confirmation');
     const draw = () => gateShell(`
       <div class="gate-grid">
         <div class="gate-card left">
           <h2>${v.plan === 'trial' ? LX('Upgrade akses HOST', 'Upgrade HOST access') : LX('Daftar sebagai HOST', 'Register as HOST')}</h2>
           ${v.plan === 'trial' || v.fromTrial ? `<div class="trial-note">🎁 ${LX('Pulsa trial yang tersisa diganti dengan pulsa paket barumu setelah pembayaran dicek. Bonus dari link ajakmu berlaku untuk host berbayar yang bergabung setelah upgrade.', 'Any trial credit left is replaced by your new package credit once the payment is checked. Your invite link earns bonuses for paying hosts who join after the upgrade.')}</div>` : ''}
-          <p class="muted" style="font-weight:800">${LX('Langkah 2 dari 3: isi data di sini, pilih paket di samping, lalu transfer.', 'Step 2 of 3: fill in your details here, choose a package alongside, then transfer.')}</p>
-          <p class="muted">${LX('Isi data di bawah, transfer biaya akses, lalu kirim permintaan aktivasi. Akunmu aktif setelah pembayaran dicek.', 'Fill in your details, transfer the access fee, then send the activation request. Your account goes live once the payment is checked.')}</p>
+          <p class="muted" style="font-weight:800">${QRIS_ON ? LX('Langkah 2 dari 3: isi data di sini, pilih paket di samping, lalu bayar.', 'Step 2 of 3: fill in your details here, choose a package alongside, then pay.') : LX('Langkah 2 dari 3: isi data di sini, pilih paket di samping, lalu transfer.', 'Step 2 of 3: fill in your details here, choose a package alongside, then transfer.')}</p>
+          <p class="muted">${QRIS_ON ? LX('Bayar dengan QRIS dan akunmu langsung aktif, atau transfer BCA yang dicek manual.', 'Pay by QRIS and your account goes live at once, or make a BCA transfer that is checked by hand.') : LX('Isi data di bawah, transfer biaya akses, lalu kirim permintaan aktivasi. Akunmu aktif setelah pembayaran dicek.', 'Fill in your details, transfer the access fee, then send the activation request. Your account goes live once the payment is checked.')}</p>
           <div class="field"><label>${LX('Nama lengkap', 'Full name')} *</label><input id="r-name" maxlength="60" value="${esc(v.name || u.name || '')}"></div>
           <div class="field"><label>${LX('Sekolah / organisasi', 'School / organisation')} *</label><input id="r-org" maxlength="80" value="${esc(v.org || '')}"></div>
           <div class="field"><label>${LX('No. WhatsApp', 'WhatsApp no.')}</label><input id="r-wa" maxlength="20" inputmode="tel" value="${esc(v.wa || '')}" placeholder="08…"></div>
@@ -133,10 +179,12 @@ function screenRegister(u, rec) {
             <div class="ref-row"><input id="r-ref" maxlength="12" value="${esc(refInput)}" placeholder="${LX('mis. BUDI', 'e.g. BUDI')}" autocapitalize="characters" ${refLocked ? 'readonly' : ''}>
               ${refLocked ? '' : `<button class="btn btn-ghost" id="r-ref-apply" type="button">${LX('Pakai', 'Apply')}</button>`}</div>
             <div class="ref-msg ${ref ? 'ok' : ''}" id="r-ref-msg">${ref ? refMsg() : LX('Punya kode dari host lain? Hemat ', 'Got a code from another host? Save ') + rupiah(REF_DISCOUNT) + '.'}</div></div>
-          <div class="field"><label>${LX('Nama pengirim di rekening', 'Name on the sending account')} *</label><input id="r-payer" maxlength="60" value="${esc(v.payer || '')}"></div>
-          <div class="field"><label>${LX('Tanggal transfer', 'Transfer date')} *</label><input id="r-date" type="date" value="${esc(v.paidOn || new Date().toISOString().slice(0, 10))}"></div>
+          <div id="r-manual" ${method === 'qris' ? 'hidden' : ''}>
+          <div class="field"><label>${LX('Nama pengirim di rekening', 'Name on the sending account')} *</label><input id="r-payer" maxlength="60" value="${esc(v.payer && v.payer !== 'QRIS' ? v.payer : '')}"></div>
+          <div class="field"><label>${LX('Tanggal transfer', 'Transfer date')} *</label><input id="r-date" type="date" value="${esc(v.paidOn && v.payer !== 'QRIS' ? v.paidOn : new Date().toISOString().slice(0, 10))}"></div>
           <label class="team-check"><input type="checkbox" id="r-ok"> ${LX('Saya sudah mentransfer', 'I have transferred')} <b class="r-amt">${plan ? rupiah(price()) : '—'}</b> ${LX('ke rekening di samping.', 'to the account shown.')}</label>
-          <button class="btn btn-primary btn-xl" id="r-send" style="width:100%;margin-top:12px">${LX('Kirim & lanjut konfirmasi pembayaran', 'Send & continue to payment confirmation')}</button>
+          </div>
+          <button class="btn btn-primary btn-xl" id="r-send" style="width:100%;margin-top:12px">${sendLabel()}</button>
           ${v.plan === 'trial' ? `<button class="gate-link trial-link" id="r-back" type="button">← ${LX('Kembali ke trial', 'Back to the trial')}</button>` : ''}
           ${v.plan === 'trial' || v.fromTrial ? '' : `<button class="gate-link trial-link" id="r-trial" type="button">🎁 ${LX('Belum yakin? Coba gratis dulu dengan ' + TRIAL_CREDITS + ' pulsa pemain', 'Not sure yet? Try it free first with ' + TRIAL_CREDITS + ' player credits')}</button>`}
         </div>
@@ -159,6 +207,9 @@ function screenRegister(u, rec) {
       const amt = document.getElementById('pb-amt'); if (amt) amt.textContent = rupiah(p);
       const old = document.getElementById('pb-old'); if (old) { old.hidden = !ref || refOff(); old.textContent = rupiah(full()); }
       const pn = document.getElementById('pb-plan'); if (pn) pn.textContent = planName(plan || DEFAULT_PLAN);
+      const pq = document.getElementById('pq-amt'); if (pq) pq.textContent = rupiah(qrisPrice(p));
+      document.querySelectorAll('.pm-q').forEach(el => { el.textContent = rupiah(qrisPrice(p)); });
+      document.querySelectorAll('.pm-b').forEach(el => { el.textContent = rupiah(p); });
       const note = document.getElementById('pb-refnote');
       if (note) { note.hidden = !ref || refOff(); note.textContent = '🎟 ' + LX('Potongan referal', 'Referral discount') + ' −' + rupiah(REF_DISCOUNT) + (ref ? ' • ' + ref.code : ''); }
     };
@@ -178,11 +229,19 @@ function screenRegister(u, rec) {
       showPrice();
       return true;
     };
+    const bindMethods = () => document.querySelectorAll('.pm-btn').forEach(b => { b.onclick = () => {
+      method = b.dataset.m;
+      document.getElementById('pay-area').innerHTML = payHtml(); bindMethods();
+      document.getElementById('r-manual').hidden = method === 'qris';
+      document.getElementById('r-send').textContent = sendLabel();
+      sfx.tap(); showPrice();
+    }; });
     const bind = () => {
+      bindMethods();
       document.querySelectorAll('.plan-card').forEach(b => { b.onclick = () => {
         const first = !plan; plan = b.dataset.plan;
         document.querySelectorAll('.plan-card').forEach(x => x.classList.toggle('on', x === b));
-        if (first) document.getElementById('pay-area').innerHTML = payHtml();
+        if (first) { document.getElementById('pay-area').innerHTML = payHtml(); bindMethods(); }
         sfx.tap(); showPrice();
       }; });
       { const ab = document.getElementById('r-ref-apply'); if (ab) ab.onclick = () => applyRef(false); }
@@ -193,10 +252,11 @@ function screenRegister(u, rec) {
       document.getElementById('r-send').onclick = async () => {
         const val = id => (document.getElementById(id).value || '').trim();
         if (cleanRef(val('r-ref')) !== (ref ? ref.code : '') && !(await applyRef(true)) && cleanRef(val('r-ref'))) { toast(LX('Periksa kode referal atau kosongkan.', 'Check the referral code or leave it empty.'), 'bad'); return; }
-        const name = val('r-name'), org = val('r-org'), payer = val('r-payer'), paidOn = val('r-date');
+        const qr = method === 'qris';
+        const name = val('r-name'), org = val('r-org'), payer = qr ? 'QRIS' : val('r-payer'), paidOn = qr ? new Date().toISOString().slice(0, 10) : val('r-date');
         if (!plan) { toast(LX('Pilih paket dulu', 'Please choose a package'), 'bad'); return; }
         if (!name || !org || !payer || !paidOn) { toast(LX('Lengkapi data bertanda *', 'Please fill in the fields marked *'), 'bad'); return; }
-        if (!document.getElementById('r-ok').checked) { toast(LX('Centang konfirmasi transfer dulu', 'Please tick the transfer confirmation'), 'bad'); return; }
+        if (!qr && !document.getElementById('r-ok').checked) { toast(LX('Centang konfirmasi transfer dulu', 'Please tick the transfer confirmation'), 'bad'); return; }
         const data = { email: u.email, name, org, wa: val('r-wa'), payer, paidOn, ref: hostRef(u.uid), plan, price: price(), status: 'pending', requestedAt: NET.api.serverNow() };
         if (ref) {
           data.referral = ref.code; data.referrer = ref.uid;
@@ -212,6 +272,7 @@ function screenRegister(u, rec) {
           if (ref) { try { await NET.api.set('refCodes/' + ref.code + '/uses/' + u.uid, true); } catch (e) {} }
           try { localStorage.removeItem('cr_ref'); } catch (e) {}
           ssDel('cr_upgrade');
+          if (qr) { if (!(await startQris('register', 0, document.getElementById('r-send')))) resolve(); return; }
           notifyOwner();
           resolve();
         } catch (e) { toast(LX('Gagal mengirim: ', 'Could not send: ') + (e.code || e.message), 'bad'); }
@@ -241,10 +302,25 @@ function waProofLink(u, rec) {
   return 'https://wa.me/' + OWNER_WA + '?text=' + encodeURIComponent(msg);
 }
 
-function screenPending(u, rec) {
+async function screenPending(u, rec) { await qrisOn(); return screenPendingCard(u, rec); }
+function screenPendingCard(u, rec) {
   return new Promise(resolve => {
     let unsub = null;
-    const draw = () => gateShell(`
+    const qr = rec.payer === 'QRIS' && QRIS_ON;
+    const back = new URLSearchParams(location.search).get('bayar') === 'ok';
+    const drawQris = () => gateShell(`
+      <div class="gate-card confirm-card">
+        <div class="gate-ico">⚡</div>
+        <h2>${back ? LX('Pembayaran sedang dikonfirmasi', 'Confirming your payment') : LX('Selesaikan pembayaran QRIS', 'Finish the QRIS payment')}</h2>
+        <p class="muted">${back
+          ? LX('Terima kasih, ' + esc(rec.name) + '! Begitu pembayaran masuk, akses HOST-mu aktif dan halaman ini lanjut sendiri. Biasanya hanya beberapa detik.', 'Thank you, ' + esc(rec.name) + '! As soon as the payment lands your HOST access goes live and this page moves on by itself. It usually takes a few seconds.')
+          : LX('Data pendaftaranmu sudah tersimpan. Bayar dengan QRIS dan akses HOST langsung aktif, tanpa kirim bukti.', 'Your details are saved. Pay by QRIS and your HOST access goes live at once, no proof needed.')}</p>
+        <div class="pend-info"><span>${LX('Paket', 'Package')}: <b>${esc(planName(planOf(rec)))}</b></span><span>${LX('Total QRIS', 'QRIS total')}: <b>${rupiah(qrisPrice(priceOf(rec)))}</b></span>${rec.referral ? `<span>🎟 <b class="mono">${esc(rec.referral)}</b></span>` : ''}</div>
+        <button class="btn btn-primary btn-xl" id="p-qris" style="width:100%">⚡ ${back ? LX('Buka lagi halaman pembayaran', 'Open the payment page again') : LX('Bayar dengan QRIS', 'Pay by QRIS')}</button>
+        <div class="wait-line"><span class="gate-ico spin" style="font-size:20px">⏳</span> ${LX('Menunggu pembayaran…', 'Waiting for the payment…')}</div>
+        <button class="btn btn-ghost" id="p-edit">🏦 ${LX('Ganti ke transfer BCA / ubah data', 'Switch to BCA transfer / edit details')}</button>
+      </div>`);
+    const drawBank = () => gateShell(`
       <div class="gate-card confirm-card">
         <div class="gate-ico">🧾</div>
         <h2>${LX('Konfirmasi pembayaran', 'Payment confirmation')}</h2>
@@ -261,7 +337,11 @@ function screenPending(u, rec) {
         <div class="wait-line"><span class="gate-ico spin" style="font-size:20px">⏳</span> ${LX('Menunggu aktivasi…', 'Waiting for activation…')}</div>
         <button class="btn btn-ghost" id="p-edit">✏️ ${LX('Ubah data', 'Edit details')}</button>
       </div>`);
-    const bind = () => { document.getElementById('p-edit').onclick = () => { if (unsub) unsub(); resolve('edit'); }; };
+    const draw = () => qr ? drawQris() : drawBank();
+    const bind = () => {
+      document.getElementById('p-edit').onclick = () => { if (unsub) unsub(); resolve('edit'); };
+      const q = document.getElementById('p-qris'); if (q) q.onclick = () => startQris('register', 0, q);
+    };
     gateRerender = () => { draw(); bind(); };
     draw(); bind();
     unsub = NET.api.on('hosts/' + u.uid + '/status', st => {
@@ -398,6 +478,11 @@ function screenDisabled(u, rec) {
 
 // Returns { admin } once this device may host
 async function hostGate() {
+  const bayar = new URLSearchParams(location.search).get('bayar');
+  if (bayar) {
+    setTimeout(() => toast(bayar === 'ok' ? LX('Pembayaran QRIS diterima. Akses dan pulsa diperbarui dalam beberapa detik.', 'QRIS payment received. Access and credit update in a few seconds.') : LX('Pembayaran QRIS dibatalkan atau gagal. Tidak ada yang ditagih.', 'The QRIS payment was cancelled or failed. Nothing was charged.'), bayar === 'ok' ? 'ok' : 'bad', 8000), 600);
+    setTimeout(() => { try { const q = new URLSearchParams(location.search); q.delete('bayar'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) {} }, 60000);
+  }
   for (;;) {
     const u = NET.api.user();
     if (!u || u.anon) { await screenSignIn(); continue; }
@@ -464,8 +549,9 @@ function watchHostRec(u, rec) {
 }
 
 // ---------- "Isi pulsa": buy more player credit (transfer + WhatsApp, added by the MAIN HOST) ----------
-function openTopup() {
+async function openTopup() {
   const u = NET.api.user(); if (!u || u.anon || NET.isAdmin) return;
+  await qrisOn();
   if (isTrialHost()) { openTrialInfo(); return; }
   const prev = document.getElementById('topup-modal'); if (prev) prev.remove();
   let pick = 1;
@@ -486,7 +572,12 @@ function openTopup() {
     m.innerHTML = `<div class="modal-card ref-card" onclick="event.stopPropagation()">
       <div class="card-title">🎫 ${LX('Isi pulsa pemain', 'Top up player credit')}</div>
       <p class="card-sub">${LX('Sisa pulsa sekarang', 'Credit left now')}: <b id="topup-left">${leftOf(NET.hostRec)}</b> ${LX('pemain', 'players')}. ${LX('1 pulsa = 1 pemain ikut 1 game. Pulsa tidak hangus.', '1 credit = 1 player in 1 game. Credits never expire.')}</p>
-      <div class="plan-grid topup-grid">${TOPUPS.map((o, i) => `<button type="button" class="plan-card ${pick === i ? 'on' : ''}" data-i="${i}"><span class="plan-name">+${o.n} ${LX('pemain', 'players')}</span><span class="plan-price">${rupiah(o.price)}</span></button>`).join('')}</div>
+      <div class="plan-grid topup-grid">${TOPUPS.map((o, i) => `<button type="button" class="plan-card ${pick === i ? 'on' : ''}" data-i="${i}"><span class="plan-name">+${o.n} ${LX('pemain', 'players')}</span><span class="plan-price">${rupiah(QRIS_ON ? qrisPrice(o.price) : o.price)}</span>${QRIS_ON ? `<small class="plan-alt">QRIS • BCA ${rupiah(o.price)}</small>` : ''}</button>`).join('')}</div>
+      ${QRIS_ON ? `<div class="qris-top">
+        <button class="btn btn-primary btn-xl" id="tq-go" style="width:100%">⚡ ${LX('Bayar QRIS', 'Pay by QRIS')} ${rupiah(qrisPrice(TOPUPS[pick].price))}</button>
+        <small class="muted">${LX('Sudah termasuk biaya QRIS. Pulsa langsung bertambah begitu pembayaran masuk.', 'QRIS fee included. Credit is added as soon as the payment lands.')}</small>
+        <div class="or-line">${LX('atau transfer BCA, dicek manual', 'or BCA transfer, checked by hand')}</div>
+      </div>` : ''}
       <div class="paybox" style="margin-top:12px">
         <div class="pb-k">${LX('Transfer ke', 'Transfer to')}</div>
         <div class="pb-price"><span>${rupiah(TOPUPS[pick].price)}</span></div>
@@ -501,6 +592,7 @@ function openTopup() {
         <a class="btn wa-btn" href="${waLink()}" target="_blank" rel="noopener"><span class="wa-ico">✆</span> ${LX('Kirim bukti via WhatsApp', 'Send proof on WhatsApp')}</a>
       </div></div>`;
     m.querySelectorAll('.plan-card[data-i]').forEach(b => { b.onclick = () => { pick = Number(b.dataset.i); draw(); }; });
+    const go = m.querySelector('#tq-go'); if (go) go.onclick = () => startQris('topup', TOPUPS[pick].n, go);
   };
   m.onclick = () => m.remove();
   draw();

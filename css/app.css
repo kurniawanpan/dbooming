@@ -1441,3 +1441,14 @@ body.p-rolling #p-boardlist { visibility: hidden; }
 
 /* v36 — one invite link per host */
 .invite-by { margin: 4px 0 10px; padding: 9px 12px; border-radius: 12px; background: rgba(255, 196, 0, .14); border: 1px solid rgba(255, 196, 0, .45); font-weight: 800; font-size: 14px; }
+
+/* QRIS (Xendit) */
+.pay-methods{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.pm-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:rgba(255,255,255,.04);color:inherit;font:inherit;cursor:pointer;text-align:left}
+.pm-btn span{font-weight:900}
+.pm-btn small{opacity:.75;font-size:12px}
+.pm-btn b{font-size:17px;color:var(--gold)}
+.pm-btn.on{border-color:var(--gold);background:rgba(214,174,84,.14)}
+.plan-alt{display:block;opacity:.7;font-size:11px;margin-top:2px}
+.qris-top{display:flex;flex-direction:column;gap:6px;margin-top:12px;text-align:center}
+.or-line{font-size:12px;opacity:.7;margin-top:6px}
