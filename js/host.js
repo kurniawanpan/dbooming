@@ -888,7 +888,7 @@ function lobbyHtml() {
   const lbl = (txt, hint) => `<div class="setting-label">${esc(txt)}</div>`;
   const hint = h => `<div class="muted set-hint">${esc(h)}</div>`;
   return `
-  <div class="host-wrap">
+  <div class="host-wrap lobby-wrap">
     <div class="lobby-grid">
       <div class="lobby-left">
         <div class="card join-card compact">
@@ -909,6 +909,8 @@ function lobbyHtml() {
           <div class="pulsa-line" id="pulsa-line"></div>
           <div class="player-chips" id="lobby-players"></div>
         </div>
+        <div class="start-btns lobby-start"><button class="btn btn-ghost btn-xl demo-btn" id="demo-btn" onclick="startDemo()" data-tip="${esc(LX('Coba permainan sendiri: 5 robot ikut main, 5 ronde, tidak memakai pulsa. Scan QR dengan 1 HP lain untuk ikut sebagai pemain.', 'Try the game yourself: 5 robots play along, 5 rounds, no credit used. Scan the QR with 1 other phone to join as a player.'))}">🧪 ${esc(LX('Mode Coba', 'Try mode'))}</button>
+          <button class="btn btn-primary btn-xl" id="start-btn" onclick="startGame()">▶ ${esc(t('startGame'))}</button></div>
       </div>
       <div class="lobby-right">
         <div class="card settings">
@@ -928,13 +930,8 @@ function lobbyHtml() {
             <div>${lbl('📧 ' + t('reportEmail'))}${optBtns('autoReport', [[true, t('on')], [false, t('off')]])}${hint(LX('Ke: ', 'To: ') + ((NET.api.user ? NET.api.user() : {}).email || '—'))}</div>
             <div class="trial-set">${lbl('🤖 ' + LX('Analisa naratif AI', 'AI narrative analysis'))}${optBtns('ai', [[true, t('on')], [false, t('off')]])}${hint(LX('Hanya untuk peserta yang mencentang persetujuan di HP.', 'Only for players who tick consent on their phone.'))}<div class="muted set-hint" id="ai-quota">${H.settings.ai ? aiPlanText() : ''}</div></div>
           </div>
-          <div class="setting-label" style="margin-top:16px">${esc(t('schedule'))}</div>
+          <div class="setting-label sched-label">${esc(t('schedule'))} <span class="sched-cap">• ${esc(t('startCapital', { c: fmt(START_CAPITAL) }))} • ${H.settings.trial ? '3 trial + ' : ''}15 ${esc(t('rounds'))}</span></div>
           ${scheduleHtml()}
-        </div>
-        <div class="start-row">
-          <span class="muted" style="font-weight:800">${esc(t('startCapital', { c: fmt(START_CAPITAL) }))} • ${H.settings.trial ? '3 trial + ' : ''}15 ${esc(t('rounds'))}</span>
-          <div class="start-btns"><button class="btn btn-ghost btn-xl demo-btn" id="demo-btn" onclick="startDemo()" data-tip="${esc(LX('Coba permainan sendiri: 5 robot ikut main, 5 ronde, tidak memakai pulsa. Scan QR dengan 1 HP lain untuk ikut sebagai pemain.', 'Try the game yourself: 5 robots play along, 5 rounds, no credit used. Scan the QR with 1 other phone to join as a player.'))}">🧪 ${esc(LX('Mode Coba', 'Try mode'))}</button>
-          <button class="btn btn-primary btn-xl" id="start-btn" onclick="startGame()">▶ ${esc(t('startGame'))}</button></div>
         </div>
       </div>
     </div>
@@ -997,7 +994,7 @@ function gameSkeleton() {
         <div class="card board-card">
           <div class="board-frame" id="g-board"><canvas id="host-canvas"></canvas>
             <div id="g-dice" class="board-dice hidden">${diceHtml(118)}</div>
-            <div class="g-inner" id="g-inner"><div id="g-banner"></div><div id="g-overlay"></div><div class="board-list" id="g-boardlist"></div></div></div>
+            <div class="g-inner" id="g-inner"><div id="g-banner"></div><div id="g-overlay"></div><div class="board-list zoomable" id="g-boardlist" onclick="zoomPanel('list')"></div></div></div>
         </div>
       </div>
       <div class="side">
@@ -1041,11 +1038,14 @@ function updateDice() {
   const wrap = document.getElementById('g-dice');
   if (!wrap) return;
   const show = ['ROLLING', 'REVEAL_D1', 'MOVING'].includes(H.phase);
+  const inner = document.getElementById('g-inner');
   wrap.classList.toggle('hidden', !show);
+  // the players list steps aside while the dice are on the board, so it never covers them
+  if (inner) inner.classList.toggle('dice-on', show);
   if (!show) { H.dicePrev = H.phase; wrap.classList.remove('fade'); return; }
   diceSync(wrap, H.phase, H.die1, H.die2, H.dicePrev);
   H.dicePrev = H.phase;
-  if (H.phase === 'MOVING') setTimeout(() => { if (H.phase === 'MOVING') wrap.classList.add('fade'); }, 900);
+  if (H.phase === 'MOVING') setTimeout(() => { if (H.phase === 'MOVING') { wrap.classList.add('fade'); if (inner) inner.classList.remove('dice-on'); } }, 900);
   else wrap.classList.remove('fade');
 }
 
@@ -1148,7 +1148,39 @@ function updatePlayersPanel() {
     </div>`;
   }).join('') || `<div class="muted" style="padding:8px">—</div>`;
   el.innerHTML = head + `<div class="bl-rows">${rows}</div>`;
+  if (H.zoom === 'list') fillZoom();
 }
+
+// ---------- Click a panel on the board to see it large (the game screen stays behind) ----------
+function zoomPanel(kind) {
+  if (kind === 'list' && !document.querySelector('#g-boardlist .bl-row')) return;
+  if (kind === 'next' && !(H.phase === 'RESULT' && H.lastLanded)) return;
+  closeZoom();
+  H.zoom = kind;
+  const m = document.createElement('div');
+  m.className = 'modal zoom-modal'; m.id = 'zoom-modal';
+  m.onclick = closeZoom;
+  m.innerHTML = `<div class="zoom-card" title="${esc(LX('Klik untuk menutup', 'Click to close'))}"><button class="zoom-x" aria-label="close">✕</button><div class="zoom-body ${kind}" id="zoom-body"></div></div>`;
+  document.body.appendChild(m);
+  fillZoom();
+}
+function fillZoom() {
+  const body = document.getElementById('zoom-body');
+  if (!body) { H.zoom = null; return; }
+  if (H.zoom === 'list') body.innerHTML = `<div class="board-list">${document.getElementById('g-boardlist')?.innerHTML || ''}</div>`;
+  else body.innerHTML = H.lastLanded ? nextStripHtml(H.lastLanded.tile) : '';
+  // scale the panel up to fill the popup (a long list scrolls instead of shrinking)
+  body.style.zoom = 1;
+  const card = body.parentElement, cw = card.clientWidth - 44, ch = card.clientHeight - 30;
+  const w = body.scrollWidth || 1, h = body.scrollHeight || 1;
+  const z = H.zoom === 'list' ? Math.min(cw / w, 2.4) : Math.min(cw / w, (window.innerHeight * 0.8) / h, 3);
+  body.style.zoom = Math.max(1, z).toFixed(2);
+}
+function closeZoom() {
+  H.zoom = null;
+  document.getElementById('zoom-modal')?.remove();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && H.zoom) closeZoom(); });
 
 // Win / loss mark for each real round (green = earned money, red = lost, grey = nothing changed)
 function histDots(nets) {
@@ -1220,7 +1252,7 @@ function updateOverlay() {
   if (!el) return;
   const setHtml = h => { if (el._html !== h) { el._html = h; el.innerHTML = h; } }; // avoid restarting animations
   if (H.phase === 'BRIEF') { setHtml(`<div class="result-stack">${briefHtml(H.trialNo)}</div>`); return; }
-  if (H.phase !== 'RESULT' || !H.lastLanded) { setHtml(''); return; }
+  if (H.phase !== 'RESULT' || !H.lastLanded) { if (H.zoom === 'next') closeZoom(); setHtml(''); return; }
   const { c, tile } = H.lastLanded;
   const ch = CHARACTERS[c];
   const risk = ch.type === 'risk', safe = ch.type === 'safe';
@@ -1231,7 +1263,7 @@ function updateOverlay() {
       <div class="muted" style="font-weight:800">${esc(t('landedOn'))} #${tile}</div>
       <div style="font:800 30px/1.1 var(--font-head)">${esc(charName(c))} <span class="lev ${risk ? 'risk' : ''} ${safe ? 'safe' : ''}" style="font-size:18px;vertical-align:middle">${risk ? '−' + Math.round(ch.uninsuredLoss * 100) + '%' : safe ? 'REFUND' : '×' + ch.leverage}</span></div>
       ${risk ? `<div class="neg" style="font-weight:800">${esc(t('eelHit'))}</div>` : safe ? `<div style="font-weight:800;color:var(--teal)">${esc(t('safeHit'))}</div>` : (winners.length ? `<div class="pos" style="font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🏆 ${winners.slice(0, 3).map(w => esc(w.p.name) + ' ' + signed(w.r.net)).join(' • ')}</div>` : '')}
-    </div></div>${H.trialNo ? lessonHtml(H.lesson) : H.round < H.maxRounds ? nextStripHtml(tile) : ''}</div>`);
+    </div></div>${H.trialNo ? lessonHtml(H.lesson) : H.round < H.maxRounds ? `<div class="zoomable zw" onclick="zoomPanel('next')">${nextStripHtml(tile)}</div>` : ''}</div>`);
 }
 
 // ---------- Casino-style trend board ----------
@@ -1368,6 +1400,7 @@ function playerDetailHtml(p, forPrint = false) {
     <div class="ast-title" style="margin-top:14px">📋 ${esc(t('history'))}</div>
     ${historyTableHtml(p.ledger)}
     ${astro ? `<div class="ast-title" style="margin-top:14px">${esc(t('myAstro'))}</div>${astroHtml(astro, p.ledger, a, audOf(H.settings.mode))}` : ''}
+    ${astro && p.ledger.length ? `<div class="ast-title" style="margin-top:14px">${esc(mirrorTitle(audOf(H.settings.mode)))}</div>${mirrorHtml(astro, p.ledger, a, audOf(H.settings.mode))}` : ''}
   </div>`;
 }
 

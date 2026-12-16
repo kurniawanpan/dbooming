@@ -458,22 +458,6 @@ function astroHtml(a, rows = [], ga = null, audience = 'adult') {
       <div class="elbars">${Object.entries(bal).map(([e, n]) => `<div class="elb"><span>${esc(L2(W_EL[e]))}</span><i style="width:${n * 9}%" class="el-${{ fire: 'fire', earth: 'earth', air: 'metal', water: 'water' }[e]}"></i><b>${n}</b></div>`).join('')}</div>
       <div>${fill(LX('Paling banyak: <b>{e}</b> — {m}.', 'Most present: <b>{e}</b> — {m}.'), { e: esc(L2(W_EL[topW])), m: esc(L2({ fire: ['semangat dan keberanian', 'energy and courage'], earth: ['kestabilan dan hal yang nyata', 'stability and tangible things'], air: ['ide, percakapan, dan strategi', 'ideas, conversation and strategy'], water: ['perasaan dan intuisi', 'feelings and intuition'] }[topW])) })}</div></div>${astroMoreHtml(a, rows, ga, V, 'astro')}</div>`;
   }
-  // The mirror
-  const M = rows.length ? mirrorRows(a, rows, ga) : [];
-  if (M.length) {
-    const same = M.filter(x => x.verdict === 'same').length, nOk = M.filter(x => x.verdict !== 'none').length;
-    const chip = v => v === 'none' ? `<span class="mv part">${en ? 'not enough data' : 'data belum cukup'}</span>` : v === 'same' ? `<span class="mv same">${en ? 'matches' : 'selaras'}</span>` : v === 'part' ? `<span class="mv part">${en ? 'partly' : 'sebagian'}</span>` : `<span class="mv diff">${en ? 'different' : 'berbeda'}</span>`;
-    html += `<div class="ast-block mirror-b"><div class="ast-bh"><span class="ast-tag">BaZi + Astro</span>🪞 ${en ? 'Part 3 — Mirror: your chart vs how you played' : V('Bagian 3 — Cermin: peta lahir vs cara{mu} bermain')}</div>
-      <div class="ast-src">${esc(V(en ? 'This part combines BaZi and astrology, then compares them with your choices in the game.' : 'Bagian ini menggabungkan BaZi dan astrologi, lalu membandingkannya dengan pilihan{mu} di game.'))}</div>
-      <div class="mirror">${M.map(x => `<div class="mrow"><div class="mh">${x.icon} <b>${esc(x.title)}</b> ${chip(x.verdict)}</div>
-        <div class="mbar"><span class="lbl">${en ? 'chart' : 'peta'}</span><div class="track"><i style="left:${(x.c + 1) * 50}%" class="c"></i></div></div>
-        ${x.g == null ? '' : `<div class="mbar"><span class="lbl">game</span><div class="track"><i style="left:${(x.g + 1) * 50}%" class="g"></i></div></div>`}
-        <div class="mtxt">${esc(x.chart)}</div><div class="mtxt">${esc(x.game)}</div>
-        <div class="mq">💬 ${esc(V(x.q))}</div></div>`).join('')}</div>
-      <div class="sync ${same * 2 > nOk ? 'same' : 'diff'}"><b>${en ? 'Summary' : 'Ringkasan'}:</b> ${fill(LX('{n} dari {t} sisi selaras dengan peta lahir. ', '{n} of {t} sides match the chart. '), { n: same, t: nOk })}${esc(V(same * 2 > nOk
-        ? LX('Mungkin {k} bermain sesuai "bawaan"{mu}. Pertanyaannya: apakah itu pilihan sadar, atau kebiasaan?', 'Perhaps you played true to your "nature". The question: was that a conscious choice, or habit?')
-        : LX('Mungkin hari ini {k} bermain berbeda dari "bawaan"{mu} — karena situasi, teman, atau keputusan sadar. Mana yang paling benar?', 'Perhaps today you played differently from your "nature" — because of the situation, friends, or a conscious choice. Which is most true?')))}</div></div>`;
-  }
   html += `<details class="how-box"><summary>ℹ️ ${en ? 'How this analysis works' : 'Cara kerja analisa ini'}</summary><ul>${(en ? [
       'Birth chart: planet positions are calculated astronomically (Astronomy Engine); the BaZi pillars follow the traditional calendar rules (Li Chun, 24 solar terms, hidden stems, Ten Gods).',
       'Meanings: short summaries of traditional associations (e.g. Mercury = thinking, Moon = feelings, Mars = action). They are not based on scientific research — studies have not found that charts predict personality or decisions.',
@@ -667,4 +651,32 @@ function astroMoreHtml(a, rows, ga, V, part) {
   }
   if (!out) return '';
   return `<div class="ast-title">🔭 ${part === 'bazi' ? (en ? 'A deeper look (BaZi)' : 'Lebih dalam (BaZi)') : (en ? 'A deeper look (astrology)' : 'Lebih dalam (astrologi)')}</div><div class="muted" style="font-size:12px;margin-bottom:6px">${esc(T('Ketuk tiap bagian untuk membuka.', 'Tap each part to open it.'))}</div>${out}`;
+}
+
+// The Mirror stands on its own: it compares the birth chart (BaZi + astrology) with the choices made in the game
+function mirrorTitle(audience = 'adult') {
+  const V = s => (typeof voice === 'function' ? voice(s, audience) : s);
+  return LANG === 'en' ? '🪞 Mirror: your birth chart vs how you played' : '🪞 ' + V('Cermin: peta lahir vs cara{mu} bermain');
+}
+function mirrorHtml(a, rows = [], ga = null, audience = 'adult') {
+  if (!a || !rows.length) return '';
+  const en = LANG === 'en';
+  ga = ga || analyzeDeep(rows);
+  const V = s => (typeof voice === 'function' ? voice(s, audience) : s);
+  const M = rows.length ? mirrorRows(a, rows, ga) : [];
+  if (M.length) {
+    const same = M.filter(x => x.verdict === 'same').length, nOk = M.filter(x => x.verdict !== 'none').length;
+    const chip = v => v === 'none' ? `<span class="mv part">${en ? 'not enough data' : 'data belum cukup'}</span>` : v === 'same' ? `<span class="mv same">${en ? 'matches' : 'selaras'}</span>` : v === 'part' ? `<span class="mv part">${en ? 'partly' : 'sebagian'}</span>` : `<span class="mv diff">${en ? 'different' : 'berbeda'}</span>`;
+    return `<div class="astro"><div class="ast-block mirror-b"><div class="ast-bh"><span class="ast-tag">BaZi + Astro</span>${en ? 'Compared with your game' : V('Dibandingkan dengan permainan{mu}')}</div>
+      <div class="ast-src">${esc(V(en ? 'This part combines BaZi and astrology, then compares them with your choices in the game.' : 'Bagian ini menggabungkan BaZi dan astrologi, lalu membandingkannya dengan pilihan{mu} di game.'))}</div>
+      <div class="mirror">${M.map(x => `<div class="mrow"><div class="mh">${x.icon} <b>${esc(x.title)}</b> ${chip(x.verdict)}</div>
+        <div class="mbar"><span class="lbl">${en ? 'chart' : 'peta'}</span><div class="track"><i style="left:${(x.c + 1) * 50}%" class="c"></i></div></div>
+        ${x.g == null ? '' : `<div class="mbar"><span class="lbl">game</span><div class="track"><i style="left:${(x.g + 1) * 50}%" class="g"></i></div></div>`}
+        <div class="mtxt">${esc(x.chart)}</div><div class="mtxt">${esc(x.game)}</div>
+        <div class="mq">💬 ${esc(V(x.q))}</div></div>`).join('')}</div>
+      <div class="sync ${same * 2 > nOk ? 'same' : 'diff'}"><b>${en ? 'Summary' : 'Ringkasan'}:</b> ${fill(LX('{n} dari {t} sisi selaras dengan peta lahir. ', '{n} of {t} sides match the chart. '), { n: same, t: nOk })}${esc(V(same * 2 > nOk
+        ? LX('Mungkin {k} bermain sesuai "bawaan"{mu}. Pertanyaannya: apakah itu pilihan sadar, atau kebiasaan?', 'Perhaps you played true to your "nature". The question: was that a conscious choice, or habit?')
+        : LX('Mungkin hari ini {k} bermain berbeda dari "bawaan"{mu} — karena situasi, teman, atau keputusan sadar. Mana yang paling benar?', 'Perhaps today you played differently from your "nature" — because of the situation, friends, or a conscious choice. Which is most true?')))}</div></div></div>`;
+  }
+  return '';
 }

@@ -94,10 +94,11 @@ function syncPlayerDice() {
   if (!layer) return;
   const ph = g ? g.phase : null;
   const show = ['ROLLING', 'REVEAL_D1', 'MOVING'].includes(ph);
+  document.body.classList.toggle('p-rolling', show);
   if (!show) { layer.classList.add('hidden'); layer.classList.remove('fade'); P.dicePrev = ph; return; }
   layer.classList.remove('hidden');
   diceSync(layer, ph, g.die1, g.die2, P.dicePrev);
-  if (ph === 'MOVING' && P.dicePrev !== 'MOVING') setTimeout(() => { if (P.game && P.game.phase === 'MOVING') layer.classList.add('fade'); }, 1100);
+  if (ph === 'MOVING' && P.dicePrev !== 'MOVING') setTimeout(() => { if (P.game && P.game.phase === 'MOVING') { layer.classList.add('fade'); document.body.classList.remove('p-rolling'); } }, 1100);
   if (ph !== 'MOVING') layer.classList.remove('fade');
   P.dicePrev = ph;
 }
@@ -515,7 +516,9 @@ function endAnalysisHtml() {
   html += `<div class="card card-pad acc-card"><div class="acc-head"><div class="card-title" style="font-size:18px">${esc(t('myAnalysis'))}</div>${langSeg('pLang')}</div><div class="muted acc-hint">${esc(LX('Ketuk tiap bagian untuk membuka atau menutup.', 'Tap a section to open or close it.'))}</div>${insightReport(rows, { audience: aud, hideStyle: true, topic: topic || 'free', topicPicker: true, accordion: true, historyHtml: `<details class="acc-sub"><summary>📋 ${esc(t('history'))} <span class="muted">${rows.length}</span></summary>${historyTableHtml(rows)}</details>` })}</div>`;
   if (P.config && astroMode(P.config.mode) && P.profile && P.profile.birthDate) {
     const astro = astroProfile(P.profile);
-    if (astro) html += `<details class="card list-card fold acc"><summary>${esc(t('myAstro'))}</summary><div style="padding-top:8px">${astroHtml(astro, rows, a, aud)}</div></details>`;
+    if (astro) html += `<details class="card list-card fold acc" data-k="astro"><summary>${esc(t('myAstro'))}</summary><div style="padding-top:8px">${astroHtml(astro, rows, a, aud)}</div></details>`;
+    const mir = astro ? mirrorHtml(astro, rows, a, aud) : '';
+    if (mir) html += `<details class="card list-card fold acc" data-k="mirror"><summary>${esc(mirrorTitle(aud))}</summary><div style="padding-top:8px">${mir}</div></details>`;
   }
   return html;
 }
