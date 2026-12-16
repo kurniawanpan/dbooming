@@ -181,7 +181,7 @@ const T = {
   small: ['Kecil 2–6', 'Low 2–6'], seven: ['Tujuh', 'Seven'], bigT: ['Besar 8–12', 'High 8–12'],
   fallacy: ['Setiap lemparan dadu independen — tren masa lalu tidak mengubah peluang ronde berikutnya.', 'Every roll is independent — past trends do not change the next round\'s odds.'],
   detail: ['Analisis', 'Analysis'], printAll: ['Cetak laporan', 'Print report'], analysisTitle: ['🧠 Analisis keputusan', '🧠 Decision analysis'],
-  birthTime: ['Jam lahir (opsional)', 'Birth time (optional)'], close: ['Tutup', 'Close'],
+  birthTime: ['Jam lahir (opsional)', 'Birth time (optional)'], gender: ['Jenis kelamin (opsional)', 'Gender (optional)'], close: ['Tutup', 'Close'],
   myAnalysis: ['🧠 Analisis keputusanmu', '🧠 Your decision analysis'], myAstro: ['🧭 BaZi & Astrologi', '🧭 BaZi & Astrology']
 };
 function t(key, vars) {

@@ -224,7 +224,9 @@ async function pJoin() {
     const bd = document.getElementById('j-bd').value, bc = document.getElementById('j-bc').value.trim().slice(0, 60);
     if (!bd || !bc) { toast(t('birthDate') + ' / ' + t('birthCity') + '?', 'bad'); return; }
     const bt = ((document.getElementById('j-bt') || {}).value || '').trim();
-    data.birthDate = bd; data.birthCity = (bt ? bc.replace(/\|/g, ' ').slice(0, 54) + '|' + bt : bc.replace(/\|/g, ' '));
+    const gd = ((document.getElementById('j-gd') || {}).value || '').trim();
+    // birthCity carries "Kota|HH:MM|m" so the existing database rules (string ≤ 60) still accept it
+    data.birthDate = bd; data.birthCity = bc.replace(/\|/g, ' ').slice(0, 50) + (bt || gd ? '|' + bt : '') + (/^[mf]$/.test(gd) ? '|' + gd : '');
   }
   try { await NET.api.set(R('roster/' + NET.uid), data); sfx.join(); }
   catch (e) {
@@ -260,7 +262,7 @@ function renderPlayer() {
   if (!P.profile) {
     // keep typed values when re-rendering the join form
     const keep = {};
-    ['j-name', 'j-email', 'j-bd', 'j-bt', 'j-bc', 'j-room', 'j-members'].forEach(id => { const el = document.getElementById(id); if (el) keep[id] = el.value; });
+    ['j-name', 'j-email', 'j-bd', 'j-bt', 'j-bc', 'j-gd', 'j-room', 'j-members'].forEach(id => { const el = document.getElementById(id); if (el) keep[id] = el.value; });
     root.innerHTML = joinHtml();
     Object.entries(keep).forEach(([id, v]) => { const el = document.getElementById(id); if (el && v) el.value = v; });
     if (focusId && document.getElementById(focusId)) document.getElementById(focusId).focus();
@@ -306,7 +308,10 @@ function joinHtml() {
           ${workshop ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div class="field"><label>${esc(t('birthDate'))} *</label><input id="j-bd" type="date"></div>
             <div class="field"><label>${esc(t('birthTime'))}</label><input id="j-bt" type="time"></div></div>
-            <div class="field"><label>${esc(t('birthCity'))} *</label><input id="j-bc" maxlength="54" placeholder="Denpasar"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="field"><label>${esc(t('birthCity'))} *</label><input id="j-bc" maxlength="50" placeholder="Denpasar"></div>
+            <div class="field"><label>${esc(t('gender'))}</label><select id="j-gd"><option value="">—</option><option value="m">${esc(LX('Laki-laki', 'Male'))}</option><option value="f">${esc(LX('Perempuan', 'Female'))}</option></select></div></div>
+            <div class="muted" style="font-size:12px;font-weight:700">${esc(LX('Jenis kelamin hanya dipakai untuk menghitung pilar keberuntungan 10 tahunan. Boleh dikosongkan.', 'Gender is only used to work out the 10-year luck pillars. You can leave it blank.'))}</div>
             ${adultWs ? `<div class="field"><label>${esc(t('email'))}</label><input id="j-email" type="email" maxlength="80"></div>` : `<div class="muted" style="font-size:12px;font-weight:700">${esc(LX('Data lahir dipakai untuk profil refleksi BaZi/Astro di laporanmu. Tanggal, jam & kota lahir tidak dikirim ke AI.', 'Birth data is used for the BaZi/Astro reflection profile in your report. Your birth date, time and city are never sent to the AI.'))}</div>`}` : ''}
           ${P.config && P.config.ai ? aiConsentHtml('j-ai') : ''}
           <button class="btn btn-teal btn-block btn-xl" onclick="pJoin()">${esc(t('joinBtn'))}</button>`

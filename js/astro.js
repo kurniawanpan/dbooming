@@ -62,9 +62,10 @@ function cityOffset(city, dateStr) {
 const tzLabel = off => ({ 7: 'WIB (UTC+7)', 8: 'WITA (UTC+8)', 9: 'WIT (UTC+9)' }[off] || `UTC${off < 0 ? '−' + (-off) : '+' + off}`);
 
 // birthCity may carry the optional birth time as "Kota|HH:MM" (keeps old Firebase rules valid)
+// and optionally the gender as a third part ("Kota|HH:MM|m", "Kota||f"), used only for the 10-year luck pillars
 function splitCityTime(s) {
-  const [city, time] = String(s || '').split('|');
-  return { city: (city || '').trim(), time: /^\d{1,2}:\d{2}$/.test((time || '').trim()) ? time.trim() : '' };
+  const [city, time, gd] = String(s || '').split('|');
+  return { city: (city || '').trim(), time: /^\d{1,2}:\d{2}$/.test((time || '').trim()) ? time.trim() : '', gender: /^[mf]$/.test((gd || '').trim()) ? gd.trim() : '' };
 }
 
 function pillar(stemIdx, branchIdx) {
@@ -245,13 +246,15 @@ function westDeep(dateStr, timeStr, offset, city) {
 
 function astroProfile(p) {
   if (!p.birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(p.birthDate)) return null;
-  const { city, time } = splitCityTime(p.birthCity);
+  const { city, time, gender } = splitCityTime(p.birthCity);
   const tz = cityOffset(city, p.birthDate);
   try {
     const bazi = computeBazi(p.birthDate, time, tz.off);
     const west = computeWestern(p.birthDate, time, tz.off);
     if (west) Object.assign(west, westDeep(p.birthDate, time, tz.off, city));
-    return { city, time, tz: tz.off, tzKnown: tz.known, bazi, deep: baziDeep(bazi), west };
+    let luck = null;
+    if (gender && bazi) { try { luck = computeLuck(p.birthDate, time, tz.off, bazi, gender); } catch (e) { console.warn('luck', e); } }
+    return { city, time, gender, tz: tz.off, tzKnown: tz.known, bazi, deep: baziDeep(bazi), west, luck };
   } catch (e) { console.warn('astro', e); return null; }
 }
 
@@ -514,6 +517,37 @@ const JUP_MONEY = { fire: ['lewat keberanian mencoba hal baru', 'by daring to tr
 const SAT_MONEY = { fire: ['belajar menunggu sebelum membeli', 'learning to wait before buying'], earth: ['sudah cenderung hemat, jangan sampai terlalu takut memakai uang', 'already thrifty; careful not to be too afraid to spend'], air: ['butuh aturan uang yang jelas dan tertulis', 'needs clear, written money rules'], water: ['jangan belanja karena perasaan sedang naik turun', 'avoid spending when your mood swings'] };
 const HOUSE2_MONEY = { fire: ['menghasilkan uang lewat inisiatif dan keberanian', 'earns through initiative and courage'], earth: ['menghasilkan uang lewat kerja yang tekun dan menyimpannya dengan baik', 'earns through steady work and keeps it well'], air: ['menghasilkan uang lewat ide, bicara, dan jaringan', 'earns through ideas, talking and networks'], water: ['menghasilkan uang lewat kepedulian dan intuisi', 'earns through care and intuition'] };
 
+// 大运: 10-year luck pillars. Direction: yang year + male or yin year + female → forward, else backward.
+// Start age = days to the next (or from the previous) month boundary ÷ 3.
+function computeLuck(dateStr, timeStr, offset, b, gender) {
+  if (typeof Astronomy === 'undefined') return null;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const [hh, mm] = timeStr ? timeStr.split(':').map(Number) : [12, 0];
+  const t = new Date(Date.UTC(y, m - 1, d, hh - offset, mm));
+  const sunLon = Astronomy.SunPosition(t).elon;
+  const fwd = (b.year.stem.yang ? 1 : 0) === (gender === 'm' ? 1 : 0);
+  // month boundaries sit at 15°, 45°, 75° … (315° = Li Chun)
+  const k = Math.floor((((sunLon - 15) % 360) + 360) % 360 / 30);
+  let days;
+  if (fwd) {
+    const target = (15 + (k + 1) * 30) % 360;
+    const hit = Astronomy.SearchSunLongitude(target, t, 40);
+    days = hit ? (hit.date - t) / 864e5 : 15;
+  } else {
+    const target = (15 + k * 30) % 360;
+    const hit = Astronomy.SearchSunLongitude(target, new Date(t.getTime() - 35 * 864e5), 40);
+    days = hit ? (t - hit.date) / 864e5 : 15;
+  }
+  const startAge = Math.max(1, Math.round(days / 3));
+  const si = STEMS.findIndex(s => s.zh === b.month.stem.zh), bi = BRANCHES.findIndex(x => x.zh === b.month.branch.zh);
+  const list = [];
+  for (let i = 1; i <= 8; i++) {
+    const step = fwd ? i : -i;
+    list.push({ p: pillar(si + step, bi + step), age: startAge + (i - 1) * 10, year: y + startAge + (i - 1) * 10 });
+  }
+  return { fwd, startAge, list };
+}
+
 function baziYearNow() {
   const now = new Date(), y = now.getFullYear();
   // the BaZi year starts around 4 February (Li Chun)
@@ -546,7 +580,32 @@ function astroMoreHtml(a, rows, ga, V) {
     }).join('');
     out += sec('📅', en ? 'Your years ahead' : 'Tahun-tahun ke depan', en ? 'this year and the next 2' : 'tahun ini dan 2 tahun berikutnya',
       `<p class="muted">${esc(T('Setiap tahun punya elemennya sendiri. BaZi membaca bagaimana elemen tahun itu bertemu dengan elemen diri{mu} (Day Master).', 'Every year has its own elements. BaZi reads how that year\'s elements meet your own element (Day Master).'))}</p>${years}
-       <p class="muted" style="font-size:12px">${esc(T('Pilar keberuntungan 10 tahunan butuh jenis kelamin untuk menentukan arah hitungannya. Karena tidak ditanyakan di game, yang ditampilkan adalah energi per tahun.', 'The 10-year luck pillars need gender to set their direction. As the game doesn\'t ask for it, the yearly energy is shown instead.'))}</p>`);
+       ${a.luck ? '' : `<p class="muted" style="font-size:12px">${esc(T('Pilar keberuntungan 10 tahunan tampil bila jenis kelamin diisi saat bergabung, karena arah hitungannya bergantung pada itu.', 'The 10-year luck pillars show when gender is filled in on joining, because their direction depends on it.'))}</p>`}`);
+    // 1b. 10-year luck pillars (only when gender was given)
+    if (a.luck) {
+      const by = a.luck.list[0].year - a.luck.list[0].age;
+      const nowAge = new Date().getFullYear() - by;
+      const cur = a.luck.list.findIndex((x, i) => nowAge >= x.age && (i === a.luck.list.length - 1 || nowAge < a.luck.list[i + 1].age));
+      const rows = a.luck.list.map((x, i) => {
+        const [role] = tenGod(dm, x.p.stem);
+        const helps = [x.p.stem.el, x.p.branch.el].some(e => d.helpful.includes(e));
+        return `<div class="lk ${i === cur ? 'now' : ''}"><div class="lk-age">${x.age}–${x.age + 9}<small>${x.year}–${x.year + 9}</small></div>
+          <div class="lk-zh">${x.p.stem.zh}${x.p.branch.zh}</div>
+          <div class="lk-t">${ROLE[role].icon} ${esc(L2(ROLE[role].n))}${helps ? ' <span class="lk-ok">' + (en ? 'balancing' : 'menyeimbangkan') + '</span>' : ''}${i === cur ? ` <span class="yr-tag">${en ? 'now' : 'sekarang'}</span>` : ''}</div></div>`;
+      }).join('');
+      const c = cur >= 0 ? a.luck.list[cur] : null;
+      const curTxt = c ? (() => {
+        const [role] = tenGod(dm, c.p.stem);
+        const helps = [c.p.stem.el, c.p.branch.el].some(e => d.helpful.includes(e));
+        return `<div class="ast-card"><div class="ast-k">${esc(T('Masa 10 tahun{mu} sekarang', 'Your current 10-year period'))} (${c.year}–${c.year + 9})</div>
+          ${ROLE[role].icon} ${esc(fill(T('Masa "{n}": {d}.', 'A "{n}" period: {d}.'), { n: L2(ROLE[role].n), d: L2(ROLE[role].d) }))}
+          ${esc(helps ? T('Elemennya membantu peta lahir{mu} lebih seimbang, jadi ini masa yang cukup mendukung.', 'Its elements help balance your chart, so this is a fairly supportive period.') : T('Elemennya tidak banyak menyeimbangkan, jadi kebiasaan dari elemen penyeimbang akan sangat membantu.', 'Its elements don\'t balance much, so habits from your balancing elements help a lot.'))}</div>`;
+      })() : '';
+      out += sec('🗓️', en ? '10-year luck pillars' : 'Pilar keberuntungan 10 tahunan', fill(en ? 'starting at age {a}' : 'mulai usia {a}', { a: a.luck.startAge }),
+        `<p class="muted">${esc(T('Dalam BaZi, hidup dibagi menjadi masa-masa 10 tahun. Tiap masa punya "musim" sendiri yang mewarnai suasana hidup{mu}. Ini bukan ramalan pasti, hanya gambaran suasana.', 'In BaZi, life is split into 10-year periods. Each has its own "season" that colours your life. It isn\'t a fixed prediction, just a picture of the mood.'))}</p>
+         ${curTxt}<div class="lk-list">${rows}</div>
+         <p class="muted" style="font-size:12px">${esc(a.time ? T('Usia mulai dihitung dari jarak hari lahir ke pergantian musim terdekat.', 'The starting age comes from the days between birth and the nearest change of season.') : T('Jam lahir tidak diisi, jadi usia mulai bisa bergeser sekitar setengah tahun.', 'No birth time was given, so the starting age may shift by about half a year.'))}</p>`);
+    }
 
     // 2. Balancing elements and habits
     const hel = d.helpful.slice(0, 2);
