@@ -75,6 +75,7 @@ function drawBoard(canvas, view) {
   if (settled) Object.assign(cam, { cx: tgt.cx, cy: tgt.cy, s: tgt.s });
   if ((!settled || tgt.wait) && !canvas._raf) canvas._raf = setTimeout(() => { canvas._raf = null; drawBoard(canvas, canvas._view); }, 16);
   const zk = 1 / cam.s;
+  if (canvas._onCam) canvas._onCam(cam);
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, size, size);

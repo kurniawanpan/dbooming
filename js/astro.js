@@ -385,6 +385,30 @@ function mirrorRows(astro, rows, ga) {
 // =====================================================================
 // Render
 // =====================================================================
+// Plain-language explainer: what BaZi, the Day Master and the five elements are
+function baziExplainHtml(dm, V) {
+  const en = LANG === 'en';
+  const els = ['wood', 'fire', 'earth', 'metal', 'water'];
+  const icon = { wood: '🌳', fire: '🔥', earth: '⛰️', metal: '⚙️', water: '💧' };
+  const pts = en ? [
+    '<b>BaZi</b> ("eight characters") turns your birth date and time into 4 pillars: year, month, day and hour. Each pillar has 2 Chinese characters, so 8 in total.',
+    `<b>Day Master</b> is the top character of the <b>Day</b> pillar (the one with the gold frame). BaZi treats it as "you": your basic way of acting. Yours is <b>${esc(elName(dm.el))}</b>.`,
+    '<b>Element</b>: BaZi sorts everything into 5 elements. Each has its own style:',
+    '<b>Yang</b> means more open and active, <b>Yin</b> means softer and more inward. Neither is better.',
+    '<b>How supported</b> tells whether the rest of your chart has many elements that feed your element (strong) or few (weak). Strong is not "better": it only shows which side may need balance.'
+  ] : [
+    '<b>BaZi</b> ("delapan karakter") mengubah tanggal dan jam lahir menjadi 4 pilar: tahun, bulan, hari, dan jam. Tiap pilar punya 2 huruf Tionghoa, jadi semuanya ada 8.',
+    `<b>Day Master</b> adalah huruf atas di pilar <b>Hari</b> (yang diberi bingkai emas). Dalam BaZi, inilah "diri{mu}": cara dasar {k} bertindak. Punya{mu}: <b>${esc(elName(dm.el))}</b>.`,
+    '<b>Elemen</b>: BaZi membagi segala hal menjadi 5 elemen. Masing-masing punya gaya sendiri:',
+    '<b>Yang</b> berarti lebih terbuka dan aktif, <b>Yin</b> lebih halus dan ke dalam. Tidak ada yang lebih baik.',
+    '<b>Seberapa didukung</b> menunjukkan apakah elemen lain di peta lahir{mu} banyak "memberi makan" elemen diri{mu} (kuat) atau sedikit (lemah). Kuat bukan berarti lebih baik, hanya menunjukkan sisi mana yang perlu diseimbangkan.'
+  ];
+  const elList = `<div class="el-explain">${els.map(e => `<div class="${e === dm.el ? 'me' : ''}"><span>${icon[e]} <b>${esc(elName(e))}</b></span><small>${esc(EL_MEAN[e][en ? 1 : 0])}</small></div>`).join('')}</div>
+    <div class="muted" style="font-size:12px">${en ? 'They feed each other in a circle: Wood → Fire → Earth → Metal → Water → Wood.' : 'Mereka saling menumbuhkan dalam lingkaran: Kayu → Api → Tanah → Logam → Air → Kayu.'}</div>`;
+  return `<details class="how-box ast-explain" open><summary>💡 ${en ? 'What are the Day Master and the elements?' : 'Apa itu Day Master dan Elemen?'}</summary>
+    <ul><li>${V(pts[0])}</li><li>${V(pts[1])}</li><li>${V(pts[2])}${elList}</li><li>${V(pts[3])}</li><li>${V(pts[4])}</li></ul></details>`;
+}
+
 function astroHtml(a, rows = [], ga = null, audience = 'adult') {
   if (!a) return '';
   const b = a.bazi, d = a.deep, w = a.west, en = LANG === 'en';
@@ -395,7 +419,7 @@ function astroHtml(a, rows = [], ga = null, audience = 'adult') {
   if (b && d) {
     const dm = b.dayMaster, T = DM_TEXT[dm.zh];
     const cols = [['Tahun', 'Year', b.year], ['Bulan', 'Month', b.month], ['Hari', 'Day', b.day]].concat(b.hour ? [['Jam', 'Hour', b.hour]] : []);
-    html += `<div class="ast-title">🀄 BaZi — ${en ? 'Four Pillars' : 'Empat Pilar'}</div>
+    html += `<div class="ast-title">🀄 BaZi — ${en ? 'Four Pillars' : 'Empat Pilar'}</div>${baziExplainHtml(dm, V)}
       <div class="pillars">${cols.map(([id, e, p]) => `<div class="pil ${p === b.day ? 'dm' : ''}"><div class="pl">${en ? e : id}</div><div class="zh">${p.stem.zh}<br>${p.branch.zh}</div>
         <div class="py">${p.stem.py} ${p.branch.py}</div><div class="pe">${esc(elName(p.stem.el))} / ${esc(elName(p.branch.el))}</div>
         <div class="hid" title="${en ? 'hidden stems' : 'unsur tersembunyi'}">${HIDDEN[p.branch.zh].join(' ')}</div></div>`).join('')}</div>

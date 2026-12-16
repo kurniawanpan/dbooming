@@ -241,31 +241,33 @@ function insightReport(rowsIn, opts = {}) {
   const KM = { down: '📉', up: '📈', mood: '💭', chance: '💎', missed: '👀' };
   const marks = moments.map(m => m.round);
   const kids = audience !== 'adult';
-  return `<div class="rp">
+  const acc = Boolean(opts.accordion);
+  // accordion (phones): each part opens on tap, with a one-line teaser so the player knows what is inside
+  const sec = (icon, title, teaser, body, extra = '') => acc
+    ? `<details class="acc-sec"><summary><span class="acc-t">${icon} ${esc(title)}</span>${teaser ? `<span class="acc-k">${teaser}</span>` : ''}</summary><div class="acc-b">${body}</div></details>`
+    : `<div class="rp-sec ${extra}"><div class="rp-h">${icon} ${esc(title)}</div>${body}</div>`;
+  const wellBad = (a.strengths.length || a.blind.length) ? `<div class="rp-sec two" style="${acc ? 'margin-top:10px' : ''}">
+      ${a.strengths.length ? `<div><div class="rp-h small pos">✅ ${LX('Yang berjalan baik', 'What went well')}</div><ul>${a.strengths.map(x => `<li>${esc(obsText(x))}</li>`).join('')}</ul></div>` : ''}
+      ${a.blind.length ? `<div><div class="rp-h small gold">🔄 ${LX('Pola yang terlihat', 'Patterns we noticed')}</div><ul>${a.blind.map(x => `<li>${esc(obsText(x))}</li>`).join('')}</ul></div>` : ''}
+    </div>` : '';
+  const finBody = `<div class="rp-chart">${wealthChartSvg(rows, marks)}<div class="rp-note">${esc(LX('Garis emas = kekayaan setelah tiap ronde. Titik hijau naik, merah turun. Titik bercincin = momen penting di bawah.', 'Gold line = wealth after each round. Green dots went up, red went down. Ringed dots = key moments below.'))}</div></div>
+      <div class="rp-grid">${fin}</div>${story(pr.finance)}${opts.historyHtml || ''}`;
+  const kmBody = `<div class="km-list">${moments.map(m => `<div class="km ${m.kind}"><div class="km-r">${KM[m.kind]}<b>R${m.round}</b></div>
+        <div><div class="km-what">${esc(m.what)}</div><div class="km-why">${LX('Kemungkinan', 'Perhaps')}: ${esc(m.why)}</div></div></div>`).join('')}</div>`;
+  const reflBody = `${acc ? '' : ''}<div class="rp-topic-line"><span class="rp-topic">${topicIcon(pr.topic)} ${esc(topicLabel(pr.topic, audience))}</span></div>
+      ${opts.topicPicker ? `<div class="topic-pick"><span>${esc(LX('Hubungkan refleksiku dengan:', 'Connect my reflection to:'))}</span>${TOPICS.map(k => `<button class="opt ${k === pr.topic ? 'on' : ''}" onclick="pTopic('${k}')">${topicIcon(k)} ${esc(topicLabel(k, audience))}</button>`).join('')}</div>` : ''}
+      <ol class="rp-q">${pr.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ol>
+    <div class="rp-guide"><b>${kids ? '🌱 ' + LX('Langkah kecil untukmu (bisa dibahas dengan guru & orang tua)', 'Small steps for you (to discuss with teachers & parents)') : '🧭 ' + LX('Langkah kecil & refleksi pribadi', 'Small steps & self-reflection')}</b>
+      <ul>${pr.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+  return `<div class="rp ${acc ? 'rp-acc' : ''}">
     ${opts.hideStyle ? '' : `<div class="rp-style"><span class="arch" style="background:${ARCH[a.key].color}22;color:${ARCH[a.key].color};border:1px solid ${ARCH[a.key].color}66">${esc(archName(a.key))}</span>
       <span>${esc(archDesc(a.key))}</span></div>`}
     <div class="rp-sum"><b>📝 ${LX('Ringkasan', 'Summary')}</b><p>${esc(summary)}</p></div>
-
-    <div class="rp-sec"><div class="rp-h">💰 ${LX('Keuangan', 'Financial')}</div>
-      <div class="rp-chart">${wealthChartSvg(rows, marks)}<div class="rp-note">${esc(LX('Garis emas = kekayaan setelah tiap ronde. Titik hijau naik, merah turun. Titik bercincin = momen penting di bawah.', 'Gold line = wealth after each round. Green dots went up, red went down. Ringed dots = key moments below.'))}</div></div>
-      <div class="rp-grid">${fin}</div>${story(pr.finance)}</div>
-    <div class="rp-sec"><div class="rp-h">🧠 ${LX('Pengambilan keputusan', 'Decision making')}</div><div class="rp-grid">${dec}</div>${story(pr.decision)}</div>
-    <div class="rp-sec"><div class="rp-h">🛡 ${LX('Manajemen risiko', 'Risk management')}</div><div class="rp-grid">${risk}</div>${story(pr.risk)}</div>
-
-    ${moments.length ? `<div class="rp-sec"><div class="rp-h">🔦 ${LX('Momen penting', 'Key moments')}</div>
-      <div class="km-list">${moments.map(m => `<div class="km ${m.kind}"><div class="km-r">${KM[m.kind]}<b>R${m.round}</b></div>
-        <div><div class="km-what">${esc(m.what)}</div><div class="km-why">${LX('Kemungkinan', 'Perhaps')}: ${esc(m.why)}</div></div></div>`).join('')}</div></div>` : ''}
-
-    <div class="rp-sec two">
-      ${a.strengths.length ? `<div><div class="rp-h small pos">✅ ${LX('Yang berjalan baik', 'What went well')}</div><ul>${a.strengths.map(x => `<li>${esc(obsText(x))}</li>`).join('')}</ul></div>` : ''}
-      ${a.blind.length ? `<div><div class="rp-h small gold">🔄 ${LX('Pola yang terlihat', 'Patterns we noticed')}</div><ul>${a.blind.map(x => `<li>${esc(obsText(x))}</li>`).join('')}</ul></div>` : ''}
-    </div>
-
-    <div class="rp-sec"><div class="rp-h">💬 ${LX('Pertanyaan refleksi', 'Reflection questions')} <span class="rp-topic">${topicIcon(pr.topic)} ${esc(topicLabel(pr.topic, audience))}</span></div>
-      ${opts.topicPicker ? `<div class="topic-pick"><span>${esc(LX('Hubungkan refleksiku dengan:', 'Connect my reflection to:'))}</span>${TOPICS.map(k => `<button class="opt ${k === pr.topic ? 'on' : ''}" onclick="pTopic('${k}')">${topicIcon(k)} ${esc(topicLabel(k, audience))}</button>`).join('')}</div>` : ''}
-      <ol class="rp-q">${pr.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ol></div>
-    <div class="rp-guide"><b>${kids ? '🌱 ' + LX('Langkah kecil untukmu (bisa dibahas dengan guru & orang tua)', 'Small steps for you (to discuss with teachers & parents)') : '🧭 ' + LX('Langkah kecil & refleksi pribadi', 'Small steps & self-reflection')}</b>
-      <ul>${pr.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    ${sec('💰', LX('Keuangan', 'Financial'), esc((growth >= 0 ? '+' : '') + growth.toFixed(0) + '%'), finBody)}
+    ${sec('🧠', LX('Pengambilan keputusan', 'Decision making'), a.dq == null ? '' : esc(LX('kualitas ', 'quality ') + pctTxt(a.dq)), `<div class="rp-grid">${dec}</div>${story(pr.decision)}`)}
+    ${sec('🛡', LX('Manajemen risiko', 'Risk management'), insRate == null ? '' : esc(LX('proteksi ', 'protection ') + pctTxt(insRate)), `<div class="rp-grid">${risk}</div>${story(pr.risk)}`)}
+    ${moments.length || wellBad ? sec('🔦', LX('Momen penting', 'Key moments'), moments.length ? esc(fill(LX('{n} momen', '{n} moments'), { n: moments.length })) : '', (moments.length ? kmBody : '') + wellBad) : ''}
+    ${acc ? '' : ''}${sec('💬', LX('Pertanyaan refleksi', 'Reflection questions'), esc(fill(LX('{n} pertanyaan', '{n} questions'), { n: pr.questions.length })), reflBody)}
     <div class="muted" style="font-size:11px;margin-top:8px">${LX('Catatan ini dibuat dari pilihan-pilihan selama permainan untuk bahan refleksi — bukan penilaian kepribadian, psikologis, atau nasihat keuangan.', 'This is generated from in-game choices as material for reflection — not a personality, psychological or financial assessment.')}</div>
   </div>`;
 }

@@ -144,13 +144,13 @@ function kickPlayer(uid) {
 // =====================================================================
 function publishConfig() {
   const st = H.settings;
-  return NET.api.set(R('config'), { mode: st.mode, showProb: st.showProb, revealSteps: st.revealSteps, dice: st.dice, insMode: st.insMode, bank: st.bank, conf: st.conf, events: st.events, quotes: st.quotes, trial: Boolean(st.trial), ai: Boolean(st.ai), maxRounds: H.maxRounds });
+  return NET.api.set(R('config'), { mode: st.mode, showProb: st.showProb, revealSteps: st.revealSteps, dice: st.dice, insMode: st.insMode, bank: st.bank, conf: st.conf, events: st.events, quotes: st.quotes, trial: Boolean(st.trial), ai: Boolean(st.ai), maxRounds: H.maxRounds, lang: LANG });
 }
 
 function publishGame(extra = {}) {
   const g = {
     round: H.round, roundKey: roundKey(), trial: H.trialNo || null, realStart: H.realStart || null, lesson: H.lesson || null, maxRounds: H.maxRounds, phase: H.phase, pawnPos: H.pawnPos,
-    die1: H.die1, die2: H.die2, timerEndsAt: H.timerEndsAt, roundStartAt: H.roundStart, rules: H.rules, rulesChanged: H.rulesChanged, demo: H.demo || null, paused: H.paused || null, ...extra
+    die1: H.die1, die2: H.die2, timerEndsAt: H.timerEndsAt, roundStartAt: H.roundStart, rules: H.rules, rulesChanged: H.rulesChanged, prevRules: H.prevRules || null, demo: H.demo || null, paused: H.paused || null, ...extra
   };
   return NET.api.set(R('game'), g).catch(e => console.warn('publish game', e));
 }
@@ -167,7 +167,7 @@ function publishResults() {
   for (const p of Object.values(H.players)) {
     const last = lastRow(p);
     const fresh = Boolean(last) && (H.trialNo ? last.trial === H.trialNo : last.round === H.round);
-    upd['scores/' + p.uid] = { capital: p.capital, savings: p.savings || 0, loan: p.loan || 0, round: H.round, trial: H.trialNo || null, net: fresh ? last.net : 0, note: fresh ? last.note : null, intS: fresh ? last.intS : 0, intL: fresh ? last.intL : 0, rank: rk[p.uid] || null, worth: netWorth(p) };
+    upd['scores/' + p.uid] = { capital: p.capital, savings: p.savings || 0, loan: p.loan || 0, round: H.round, trial: H.trialNo || null, net: fresh ? last.net : 0, note: fresh ? last.note : null, intS: fresh ? last.intS : 0, intL: fresh ? last.intL : 0, rank: rk[p.uid] || null, worth: netWorth(p), det: fresh ? { bets: clean(last.bets) || {}, ins: Object.keys(last.insurance || {}).filter(k => last.insurance[k]), save: last.save || 0, borrow: last.borrow || 0 } : null };
     if (fresh && !H.trialNo) upd['ledger/' + p.uid + '/r' + H.round] = last;
   }
   return NET.api.update(R(), upd).catch(e => console.warn('publish results', e));
@@ -226,6 +226,7 @@ async function startGame(demo = false) {
   for (const p of Object.values(H.players)) { p.capital = START_CAPITAL; p.savings = 0; p.loan = 0; p.ledger = []; p.trialLedger = []; p.trialLast = null; p.bet = null; scores[p.uid] = { capital: START_CAPITAL, savings: 0, loan: 0, round: 0, net: 0 }; }
   const all0 = standings(), rk0 = rankMap(all0);
   for (const uid of Object.keys(scores)) { scores[uid].rank = rk0[uid] || null; scores[uid].worth = START_CAPITAL; }
+  H.boardJs = null;
   await NET.api.update(R(), { 'meta/status': 'playing', 'meta/startedAt': NET.api.serverNow(), 'meta/demo': H.demo || null, ledger: null, bets: null, scores, standings: topStandings(all0) }).catch(e => console.warn(e));
   await publishConfig();
   sfx.lock();
@@ -239,6 +240,7 @@ function nextRound() {
   const prev = H.rules;
   H.rules = rulesForRound(H.round);
   H.rulesChanged = Boolean(prev) && ['minBet', 'maxBet', 'chipStep', 'maxBetsPerRound'].some(k => (prev.baseMax && k === 'maxBet' ? prev.baseMax : prev[k]) !== H.rules[k]);
+  H.prevRules = H.rulesChanged ? { minBet: prev.minBet, maxBet: prev.baseMax || prev.maxBet, chipStep: prev.chipStep, maxBetsPerRound: prev.maxBetsPerRound } : null;
   drawEvent(prev);
   H.quote = null; H.recap = null; closeQuote();
   if (H.demo && H.round === 2) demoCrisis();
@@ -254,7 +256,7 @@ function nextRound() {
   startTimer();
   scheduleBots();
   renderHost();
-  if (H.rulesChanged) { sfx.rulesChange(); toast(t('rulesChanged') + ' ' + t('rulesNow', { min: H.rules.minBet, max: H.rules.maxBet, s: H.rules.maxBetsPerRound }), 'ok'); }
+  if (H.rulesChanged) { sfx.rulesChange(); toast(t('rulesChanged') + ' ' + rulesDiffText(H.prevRules, H.rules), 'ok'); }
 }
 
 // Market news: never in round 1, never two rounds in a row
@@ -394,7 +396,7 @@ function settleRound(d1, d2, startPos, hadEel) {
     setTimeout(() => { if (H.phase === 'RESULT' && H.recap) openQuote(H.quote); }, 2600);
   }
   publishResults();
-  publishGame({ startPos, landed: { tile, c }, quote: H.quote });
+  publishGame({ startPos, landed: { tile, c }, quote: H.quote, recap: H.recap || null });
   saveSnapshot();
   ({ risk: sfx.eel, safe: sfx.safe }[CHARACTERS[c].type] || sfx.win)();
   renderHost();
@@ -592,7 +594,7 @@ function setupCrisisScenario() {
 
 function startTrial(n) {
   H.trialNo = n; H.round = 0; H.phase = 'BRIEF';
-  H.rules = trialRules(n); H.rulesChanged = false;
+  H.rules = trialRules(n); H.rulesChanged = false; H.prevRules = null;
   H.die1 = H.die2 = null; H.lastLanded = null; H.lesson = null; H.scripted = null; H.timerEndsAt = null;
   if (n === 2) setupCrisisScenario();
   for (const p of Object.values(H.players)) { p.bet = null; p.lockSec = null; }
@@ -767,7 +769,7 @@ function accountPills() {
     (['LOBBY', 'ENDED'].includes(H.phase) ? `<button class="icon-btn" onclick="gateSignOut()" title="${esc(LX('Keluar', 'Sign out'))}">⎋</button>` : '');
 }
 
-function hostLang(l) { setLang(l); H.view = null; renderHost(); }
+function hostLang(l) { setLang(l); H.view = null; renderHost(); if (NET.room) publishConfig(); }
 
 function hostMood() {
   return { LOBBY: 'lobby', BRIEF: 'lobby', BETTING: 'tension', CLOSED: 'reveal', ROLLING: 'reveal', REVEAL_D1: 'reveal', MOVING: 'reveal', RESULT: 'result', ENDED: 'victory' }[H.phase];
@@ -995,13 +997,12 @@ function gameSkeleton() {
         <div class="card board-card">
           <div class="board-frame" id="g-board"><canvas id="host-canvas"></canvas>
             <div id="g-dice" class="board-dice hidden">${diceHtml(118)}</div>
-            <div id="g-overlay"></div><div id="g-banner"></div></div>
+            <div class="g-inner" id="g-inner"><div id="g-banner"></div><div id="g-overlay"></div><div class="board-list" id="g-boardlist"></div></div></div>
         </div>
       </div>
       <div class="side">
         <div class="card action-card" id="g-action"></div>
         <div class="card action-card" id="g-reach"></div>
-        <div class="card action-card players-card"><div class="card-title" style="font-size:16px;display:flex;justify-content:space-between"><span>${esc(t('participants'))}</span><span class="muted" style="font-size:12px">${esc(H.settings.bank ? t('netWorth') : t('capital'))} • 🧠 ${esc(t('dqShort'))}</span></div><div class="plist" id="g-players"></div></div>
       </div>
     </div>
     <div class="casino" id="g-trend"></div>
@@ -1115,34 +1116,83 @@ function updateReachPanel() {
 }
 
 function updatePlayersPanel() {
-  const el = document.getElementById('g-players');
+  const el = document.getElementById('g-boardlist');
+  const ps = Object.values(H.players);
+  const nLocked = ps.filter(p => p.bet && p.bet.locked).length;
+  const sub = document.querySelector('#g-action .card-sub');
+  if (sub && H.phase === 'BETTING') sub.textContent = t('lockedCount', { n: nLocked, t: ps.length });
+  queueBoardPublish();
   if (!el) return;
-  el.innerHTML = ranked().map((p, i) => {
-    const last = p.ledger[p.ledger.length - 1];
-    let st = '';
+  if (H.phase === 'BRIEF') { el.innerHTML = ''; return; }
+  const head = `<div class="bl-head"><span>👥 ${esc(t('participants'))} <b>${ps.length}</b></span>${H.phase === 'BETTING'
+    ? `<span class="bl-lock ${nLocked === ps.length && ps.length ? 'all' : ''}">🔒 ${esc(fill(LX('{n}/{t} terkunci', '{n}/{t} locked'), { n: nLocked, t: ps.length }))}</span>`
+    : `<span class="muted">${esc(H.settings.bank ? t('netWorth') : t('capital'))} • 🧠 ${esc(t('dqShort'))}</span>`}</div>`;
+  const rows = ranked().map((p, i) => {
     const dq = p.ledger.length >= 2 ? analyzeDeep(p.ledger).dq : null;
     const dqCls = dq == null ? '' : dq >= 65 ? 'good' : dq >= 45 ? 'mid' : 'low';
-    const bankTxt = (p.savings || p.loan) ? `<div class="pbank">🏦 ${fmt(p.savings || 0)}${p.loan ? ` • <span class="neg">−${fmt(p.loan)}</span>` : ''}</div>` : '';
     const lr = lastRow(p);
     const fresh = lr && (H.trialNo ? lr.trial === H.trialNo : lr.round === H.round);
+    let st = '';
     if (H.rules && !canStillPlay(p) && H.phase !== 'RESULT') st = `<span class="st muted">${esc(t('broke'))}</span>`;
-    else if (H.phase === 'BETTING') st = p.bet && p.bet.locked ? `<span class="st pos">✓</span>` : `<span class="st muted">${esc(t('choosing'))}</span>`;
+    else if (H.phase === 'BETTING') st = p.bet && p.bet.locked ? `<span class="st pos">🔒</span>` : `<span class="st muted">${esc(t('choosing'))}</span>`;
     else if (H.phase === 'RESULT' && fresh) st = `<span class="st ${lr.net > 0 ? 'pos' : lr.net < 0 ? 'neg' : 'muted'}">${signed(lr.net)}</span>`;
-    else if (p.bet && p.bet.locked) st = `<span class="st muted">🔒</span>`;
     const showBet = p.bet && (p.bet.locked || H.phase !== 'BETTING') && H.phase !== 'LOBBY';
-    return `<div class="prow ${H.presence[p.uid] ? '' : 'offline'}">
-      <span class="muted" style="width:22px;font-weight:900">${i + 1}</span>
-      <div class="avatar" style="width:28px;height:28px;font-size:12px;background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>
-      <span class="nm">${esc(p.name)}${p.team ? `<small class="pteam">👥 ${esc(p.team)}</small>` : ''}${bankTxt}${showBet ? betChipsHtml(p.bet) : ''}</span>
-      <span class="cap">${fmt(netWorth(p))}</span>
+    const bankTxt = (p.savings || p.loan) ? `<span class="pbank">🏦 ${fmt(p.savings || 0)}${p.loan ? ` • <span class="neg">−${fmt(p.loan)}</span>` : ''}</span>` : '';
+    return `<div class="bl-row ${H.presence[p.uid] ? '' : 'offline'} ${i < 3 ? 'top' : ''}">
+      <span class="bl-rk">${i + 1}</span>
+      <div class="avatar" style="background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>
+      <div class="bl-nm"><div class="bl-line"><b>${esc(p.name)}</b>${p.team ? `<small class="pteam">👥 ${esc(p.team)}</small>` : ''}${histDots(p.ledger.map(r => r.net))}</div>
+        <div class="bl-line">${showBet ? betChipsHtml(p.bet) : ''}${bankTxt}</div></div>
+      <span class="bl-cap">${fmt(netWorth(p))}</span>
       <span class="dq ${dqCls}" title="${esc(t('dqShort'))}">${dq == null ? '—' : Math.round(dq) + '%'}</span>${st}
     </div>`;
-  }).join('') || `<div class="muted">—</div>`;
-  const sub = document.querySelector('#g-action .card-sub');
-  if (sub && H.phase === 'BETTING') {
-    const ps = Object.values(H.players);
-    sub.textContent = t('lockedCount', { n: ps.filter(p => p.bet && p.bet.locked).length, t: ps.length });
-  }
+  }).join('') || `<div class="muted" style="padding:8px">—</div>`;
+  el.innerHTML = head + `<div class="bl-rows">${rows}</div>`;
+}
+
+// Win / loss mark for each real round (green = earned money, red = lost, grey = nothing changed)
+function histDots(nets) {
+  if (!nets || !nets.length) return '';
+  return `<span class="hdots">${nets.slice(-15).map(n => `<i class="${n > 0 ? 'w' : n < 0 ? 'l' : 'z'}"></i>`).join('')}</span>`;
+}
+
+// Keep the on-board list inside the board's empty centre, following the camera zoom
+function placeInner(cam) {
+  const el = document.getElementById('g-inner');
+  if (!el) return;
+  const A = 0.165, B = 0.835, x0s = cam.cx - cam.s / 2, y0s = cam.cy - cam.s / 2;
+  const fx = v => (v - x0s) / cam.s, fy = v => (v - y0s) / cam.s;
+  const l = Math.max(0.015, fx(A)), r = Math.min(0.985, fx(B)), tp = Math.max(0.015, fy(A)), bt = Math.min(0.985, fy(B));
+  const w = r - l, h = bt - tp;
+  const tiny = w < 0.32 || h < 0.22;
+  const key = [l, tp, w, h].map(v => v.toFixed(3)).join(',') + tiny;
+  if (el._key === key) return;
+  el._key = key;
+  el.classList.toggle('tiny', tiny);
+  if (tiny) return;
+  Object.assign(el.style, { left: l * 100 + '%', top: tp * 100 + '%', width: w * 100 + '%', height: h * 100 + '%' });
+}
+
+// Phones get the same table (top 10 + locked count), sent at most every ~0.8 s
+function queueBoardPublish() {
+  if (!NET.room || H.phase === 'LOBBY' || !H.phase) return;
+  clearTimeout(H.boardT);
+  H.boardT = setTimeout(publishBoard, 800);
+}
+function publishBoard() {
+  const ps = Object.values(H.players);
+  const betShown = H.phase !== 'BETTING';
+  const rows = ranked().slice(0, TOP_N).map(p => {
+    const lr = lastRow(p), b = p.bet;
+    const pick = b && (b.locked || betShown) ? { bets: clean(b.bets) || null, ins: Object.keys(b.insurance || {}).filter(k => b.insurance[k]) } : null;
+    return { uid: p.uid, name: p.name, worth: netWorth(p), last: lr ? lr.net : null, hist: p.ledger.map(r => r.net > 0 ? 'w' : r.net < 0 ? 'l' : 'z').join(''), pick, lk: Boolean(b && b.locked) };
+  });
+  const data = { round: H.round, trial: H.trialNo || null, phase: H.phase, locked: ps.filter(p => p.bet && p.bet.locked).length, total: ps.length, rows };
+  const js = JSON.stringify(data);
+  if (js === H.boardJs) return;
+  H.boardJs = js;
+  // stored under scores/ because phones may already read that node (no database rule change needed)
+  NET.api.set(R('scores/_board'), data).catch(e => console.warn('publish board', e));
 }
 
 // What a player has locked in — shown live on the projector
@@ -1162,9 +1212,9 @@ function updateOverlay() {
   const el = document.getElementById('g-overlay'), ban = document.getElementById('g-banner');
   if (ban) {
     let b = '';
-    if (H.phase === 'BETTING' && H.rulesChanged) b += `<div class="rules-banner">${esc(t('rulesChanged'))}<small>${esc(t('rulesNow', { min: H.rules.minBet, max: H.rules.maxBet, s: H.rules.maxBetsPerRound }))}</small></div>`;
+    if (H.phase === 'BETTING' && H.rulesChanged) b += `<div class="rules-banner blink">${esc(t('rulesChanged'))}<small>${esc(rulesDiffText(H.prevRules, H.rules))}</small></div>`;
     if (H.phase === 'BETTING' && H.realStart && H.round === 1) b += `<div class="rules-banner">${esc(LX('Permainan sungguhan dimulai!', 'The real game begins!'))}<small>${esc(LX('Semua pemain kembali ke 1.000 poin.', 'Everyone is back to 1,000 points.'))}</small></div>`;
-    if (H.phase === 'BETTING' && H.rules && H.rules.event) b += `<div class="event-banner"><span class="eb-k">📰 ${esc(t('breaking'))}</span><b>${esc(eventTitle(H.rules.event))}</b><small>${esc(eventDesc(H.rules.event))}</small></div>`;
+    if (H.phase === 'BETTING' && H.rules && H.rules.event) b += `<div class="event-banner blink"><span class="eb-k">📰 ${esc(t('breaking'))}</span><b>${esc(eventTitle(H.rules.event))}</b><small>${esc(eventDesc(H.rules.event))}</small></div>`;
     ban.innerHTML = b ? `<div class="banner-stack">${b}</div>` : '';
   }
   if (!el) return;
@@ -1223,6 +1273,7 @@ function updateTrend() {
 function drawHostBoard() {
   const cv = document.getElementById('host-canvas');
   if (!cv) return;
+  cv._onCam = placeInner;
   drawBoard(cv, { pawnPos: H.animPos !== null ? H.animPos : H.pawnPos, phase: H.phase, die1: H.die1, moving: H.phase === 'MOVING',
     zoom: ['BETTING', 'CLOSED', 'ROLLING', 'REVEAL_D1', 'MOVING'].includes(H.phase), showSteps: showOpt('revealSteps') });
 }

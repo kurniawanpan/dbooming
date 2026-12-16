@@ -294,3 +294,15 @@ function toggleSound() { SOUND = !SOUND; try { localStorage.setItem('dbooming_so
 // Context modes: school (students, no birth data) • schoolAstro (students + birth chart) • workshop (adults + birth chart)
 const astroMode = m => m === 'workshop' || m === 'schoolAstro';
 const audOf = m => (m === 'workshop' ? 'adult' : 'student');
+
+// What changed in the table rules, in plain words (shown on the big screen and on phones)
+function rulesDiffText(prev, now) {
+  if (!now) return '';
+  const en = LANG === 'en', nowMax = now.baseMax || now.maxBet, parts = [];
+  if (!prev) return en ? `Min ${now.minBet} • Max ${nowMax} • ${now.maxBetsPerRound} asset(s)/round` : `Min ${now.minBet} • Maks ${nowMax} • ${now.maxBetsPerRound} aset/ronde`;
+  if (prev.maxBet !== nowMax) parts.push(en ? `Max bet ${prev.maxBet} → ${nowMax}` : `Maks taruhan ${prev.maxBet} → ${nowMax}`);
+  if (prev.minBet !== now.minBet) parts.push(en ? `Min bet ${prev.minBet} → ${now.minBet}` : `Min taruhan ${prev.minBet} → ${now.minBet}`);
+  if (prev.maxBetsPerRound !== now.maxBetsPerRound) parts.push(en ? `You may pick ${now.maxBetsPerRound} asset${now.maxBetsPerRound > 1 ? 's' : ''} (was ${prev.maxBetsPerRound})` : `Boleh pilih ${now.maxBetsPerRound} aset (sebelumnya ${prev.maxBetsPerRound})`);
+  if (prev.chipStep !== now.chipStep) parts.push(en ? `Chip step ${prev.chipStep} → ${now.chipStep}` : `Kelipatan chip ${prev.chipStep} → ${now.chipStep}`);
+  return parts.join(' • ');
+}

@@ -24,11 +24,18 @@ function playerBoot() {
 // Subscribe to a room (from the QR link, or right after "Find room" — no page reload)
 function pConnect() {
   P.unsubs.forEach(u => { try { u(); } catch (e) {} });
-  P.unsubs = []; P.meta = undefined; P.config = null; P.game = null; P.profile = undefined;
+  P.unsubs = []; P.meta = undefined; P.config = null; P.game = null; P.profile = undefined; P.board = null;
   const sub = (p, cb) => P.unsubs.push(NET.api.on(R(p), cb));
   P.unsubs.push(NET.api.on(R('narrative/' + NET.uid), v => { const had = Boolean(P.narr); P.narr = v || null; if (P.narr && !had) renderPlayer(); }));
   sub('meta', v => { P.meta = v; renderPlayer(); playerMood(); });
-  sub('config', v => { P.config = v; renderPlayer(); });
+  sub('config', v => {
+    P.config = v;
+    // phones follow the host's language unless the player picked one in this game
+    let own = null; try { own = sessionStorage.getItem('dbooming_lang_own'); } catch (e) {}
+    if (v && (v.lang === 'id' || v.lang === 'en') && !own && LANG !== v.lang) LANG = v.lang;
+    renderPlayer();
+  });
+  sub('scores/_board', v => { P.board = v || null; const el = document.getElementById('p-boardlist'); if (el) el.innerHTML = pBoardHtml(); });
   sub('roster/' + NET.uid, v => {
     const had = P.profile;
     P.profile = v;
@@ -37,7 +44,7 @@ function pConnect() {
     renderPlayer();
   });
   sub('game', onGame);
-  sub('scores/' + NET.uid, v => { P.score = v; renderPlayer(); });
+  sub('scores/' + NET.uid, v => { P.score = v; renderPlayer(); syncQuoteOverlay(P.game); });
   sub('standings', v => { P.standings = Array.isArray(v) ? v.filter(Boolean) : (v ? Object.values(v) : []); renderPlayer(); });
   sub('ledger/' + NET.uid, v => { P.ledger = v || {}; renderPlayer(); });
   if (P.booted) return;
@@ -244,7 +251,7 @@ function pFindRoom() {
   setTimeout(focus, 200);
 }
 
-function pLang(l) { setLang(l); renderPlayer(); }
+function pLang(l) { setLang(l); try { sessionStorage.setItem('dbooming_lang_own', '1'); } catch (e) {} renderPlayer(); syncQuoteOverlay(P.game); }
 
 // ---------------- rendering ----------------
 function renderPlayer() {
@@ -352,10 +359,10 @@ function bodyHtml() {
   else if (g.phase === 'BETTING') main += bettingHtml();
   else if (['CLOSED', 'ROLLING', 'REVEAL_D1', 'MOVING'].includes(g.phase) || P.animating) main += choiceSummary();
   else if (g.phase === 'RESULT') main += resultHtml();
-  main += standingsHtml() + historyHtml();
+  main += (P.board ? '' : standingsHtml()) + historyHtml();
   // phone: one column • tablet/landscape: board left, decisions right
   return phaseBanner() + `<div class="p-cols ${P.showBoard ? 'with-board' : ''}">
-    <div class="p-col-board">${boardBlock()}</div>
+    <div class="p-col-board">${boardBlock()}<div id="p-boardlist">${pBoardHtml()}</div></div>
     <div class="p-col-main">${main}</div></div>`;
 }
 
@@ -363,7 +370,7 @@ function phaseBanner() {
   const g = P.game;
   if (g.phase === 'BETTING') {
     const r = rules();
-    return (r.event ? `<div class="event-banner small"><span class="eb-k">📰 ${esc(t('breaking'))}</span><b>${esc(eventTitle(r.event))}</b><small>${esc(eventDesc(r.event))}</small></div>` : '') + (g.rulesChanged ? `<div class="rules-banner small">${esc(t('rulesChanged'))}<small>${esc(t('rulesNow', { min: r.minBet, max: r.maxBet, s: r.maxBetsPerRound }))}</small></div>` : '') +
+    return (r.event ? `<div class="event-banner small blink"><span class="eb-k">📰 ${esc(t('breaking'))}</span><b>${esc(eventTitle(r.event))}</b><small>${esc(eventDesc(r.event))}</small></div>` : '') + (g.rulesChanged ? `<div class="rules-banner small blink">${esc(t('rulesChanged'))}<small>${esc(g.prevRules ? rulesDiffText(g.prevRules, r) : t('rulesNow', { min: r.minBet, max: r.maxBet, s: r.maxBetsPerRound }))}</small></div>` : '') +
       (g.realStart && g.round === 1 ? `<div class="rules-banner small">${esc(LX('Permainan sungguhan dimulai!', 'The real game begins!'))}<small>${esc(LX('Semua kembali ke 1.000 poin.', 'Everyone is back to 1,000 points.'))}</small></div>` : '') +
       (g.trial ? `<div class="phase-banner trial"><span>🎓 ${esc(LX('Latihan', 'Practice'))} ${g.trial}/3 — ${esc(LX(['', 'peluang & pengali', 'asuransi', 'tabungan & pinjaman'][g.trial], ['', 'odds & multipliers', 'insurance', 'savings & loans'][g.trial]))}</span></div>` : '') +
       `<div class="phase-banner betting"><span>● ${esc(P.bet.locked ? t('locked') : t('phBetting'))}</span><span class="t" id="p-timer"></span></div>`;
@@ -460,7 +467,7 @@ function resultHtml() {
     <img class="art" src="${artSrc(c)}" alt="">
     <div style="font:800 24px var(--font-head)">${esc(charName(c))} ${ch.type === 'animal' ? `<span class="lev">×${ch.leverage}</span>` : ''}</div>
     ${net !== null ? `<div class="delta ${net > 0 ? 'pos' : net < 0 ? 'neg' : 'muted'}">${signed(net)}</div><div class="muted" style="font-weight:800">${esc(noteText(P.score.note))}</div>` : `<div class="muted">…</div>`}
-    ${mine ? interestHtml(P.score, g) : ''}
+    ${mine ? roundDetailHtml(P.score, g) : ''}
     <div class="muted" style="font-size:12px;margin-top:8px">${esc(t('waitingNext'))}</div>
   </div>` + (g.trial ? lessonHtml(g.lesson, true) : (g.round < g.maxRounds ? nextStripHtml(g.pawnPos, true) : ''));
 }
@@ -475,12 +482,12 @@ function endedHtml() {
       <div style="font-weight:800">${esc(t('finalRank'))}: <span class="gold">#${myRank || '—'}</span></div>
       ${fin && ARCH[fin.arch] ? `<div style="margin-top:10px"><span class="arch" style="background:${ARCH[fin.arch].color}22;color:${ARCH[fin.arch].color};border:1px solid ${ARCH[fin.arch].color}66;font-size:14px">${esc(archName(fin.arch))}</span>
         <p class="muted" style="font-weight:700">${esc(archDesc(fin.arch))}</p></div>` : ''}
-    </div>` + (P.standings.length ? `<div class="card card-pad">${podiumHtml(P.standings.slice(0, 3).map(x => ({ name: x.name, value: x.capital })), true)}</div>` : '') + endAnalysisHtml() + standingsHtml() + historyHtml(true);
+    </div>` + (P.standings.length ? `<div class="card card-pad">${podiumHtml(P.standings.slice(0, 3).map(x => ({ name: x.name, value: x.capital })), true)}</div>` : '') + endAnalysisHtml();
 }
 
 function endAnalysisHtml() {
   const rows = Object.values(P.ledger || {}).filter(r => r && typeof r === 'object').sort((a, b) => a.round - b.round);
-  if (!rows.length) return '';
+  if (!rows.length) return historyHtml(true);
   const a = analyzeDeep(rows);
   const aud = audOf(P.config && P.config.mode);
   const topic = myTopic();
@@ -493,10 +500,10 @@ function endAnalysisHtml() {
     <p class="muted" style="font-weight:700;margin:4px 0 10px">${esc(LX('Pertanyaan refleksimu mau dihubungkan dengan bagian hidup yang mana? Pilih yang paling terasa dekat — tidak ada jawaban benar atau salah.', 'Which part of life should your reflection questions connect to? Pick what feels closest — there is no right or wrong answer.'))}</p>
     <div class="topic-pick big">${TOPICS.map(k => `<button class="opt" onclick="pTopic('${k}')">${topicIcon(k)} ${esc(topicLabel(k, aud))}</button>`).join('')}</div></div>`;
   html = ai + html;
-  html += `<details class="card list-card fold" open><summary>${esc(t('myAnalysis'))}</summary><div style="padding-top:8px">${insightReport(rows, { audience: aud, hideStyle: true, topic: topic || 'free', topicPicker: true })}</div></details>`;
+  html += `<div class="card card-pad acc-card"><div class="card-title" style="font-size:18px">${esc(t('myAnalysis'))}</div><div class="muted acc-hint">${esc(LX('Ketuk tiap bagian untuk membuka atau menutup.', 'Tap a section to open or close it.'))}</div>${insightReport(rows, { audience: aud, hideStyle: true, topic: topic || 'free', topicPicker: true, accordion: true, historyHtml: `<details class="acc-sub"><summary>📋 ${esc(t('history'))} <span class="muted">${rows.length}</span></summary>${historyTableHtml(rows)}</details>` })}</div>`;
   if (P.config && astroMode(P.config.mode) && P.profile && P.profile.birthDate) {
     const astro = astroProfile(P.profile);
-    if (astro) html += `<details class="card list-card fold"><summary>${esc(t('myAstro'))}</summary><div style="padding-top:8px">${astroHtml(astro, rows, a, aud)}</div></details>`;
+    if (astro) html += `<details class="card list-card fold acc"><summary>${esc(t('myAstro'))}</summary><div style="padding-top:8px">${astroHtml(astro, rows, a, aud)}</div></details>`;
   }
   return html;
 }
@@ -554,7 +561,7 @@ function myStanding() {
 function standingsHtml() {
   if (!P.standings.length) return '';
   const me = myStanding();
-  const top = P.standings.slice(0, 5);
+  const top = P.standings.slice(0, 3);
   const showMe = me && !top.includes(me);
   return `<div class="card list-card"><div class="card-title" style="font-size:16px">🏆 ${esc(t('standings'))}</div>
     ${top.map(s => `<div class="lrow ${s.uid === NET.uid ? 'me' : ''}"><span>#${s.rank} ${esc(s.name)}</span><span>${fmt(s.capital)}</span></div>`).join('')}
@@ -627,15 +634,80 @@ function interestHtml(sc, g) {
 
 // Wisdom card: full screen on every phone, locked until the host taps it on the host screen
 function syncQuoteOverlay(g) {
-  const show = g && g.phase === 'RESULT' && g.quote != null && !g.trial;
+  const show = g && g.phase === 'RESULT' && (g.quote != null || g.recap) && !g.trial;
   let el = document.getElementById('p-quote');
-  const key = show ? g.roundKey + ':' + g.quote : '';
+  const sc = P.score || {};
+  const key = show ? [g.roundKey, g.quote, sc.rank, sc.worth, LANG].join(':') : '';
   if (!show) { if (el) el.remove(); return; }
   if (el && el.dataset.key === key) return;
+  const fresh = !el;
   if (el) el.remove();
   el = document.createElement('div');
-  el.id = 'p-quote'; el.className = 'p-quote'; el.dataset.key = key;
-  el.innerHTML = `<div class="p-quote-in">${quoteCardHtml(g.quote)}<div class="p-quote-wait"><span class="dot pulse"></span> ${esc(LX('Tunggu host melanjutkan permainan…', 'Waiting for the host to continue…'))}</div></div>`;
+  el.id = 'p-quote'; el.className = 'p-quote' + (fresh ? '' : ' now'); el.dataset.key = key;
+  const mine = g.recap && sc.rank ? `<div class="recap-me">${esc(LX('Posisi kamu', 'Your position'))}: <b>#${sc.rank}</b> • ${fmt(sc.worth != null ? sc.worth : myNetWorth())}</div>` : '';
+  el.innerHTML = `<div class="p-quote-in">${g.quote != null ? quoteCardHtml(g.quote) : ''}${g.recap ? recapHtml(g.recap) + mine : ''}<div class="p-quote-wait"><span class="dot pulse"></span> ${esc(LX('Tunggu host melanjutkan permainan…', 'Waiting for the host to continue…'))}</div></div>`;
   el.addEventListener('click', e => e.stopPropagation());
   document.body.appendChild(el);
+}
+
+// What I picked this round and where each point went
+function roundDetailHtml(sc, g) {
+  const d = sc && sc.det;
+  if (!d) return interestHtml(sc, g);
+  const c = tileChar(g.pawnPos), ch = CHARACTERS[c], n = sc.note || {};
+  const line = (label, val, cls = '') => `<div class="rd-row"><span>${label}</span><b class="${cls}">${val}</b></div>`;
+  const pic = k => `<img src="${artSrc(k)}" alt="">`;
+  const out = [];
+  const bets = Object.entries(d.bets || {}).filter(([, v]) => v > 0);
+  bets.forEach(([k, v]) => {
+    let res, cls;
+    if (ch.type === 'safe') { res = LX('kembali', 'returned'); cls = 'muted'; }
+    else if (ch.type === 'animal' && k === c) { res = '+' + fmt(n.gain != null ? n.gain : v * CHARACTERS[k].leverage); cls = 'pos'; }
+    else { res = '−' + fmt(v); cls = 'neg'; }
+    out.push(line(`${pic(k)} ${esc(charName(k))} ×${CHARACTERS[k].leverage} • ${esc(LX('pasang', 'stake'))} ${fmt(v)}`, res, cls));
+  });
+  if (!bets.length) out.push(line('🙅 ' + esc(LX('Tidak bertaruh ronde ini', 'No bet this round')), '0', 'muted'));
+  if (n.insCost) out.push(line(`🛡 ${esc(LX('Asuransi', 'Insurance'))} ${(d.ins || []).map(pic).join('')}`, '−' + fmt(n.insCost), 'neg'));
+  if (n.kind === 'eel') out.push(line(`${n.insured ? '🛡' : '💥'} ${esc(LX('Kena krisis', 'Crisis hit'))} (−${Math.round(n.rate * 100)}% ${esc(LX('sisa modal', 'of remaining cash'))})`, '−' + fmt(n.penalty), 'neg'));
+  out.push(`<div class="rd-row total"><span>${esc(LX('Hasil investasi ronde ini', 'This round\'s result'))}</span><b class="${sc.net > 0 ? 'pos' : sc.net < 0 ? 'neg' : 'muted'}">${signed(sc.net)}</b></div>`);
+  const bank = [];
+  if (d.save > 0) bank.push(line('🏦 ' + esc(LX('Ditabung', 'Saved')), fmt(d.save)));
+  if (d.save < 0) bank.push(line('🏦 ' + esc(LX('Diambil dari tabungan', 'Taken from savings')), fmt(-d.save)));
+  if (d.borrow > 0) bank.push(line('💳 ' + esc(LX('Pinjaman baru', 'New loan')), fmt(d.borrow)));
+  if (d.borrow < 0) bank.push(line('💳 ' + esc(LX('Bayar pinjaman', 'Loan repaid')), fmt(-d.borrow)));
+  const hike = g && g.rules && g.rules.event && g.rules.event.id === 'rate';
+  if (sc.intS) bank.push(line('💰 ' + esc(LX('Bunga tabungan', 'Savings interest')) + (hike ? ' <i class="x2">×2</i>' : ''), '+' + fmt(sc.intS), 'pos'));
+  if (sc.intL) bank.push(line('💳 ' + esc(LX('Bunga pinjaman', 'Loan interest')) + (hike ? ' <i class="x2">×2</i>' : ''), '−' + fmt(sc.intL), 'neg'));
+  return `<div class="round-detail"><div class="rd-h">🧾 ${esc(LX('Rincian ronde ini', 'This round in detail'))}</div>${out.join('')}
+    ${bank.length ? `<div class="rd-sub">${esc(LX('Tabungan & pinjaman (di luar modal main)', 'Savings & loan (outside your playing cash)'))}</div>${bank.join('')}` : ''}</div>`;
+}
+
+// Live table of players (same as the big screen): top 5 (or 10), win/loss marks, locked picks
+function pBoardHtml() {
+  const b = P.board, g = P.game;
+  if (!b || !Array.isArray(b.rows) || !g || ['BRIEF', 'ENDED'].includes(g.phase)) return '';
+  const rows = b.rows.filter(Boolean);
+  const shown = rows.slice(0, P.boardAll ? 10 : 3);
+  const sc = P.score || {};
+  const meIn = shown.some(r => r.uid === NET.uid);
+  const dots = h => h ? `<span class="hdots">${String(h).slice(-15).split('').map(x => `<i class="${x}"></i>`).join('')}</span>` : '';
+  const pick = pk => {
+    if (!pk) return '';
+    const parts = Object.entries(pk.bets || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span class="bchip"><img src="${artSrc(k)}" alt="">${fmt(v)}</span>`);
+    (pk.ins || []).forEach(k => parts.push(`<span class="bchip ins">🛡<img src="${artSrc(k)}" alt=""></span>`));
+    if (!parts.length) parts.push(`<span class="bchip pass">${esc(LX('tidak bertaruh', 'pass'))}</span>`);
+    return `<span class="bchips">${parts.join('')}</span>`;
+  };
+  const row = (r, rank) => `<div class="tb-row ${r.uid === NET.uid ? 'me' : ''}"><span class="bl-rk">${rank}</span>
+    <div class="bl-nm"><div class="bl-line"><b>${esc(r.name)}</b>${dots(r.hist)}</div><div class="bl-line">${pick(r.pick)}${g.phase === 'BETTING' && !r.lk ? `<span class="muted" style="font-size:11px">${esc(t('choosing'))}</span>` : ''}</div></div>
+    <div class="tb-num"><b>${fmt(r.worth)}</b>${r.last != null ? `<small class="${r.last > 0 ? 'pos' : r.last < 0 ? 'neg' : 'muted'}">${signed(r.last)}</small>` : ''}</div></div>`;
+  let me = '';
+  if (!meIn && sc.rank) {
+    const led = Object.values(P.ledger || {}).filter(x => x && typeof x === 'object').sort((x, y) => x.round - y.round);
+    me = `<div class="tb-gap">⋯</div>` + row({ uid: NET.uid, name: (P.profile && P.profile.name) || '—', worth: sc.worth != null ? sc.worth : myNetWorth(), last: sc.net, hist: led.map(x => x.net > 0 ? 'w' : x.net < 0 ? 'l' : 'z').join(''), pick: P.bet && P.bet.locked ? { bets: P.bet.bets, ins: Object.keys(P.bet.insurance || {}).filter(k => P.bet.insurance[k]) } : null, lk: P.bet && P.bet.locked }, sc.rank);
+  }
+  return `<div class="card list-card pboard"><div class="bl-head"><span>🏆 ${esc(t('standings'))} • ${esc(LX('pilihan pemain', 'players\' picks'))}</span>${g.phase === 'BETTING' ? `<span class="bl-lock ${b.locked === b.total ? 'all' : ''}">🔒 ${esc(fill(LX('{n}/{t} terkunci', '{n}/{t} locked'), { n: b.locked, t: b.total }))}</span>` : ''}</div>
+    ${shown.map((r, i) => row(r, i + 1)).join('')}${me}
+    ${rows.length > 3 ? `<button class="tb-more" onclick="P.boardAll=!P.boardAll;document.getElementById('p-boardlist').innerHTML=pBoardHtml()">${esc(P.boardAll ? LX('Tampilkan 3 teratas', 'Show top 3') : LX('Tampilkan 10 teratas', 'Show top 10'))}</button>` : ''}
+    <div class="tb-legend"><span class="hdots"><i class="w"></i></span> ${esc(LX('untung', 'gain'))} <span class="hdots"><i class="l"></i></span> ${esc(LX('rugi', 'loss'))} • ${esc(LX('urut kekayaan terbanyak', 'sorted by most money'))}</div></div>`;
 }
