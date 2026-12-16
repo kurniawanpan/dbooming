@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>CASHINO ROYALE — Take Risk to Win</title>
-  <meta name="description" content="CASHINO ROYALE — Financial, Decision & Risk Simulation">
+  <meta name="description" content="CASHINO ROYALE: game simulasi keuangan, keputusan & risiko untuk keluarga, kelas, dan workshop.">
   <meta name="theme-color" content="#071a3d">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
@@ -21,8 +21,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=24">
+  <link rel="stylesheet" href="css/app.css?v=25">
   <link rel="preload" href="assets/board.webp" as="image">
+  <link rel="preload" href="assets/landing/wordmark.webp" as="image">
   <link rel="preload" href="assets/landing/host-board.webp" as="image">
   <link rel="preload" href="assets/techwings.webp" as="image">
 </head>
@@ -43,58 +44,112 @@
     (function () {
       var COPY = {
         id: {
-          lead: 'Game simulasi <b>keuangan, keputusan & risiko</b> untuk kelas dan workshop.',
-          b1: 'Peluang & EV', b2: 'Risiko & asuransi', b3: 'Emosi & bias',
+          lead: 'Game simulasi <b>keuangan, keputusan & risiko</b> untuk keluarga, kelas, dan workshop.',
           play: 'PLAY GAME NOW', reg: 'REGISTER AS HOST',
-          regNote: 'Guru, trainer, atau coach? Akses HOST <b>Rp250.000</b>, sekali bayar.',
+          regNote: 'Guru, trainer, coach, atau orang tua? <b>Daftar sekali, <span class="nw">jadi HOST seumur hidup.</span></b>',
+          nav: [['kenapa', 'Kenapa penting?', 'Intuisi bisa dilatih'], ['cara', 'Cara mainnya', '3 langkah, tanpa install'], ['untuk', 'Untuk siapa?', 'Keluarga, kelas, workshop']],
+          navLabel: 'Info lebih lanjut',
           shotHost: 'Layar HOST', shotPhone: 'HP pemain',
+          kI: 'INTUISI',
+          hI: 'Orang-orang yang sangat sukses punya satu kesamaan: <span>intuisi yang terlatih</span>.',
+          pI: 'Mereka seolah selalu hadir di saat yang pas. Bukan kebetulan: mereka terbiasa membaca situasi dan berani memutuskan.',
+          f: [['Tempat yang tepat', 'Tahu di mana peluang terbaik sedang berada.'],
+              ['Waktu yang tepat', 'Tahu kapan harus masuk, dan kapan lebih baik menunggu.'],
+              ['Momentum yang tepat', 'Membaca arah perubahan sebelum orang lain menyadarinya.'],
+              ['Keputusan yang tepat', 'Berani memutuskan, dan tahu seberapa besar yang dipertaruhkan.']],
+          good: '<b>Kabar baiknya: intuisi bisa dilatih!</b> Intuisi adalah pengalaman yang mengendap jadi kepekaan. CASHINO ROYALE memadatkan puluhan keputusan berisiko ke dalam satu sesi, supaya intuisimu terasah jauh lebih cepat.',
+          kW: 'KENAPA INI PENTING',
+          hW: 'Hidup tidak pernah memberi ronde latihan.',
+          pW1: 'Satu keputusan keuangan yang keliru bisa menghapus tabungan bertahun-tahun. Kebanyakan orang baru belajar mengelola risiko <b>setelah</b> kehilangan sesuatu yang berharga.',
+          pW2: 'Di meja CASHINO ROYALE kamu boleh salah, <b>dengan aman</b>. Rasakan tegangnya mempertaruhkan modal dan godaan untuk membalas kekalahan, lalu lihat dengan jujur caramu mengambil keputusan.',
+          quote: 'Orang-orang yang kamu sayangi bergantung pada keputusan-keputusanmu. Latih di sini, sebelum yang dipertaruhkan adalah uang, karier, dan masa depanmu yang sesungguhnya.',
           k1: 'CARA MAIN', h1: 'Siap main dalam 3 langkah',
           s: ['Buka room di laptop atau proyektor.', 'Pemain scan QR dan memilih dari HP. Tanpa install.', 'Tiap pemain dapat laporan analisa pribadi.'],
           sAlt: ['Lobi HOST dengan kode QR', 'Pemain memilih aset di HP', 'Laporan analisa pemain'],
-          k2: 'COCOK UNTUK', h2: 'Kelas, tim, dan workshop',
-          ph: ['Sekolah & kampus', 'Tim, leader & workshop'], phNote: 'Foto ilustrasi',
-          fors: ['🎓 Siswa', '📈 Tim sales', '🧭 Leader', '💼 Pengusaha', '👨‍👩‍👧 Keluarga'],
-          k3: 'AKSES HOST', h3: 'Sekali bayar, pakai seterusnya',
-          price: 'Rp250.000', priceNote: 'sekali bayar · berlaku seterusnya',
-          perks: ['📧 Laporan tiap pemain masuk ke email Anda', '🏆 Papan skor & podium di layar besar', '🀄 Workshop Mode: profil BaZi & astrologi', '✨ Cerita analisa AI (opsional, dengan izin pemain)', '🎟 Punya kode referal? Hemat Rp55.000'],
-          finalAlt: 'Podium dan papan skor akhir',
+          k2: 'COCOK UNTUK',
+          sc: [['Workshop & seminar', 'Satu HOST di panggung, ratusan pemain bermain dari HP masing-masing.', 'Workshop besar dengan HOST di panggung'],
+               ['Kelas & sekolah', 'Guru jadi HOST lewat proyektor, murid bersorak saat tebakannya tepat.', 'Guru sebagai HOST, murid bersorak memegang HP'],
+               ['Main bareng keluarga', 'Papa jadi HOST di TV, anak-anak bermain dari HP di ruang keluarga.', 'Ayah sebagai HOST, keluarga bermain bersama']],
+          scNote: 'Gambar ilustrasi',
+          k3: 'AKSES HOST', h3: 'Daftar sekali, jadi HOST seumur hidup',
+          perks: ['Laporan tiap pemain masuk ke email Anda', 'Papan skor & podium di layar besar', 'Workshop Mode: profil BaZi & astrologi', 'Cerita analisa AI (opsional, dengan izin pemain)', 'Punya kode referal? Dapat potongan harga'],
+          slides: ['Hasil akhir & podium', 'Cerita analisa AI', 'Laporan BaZi', 'Laporan astrologi'],
+          prev: 'Sebelumnya', next: 'Berikutnya',
           safe: '<b>🚫🎰 Bukan judi.</b> Tanpa uang sungguhan, dan poin tidak bisa ditukar dengan apa pun.',
-          by: 'Dibuat oleh TECHWINGS untuk kelas & workshop'
+          by: 'Dibuat oleh TECHWINGS untuk keluarga, kelas & workshop'
         },
         en: {
-          lead: 'A <b>finance, decision & risk</b> simulation game for classes and workshops.',
-          b1: 'Probability & EV', b2: 'Risk & insurance', b3: 'Emotions & bias',
+          lead: 'A <b>finance, decision & risk</b> simulation game for families, classes and workshops.',
           play: 'PLAY GAME NOW', reg: 'REGISTER AS HOST',
-          regNote: 'A teacher, trainer or coach? HOST access <b>Rp250,000</b>, paid once.',
+          regNote: 'A teacher, trainer, coach or parent? <b>Register once, <span class="nw">HOST for life.</span></b>',
+          nav: [['kenapa', 'Why it matters', 'Intuition can be trained'], ['cara', 'How it works', '3 steps, nothing to install'], ['untuk', 'Who it\'s for', 'Families, classes, workshops']],
+          navLabel: 'Learn more',
           shotHost: 'HOST screen', shotPhone: 'Player phone',
+          kI: 'INTUITION',
+          hI: 'The most successful people share one thing: <span>trained intuition</span>.',
+          pI: 'They always seem to show up at just the right moment. It isn\'t luck: they are used to reading the situation and daring to decide.',
+          f: [['The right place', 'Knowing where the best opportunity is right now.'],
+              ['The right time', 'Knowing when to move in, and when it\'s wiser to wait.'],
+              ['The right momentum', 'Reading where things are heading before others notice.'],
+              ['The right decision', 'Daring to decide, and knowing how much to put on the line.']],
+          good: '<b>The good news: intuition can be trained!</b> Intuition is experience that has settled into instinct. CASHINO ROYALE packs dozens of risky decisions into one session, so your intuition sharpens far faster.',
+          kW: 'WHY IT MATTERS',
+          hW: 'Life never gives you a practice round.',
+          pW1: 'One wrong money decision can wipe out years of savings. Most people only learn to manage risk <b>after</b> losing something precious.',
+          pW2: 'At the CASHINO ROYALE table you are allowed to get it wrong, <b>safely</b>. Feel the tension of putting capital at stake and the urge to win it back, then take an honest look at how you make decisions.',
+          quote: 'The people you love depend on your decisions. Practise here, before what\'s at stake is your real money, career and future.',
           k1: 'HOW IT WORKS', h1: 'Ready to play in 3 steps',
           s: ['Open a room on a laptop or projector.', 'Players scan the QR and choose on their phones. Nothing to install.', 'Every player gets a personal analysis report.'],
           sAlt: ['HOST lobby with QR code', 'A player choosing assets on a phone', 'A player\'s analysis report'],
-          k2: 'GREAT FOR', h2: 'Classes, teams and workshops',
-          ph: ['Schools & campuses', 'Teams, leaders & workshops'], phNote: 'Illustrative photo',
-          fors: ['🎓 Students', '📈 Sales teams', '🧭 Leaders', '💼 Entrepreneurs', '👨‍👩‍👧 Families'],
-          k3: 'HOST ACCESS', h3: 'Pay once, use it for good',
-          price: 'Rp250,000', priceNote: 'one-time payment · lifetime access',
-          perks: ['📧 Every player\'s report goes to your email', '🏆 Scoreboard & podium on the big screen', '🀄 Workshop Mode: BaZi & astrology profile', '✨ AI analysis story (optional, with player consent)', '🎟 Got a referral code? Save Rp55,000'],
-          finalAlt: 'Final podium and scoreboard',
+          k2: 'GREAT FOR',
+          sc: [['Workshops & seminars', 'One HOST on stage, hundreds of players on their own phones.', 'A large workshop with the HOST on stage'],
+               ['Classes & schools', 'The teacher hosts on the projector, students cheer when they guess right.', 'A teacher as HOST, students cheering with phones'],
+               ['Family game night', 'Dad hosts on the TV, the kids play from their phones in the living room.', 'A father as HOST, the family playing together']],
+          scNote: 'Illustrative images',
+          k3: 'HOST ACCESS', h3: 'Register once, HOST for life',
+          perks: ['Every player\'s report goes to your email', 'Scoreboard & podium on the big screen', 'Workshop Mode: BaZi & astrology profile', 'AI analysis story (optional, with player consent)', 'Got a referral code? Get a discount'],
+          slides: ['Final results & podium', 'AI analysis story', 'BaZi report', 'Astrology report'],
+          prev: 'Previous', next: 'Next',
           safe: '<b>🚫🎰 Not gambling.</b> No real money, and points can\'t be exchanged for anything.',
-          by: 'Made by TECHWINGS for classes & workshops'
+          by: 'Made by TECHWINGS for families, classes & workshops'
         }
       };
       var IMG = 'assets/landing/';
+      var SLIDE_IMG = ['host-final.webp', 'rep-ai.webp', 'rep-bazi.webp', 'rep-astro.webp'];
+      var ICONS = [
+        '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+        '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        '<path d="M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>',
+        '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'
+      ];
+      function svg(inner, size, sw) { return '<svg aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>'; }
       var lang = (function () { try { return localStorage.getItem('dbooming_lang') === 'en' ? 'en' : 'id'; } catch (e) { return 'id'; } })();
       var isPlayer = document.documentElement.dataset.mode === 'player';
       var sp = document.getElementById('splash');
       var info = document.getElementById('sp-info');
       var langBox = document.getElementById('sp-lang');
+      var slide = 0, slideTimer = null;
       function img(file, alt, cls, lazy) {
-        return '<img class="' + cls + '" src="' + (/^https:/.test(file) ? file : IMG + file) + '" alt="' + alt + '"' + (lazy ? ' loading="lazy"' : '') + ' decoding="async" onerror="this.style.display=\'none\'">';
+        return '<img class="' + cls + '" src="' + IMG + file + '" alt="' + alt + '"' + (lazy ? ' loading="lazy"' : '') + ' decoding="async" onerror="this.style.display=\'none\'">';
       }
       function ctas(T, regOnly) {
         return '<div class="sp-cta">' +
           (regOnly ? '' : '<button class="sp-play" data-go="play">▶ ' + T.play + '</button>') +
           (isPlayer ? '' : '<button class="sp-reg" data-go="register">👑 ' + T.reg + '</button>') +
           '</div>';
+      }
+      function showSlide(n) {
+        var T = COPY[lang], box = info.querySelector('.sp-car');
+        if (!box) return;
+        slide = (n + SLIDE_IMG.length) % SLIDE_IMG.length;
+        var im = box.querySelector('.sp-car-view img');
+        im.src = IMG + SLIDE_IMG[slide]; im.alt = T.slides[slide];
+        box.querySelector('.sp-car-cap').textContent = T.slides[slide];
+        box.querySelectorAll('.sp-car-dots button').forEach(function (d, k) { d.classList.toggle('on', k === slide); });
+      }
+      function startTimer() {
+        clearInterval(slideTimer);
+        slideTimer = setInterval(function () { if (!document.body.contains(sp)) { clearInterval(slideTimer); return; } showSlide(slide + 1); }, 4500);
       }
       function render() {
         var T = COPY[lang];
@@ -105,38 +160,54 @@
           '</div>';
         var html =
           '<div class="sp-hero">' +
-          '<img class="sp-game" src="assets/logo.webp" alt="CASHINO ROYALE">' +
+          '<h1 class="sp-brand"><span class="sp-lock sp-lock-1">' + img('emblem.webp', '', 'sp-emb', false) + img('wordmark.webp', 'CASHINO ROYALE', 'sp-word', false) + '</span>' +
+          '<span class="sp-lock sp-lock-2">' + img('emblem.webp', '', 'sp-emb', false) + img('wordmark2.webp', 'CASHINO ROYALE', 'sp-word', false) + '</span></h1>' +
           '<p class="sp-lead">' + T.lead + '</p>' +
-          '<div class="sp-pills"><span>🎯 ' + T.b1 + '</span><span>🛡 ' + T.b2 + '</span><span>🧠 ' + T.b3 + '</span></div>' +
           ctas(T) +
-          (isPlayer ? '' : '<p class="sp-cta-note">' + T.regNote + '</p>') +
+          (isPlayer ? '' : '<p class="sp-cta-note">' + T.regNote + '</p>' +
+            '<nav class="sp-nav" aria-label="' + T.navLabel + '">' + T.nav.map(function (n) {
+              return '<button data-to="sp-' + n[0] + '"><span class="lbl">' + n[1] + '</span><span class="sub">' + n[2] + '</span></button>';
+            }).join('') + '</nav>') +
           shot +
           '</div>';
         if (!isPlayer) {
           var stepImgs = ['host-lobby.webp', 'phone-bet.webp', 'phone-report.webp'];
           html +=
-            '<section class="sp-sec"><div class="sp-kicker">' + T.k1 + '</div><h2>' + T.h1 + '</h2>' +
+            '<section class="sp-sec" id="sp-kenapa"><div class="sp-kicker">' + T.kI + '</div><h2>' + T.hI + '</h2>' +
+            '<p class="sp-p">' + T.pI + '</p>' +
+            '<div class="sp-four">' + T.f.map(function (x, i) {
+              return '<div>' + svg(ICONS[i], 28, 2) + '<h3>' + x[0] + '</h3><p>' + x[1] + '</p></div>';
+            }).join('') + '</div>' +
+            '<p class="sp-good">' + T.good + '</p>' +
+            '<div class="sp-kicker sp-k2">' + T.kW + '</div><h2>' + T.hW + '</h2>' +
+            '<p class="sp-p">' + T.pW1 + '</p><p class="sp-p">' + T.pW2 + '</p>' +
+            '<blockquote class="sp-quote">' + T.quote + '</blockquote></section>' +
+
+            '<section class="sp-sec" id="sp-cara"><div class="sp-kicker">' + T.k1 + '</div><h2>' + T.h1 + '</h2>' +
             '<div class="sp-how">' + T.s.map(function (x, i) {
               return '<div class="sp-how-' + (i === 0 ? 'wide' : 'tall') + '"><div class="sp-how-img">' + img(stepImgs[i], T.sAlt[i], '', true) + '</div><p><b>' + (i + 1) + '</b>' + x + '</p></div>';
             }).join('') + '</div></section>' +
 
-            '<section class="sp-sec"><div class="sp-kicker">' + T.k2 + '</div><h2>' + T.h2 + '</h2>' +
-            '<div class="sp-photos">' +
-            '<figure>' + img('https://images.pexels.com/photos/6936137/pexels-photo-6936137.jpeg?auto=compress&cs=tinysrgb&w=900', T.ph[0], '', true) + '<figcaption>' + T.ph[0] + '</figcaption></figure>' +
-            '<figure>' + img('https://images.pexels.com/photos/5324966/pexels-photo-5324966.jpeg?auto=compress&cs=tinysrgb&w=900', T.ph[1], '', true) + '<figcaption>' + T.ph[1] + '</figcaption></figure>' +
-            '</div><div class="sp-ph-note">' + T.phNote + '</div>' +
-            '<div class="sp-for"><div>' + T.fors.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div></div></section>' +
+            '<section class="sp-sec" id="sp-untuk"><div class="sp-kicker">' + T.k2 + '</div>' +
+            '<div class="sp-scenes">' + ['scene-workshop.webp', 'scene-class.webp', 'scene-family.webp'].map(function (f, i) {
+              return '<figure>' + img(f, T.sc[i][2], '', true) + '<figcaption><b>' + T.sc[i][0] + '</b><span>' + T.sc[i][1] + '</span></figcaption></figure>';
+            }).join('') + '</div><div class="sp-ph-note">' + T.scNote + '</div></section>' +
 
-            '<section class="sp-sec sp-hostbox"><div class="sp-hb-text"><div class="sp-kicker">' + T.k3 + '</div><h2>' + T.h3 + '</h2>' +
-            '<div class="sp-price"><b>' + T.price + '</b><span>' + T.priceNote + '</span></div>' +
-            '<ul>' + T.perks.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' +
+            '<section class="sp-sec sp-hostbox" id="sp-akses"><div class="sp-hb-text"><div class="sp-kicker">' + T.k3 + '</div><h2>' + T.h3 + '</h2>' +
+            '<ul>' + T.perks.map(function (x) { return '<li>' + svg('<path d="M5 12l5 5L20 7"/>', 18, 3) + '<span>' + x + '</span></li>'; }).join('') + '</ul>' +
             ctas(T, true) + '</div>' +
-            '<div class="sp-hb-img">' + img('host-final.webp', T.finalAlt, '', true) + '</div></section>';
+            '<div class="sp-car"><div class="sp-car-view">' + img(SLIDE_IMG[slide], T.slides[slide], '', true) +
+            '<button class="sp-car-btn prev" data-slide="-1" aria-label="' + T.prev + '">' + svg('<path d="M15 6l-6 6 6 6"/>', 20, 2.5) + '</button>' +
+            '<button class="sp-car-btn next" data-slide="1" aria-label="' + T.next + '">' + svg('<path d="M9 6l6 6-6 6"/>', 20, 2.5) + '</button></div>' +
+            '<p class="sp-car-cap">' + T.slides[slide] + '</p>' +
+            '<div class="sp-car-dots">' + T.slides.map(function (c, k) { return '<button data-dot="' + k + '" class="' + (k === slide ? 'on' : '') + '" aria-label="' + c + '"></button>'; }).join('') + '</div>' +
+            '</div></section>';
         }
         html +=
           '<p class="sp-safe">' + T.safe + '</p>' +
           '<div class="sp-foot"><div class="sp-by">' + T.by + '</div><img class="sp-tw" src="assets/techwings.webp" alt="TECHWINGS"></div>';
         info.innerHTML = html;
+        if (!isPlayer) { startTimer(); new Image().src = IMG + SLIDE_IMG[1]; }
       }
       render();
       setTimeout(function () { sp.classList.add('show-info'); }, 3200);   // TECHWINGS logo fades out, landing fades in
@@ -156,6 +227,9 @@
       function onClick(e) {
         var b = e.target.closest('button'); if (!b) return;
         if (b.dataset.go) go(b.dataset.go);
+        else if (b.dataset.to) { var t = document.getElementById(b.dataset.to); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        else if (b.dataset.slide) { showSlide(slide + Number(b.dataset.slide)); startTimer(); }
+        else if (b.dataset.dot) { showSlide(Number(b.dataset.dot)); startTimer(); }
         else if (b.dataset.l) { lang = b.dataset.l; if (window.setLang) setLang(lang); else { try { localStorage.setItem('dbooming_lang', lang); } catch (er) {} } render(); }
       }
       info.addEventListener('click', onClick);
