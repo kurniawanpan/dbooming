@@ -15,15 +15,15 @@
   <!-- Decide host/player mode BEFORE first paint, so the join link never flashes the host screen -->
   <script>
     document.documentElement.dataset.mode = /[?&](join=1|play=)/.test(location.search) ? 'player' : 'host';
-    // Referral links (?ref=CR-XXXXXX) are remembered until the visitor registers as a HOST
-    (function () { var m = location.search.match(/[?&]ref=([A-Za-z0-9-]{4,12})/); if (m) { try { localStorage.setItem('cr_ref', m[1].toUpperCase()); } catch (e) {} } })();
+    // Invite links (?ajak=BUDI, older ?ref=CR-XXXXXX) are remembered until the visitor signs up as a HOST, trial or paid
+    (function () { var m = location.search.match(/[?&](?:ajak|ref)=([A-Za-z0-9-]{3,12})/); if (m) { window.__refInvite = m[1].toUpperCase().replace(/[^A-Z0-9-]/g, ''); try { localStorage.setItem('cr_ref', window.__refInvite); } catch (e) {} } })();
     // Team links (?tim=CODE) lead to the free HOST trial; the code is saved with the trial account
     (function () { var m = location.search.match(/[?&]tim=([A-Za-z0-9]{3,12})/); if (m) { window.__teamInvite = true; try { localStorage.setItem('cr_team', m[1].toUpperCase()); sessionStorage.setItem('cr_trial', '1'); } catch (e) {} } })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=35">
+  <link rel="stylesheet" href="css/app.css?v=36">
   <link rel="preload" href="assets/board.webp" as="image">
   <link rel="preload" href="assets/landing/wordmark.webp" as="image">
   <link rel="preload" href="assets/landing/host-board.webp" as="image">
@@ -51,6 +51,7 @@
           regNote: 'Guru, trainer, coach, atau orang tua? <b>Daftar sekali, <span class="nw">jadi HOST seumur hidup.</span></b>',
           trial: 'Coba gratis sebagai HOST', trialSub: '5 pulsa pemain, tanpa transfer',
           invite: '🎁 Kamu diundang mencoba jadi HOST <b>gratis</b>. Klik tombol di bawah untuk mulai.',
+          refInvite: '🤝 Kamu diajak oleh <b>{c}</b> jadi HOST. Coba <b>gratis</b> dulu, atau langsung daftar paket.',
           nav: [['kenapa', 'Kenapa penting?', 'Intuisi bisa dilatih'], ['cara', 'Cara mainnya', '3 langkah, tanpa install'], ['untuk', 'Untuk siapa?', 'Keluarga, kelas, workshop']],
           navLabel: 'Info lebih lanjut',
           shotHost: 'Layar HOST', shotPhone: 'HP pemain',
@@ -89,6 +90,7 @@
           regNote: 'A teacher, trainer, coach or parent? <b>Register once, <span class="nw">HOST for life.</span></b>',
           trial: 'Try HOST for free', trialSub: '5 player credits, no transfer',
           invite: '🎁 You\'re invited to try being a HOST <b>for free</b>. Click the button below to start.',
+          refInvite: '🤝 <b>{c}</b> invited you to be a HOST. Try it <b>free</b> first, or register for a package.',
           nav: [['kenapa', 'Why it matters', 'Intuition can be trained'], ['cara', 'How it works', '3 steps, nothing to install'], ['untuk', 'Who it\'s for', 'Families, classes, workshops']],
           navLabel: 'Learn more',
           shotHost: 'HOST screen', shotPhone: 'Player phone',
@@ -148,7 +150,7 @@
           (regOnly ? '' : '<button class="sp-play" data-go="play">▶ ' + T.play + '</button>') +
           (isPlayer ? '' : '<button class="sp-reg" data-go="register">👑 ' + T.reg + '</button>') +
           '</div>' +
-          (isPlayer ? '' : '<div class="sp-trial-row"><button class="sp-trial' + (window.__teamInvite ? ' hot' : '') + '" data-go="trial">🎁 ' + T.trial + ' <small>' + T.trialSub + '</small></button></div>');
+          (isPlayer ? '' : '<div class="sp-trial-row"><button class="sp-trial' + (window.__teamInvite || window.__refInvite ? ' hot' : '') + '" data-go="trial">🎁 ' + T.trial + ' <small>' + T.trialSub + '</small></button></div>');
       }
       function showSlide(n) {
         var T = COPY[lang], box = info.querySelector('.sp-car');
@@ -176,6 +178,7 @@
           '<span class="sp-lock sp-lock-2">' + img('emblem.webp', '', 'sp-emb', false) + img('wordmark2.webp', 'CASHINO ROYALE', 'sp-word', false) + '</span></h1>' +
           '<p class="sp-lead">' + T.lead + '</p>' +
           (window.__teamInvite && !isPlayer ? '<p class="sp-invite">' + T.invite + '</p>' : '') +
+          (window.__refInvite && !window.__teamInvite && !isPlayer ? '<p class="sp-invite">' + T.refInvite.replace('{c}', window.__refInvite) + '</p>' : '') +
           ctas(T) +
           (isPlayer ? '' : '<p class="sp-cta-note">' + T.regNote + '</p>' +
             '<nav class="sp-nav" aria-label="' + T.navLabel + '">' + T.nav.map(function (n) {
@@ -274,8 +277,8 @@
   <script src="js/narrative.js?v=25"></script>
   <script src="js/dice.js?v=25"></script>
   <script src="js/music.js?v=25"></script>
-  <script src="js/host.js?v=33"></script>
-  <script src="js/hostgate.js?v=29"></script>
+  <script src="js/host.js?v=34"></script>
+  <script src="js/hostgate.js?v=30"></script>
   <script src="js/player.js?v=34"></script>
   <script>
     (async function main() {

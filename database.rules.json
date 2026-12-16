@@ -1,7 +1,10 @@
 {
   "rules": {
     "admins": {
-      "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": false }
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
     },
     "freePass": {
       ".read": "auth != null && root.child('admins/' + auth.uid).val() === true",
@@ -17,50 +20,126 @@
         ".read": "auth != null && (auth.uid === $uid || root.child('admins/' + auth.uid).val() === true)",
         ".write": "auth != null && (root.child('admins/' + auth.uid).val() === true || (auth.uid === $uid && auth.token.email_verified === true && (!data.exists() || (data.child('status').val() === 'pending' && (!data.child('fromTrial').exists() || newData.child('fromTrial').val() === true)) || (data.child('status').val() === 'active' && data.child('plan').val() === 'trial' && newData.child('status').val() === 'pending' && newData.child('fromTrial').val() === true))))",
         ".validate": "newData.hasChildren(['email', 'status', 'name'])",
-        "status":      { ".validate": "newData.isString() && (newData.val() === 'pending' || root.child('admins/' + auth.uid).val() === true || (newData.val() === 'active' && root.child('freePass/' + auth.token.email.toLowerCase().replace('.', ',')).exists()) || (newData.val() === 'active' && newData.parent().child('plan').val() === 'trial' && newData.parent().child('quota').val() === 5 && newData.parent().child('wa').isString() && newData.parent().child('wa').val().length >= 8 && (!root.child('hosts/' + $uid).exists() || (root.child('hosts/' + $uid + '/status').val() === 'pending' && !root.child('hosts/' + $uid + '/fromTrial').exists()))))" },
-        "role":        { ".validate": "newData.isString() && newData.val().length <= 20 && (root.child('admins/' + auth.uid).val() === true || root.child('freePass/' + auth.token.email.toLowerCase().replace('.', ',')).child('role').val() === newData.val())" },
-        "free":        { ".validate": "newData.isBoolean() && (root.child('admins/' + auth.uid).val() === true || root.child('freePass/' + auth.token.email.toLowerCase().replace('.', ',')).exists())" },
-        "email":       { ".validate": "newData.isString() && (newData.val() === auth.token.email || root.child('admins/' + auth.uid).val() === true)" },
-        "name":        { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
-        "org":         { ".validate": "newData.isString() && newData.val().length <= 80" },
-        "wa":          { ".validate": "newData.isString() && newData.val().length <= 20" },
-        "payer":       { ".validate": "newData.isString() && newData.val().length <= 60" },
-        "paidOn":      { ".validate": "newData.isString() && newData.val().length <= 10" },
-        "ref":         { ".validate": "newData.isString() && newData.val().length <= 12" },
-        "plan":        { ".validate": "newData.isString() && (newData.val() === 'family' || newData.val() === 'trainer' || newData.val() === 'trial')" },
-        "price":       { ".validate": "newData.isNumber() && (root.child('admins/' + auth.uid).val() === true || (newData.parent().child('plan').val() === 'family' && (newData.val() === 150000 || (newData.val() === 95000 && newData.parent().child('referrer').isString() && newData.parent().child('referrer').val() !== auth.uid && root.child('refCodes/' + newData.parent().child('referral').val() + '/uid').val() === newData.parent().child('referrer').val()))) || (newData.parent().child('plan').val() === 'trainer' && (newData.val() === 300000 || (newData.val() === 245000 && newData.parent().child('referrer').isString() && newData.parent().child('referrer').val() !== auth.uid && root.child('refCodes/' + newData.parent().child('referral').val() + '/uid').val() === newData.parent().child('referrer').val()))) || (!newData.parent().child('plan').exists() && (newData.val() === 250000 || (newData.val() === 195000 && newData.parent().child('referrer').isString() && newData.parent().child('referrer').val() !== auth.uid && root.child('refCodes/' + newData.parent().child('referral').val() + '/uid').val() === newData.parent().child('referrer').val()))))" },
-        "referral":    { ".validate": "newData.isString() && newData.val().length <= 12 && (root.child('admins/' + auth.uid).val() === true || root.child('refCodes/' + newData.val()).exists())" },
-        "referrer":    { ".validate": "newData.isString() && newData.val().length <= 40 && (root.child('admins/' + auth.uid).val() === true || (newData.val() !== auth.uid && root.child('refCodes/' + newData.parent().child('referral').val() + '/uid').val() === newData.val()))" },
-        "aiBonus":     { ".validate": "newData.isNumber() && (root.child('admins/' + auth.uid).val() === true || newData.val() === data.val())" },
-        "refCredited": { ".validate": "newData.isBoolean() && (root.child('admins/' + auth.uid).val() === true || newData.val() === data.val())" },
-        "quota":       { ".validate": "newData.isNumber() && newData.val() >= 0 && (root.child('admins/' + auth.uid).val() === true || newData.val() === data.val() || (!data.exists() && newData.val() === 5 && newData.parent().child('plan').val() === 'trial' && newData.parent().child('status').val() === 'active'))" },
-        "used":        {
+        "status": {
+          ".validate": "newData.isString() && (newData.val() === 'pending' || root.child('admins/' + auth.uid).val() === true || (newData.val() === 'active' && root.child('freePass/' + auth.token.email.toLowerCase().replace('.', ',')).exists()) || (newData.val() === 'active' && newData.parent().child('plan').val() === 'trial' && newData.parent().child('quota').val() === 5 && newData.parent().child('wa').isString() && newData.parent().child('wa').val().length >= 8 && (!root.child('hosts/' + $uid).exists() || (root.child('hosts/' + $uid + '/status').val() === 'pending' && !root.child('hosts/' + $uid + '/fromTrial').exists()))))"
+        },
+        "role": {
+          ".validate": "newData.isString() && newData.val().length <= 20 && (root.child('admins/' + auth.uid).val() === true || root.child('freePass/' + auth.token.email.toLowerCase().replace('.', ',')).child('role').val() === newData.val())"
+        },
+        "free": {
+          ".validate": "newData.isBoolean() && (root.child('admins/' + auth.uid).val() === true || root.child('freePass/' + auth.token.email.toLowerCase().replace('.', ',')).exists())"
+        },
+        "email": {
+          ".validate": "newData.isString() && (newData.val() === auth.token.email || root.child('admins/' + auth.uid).val() === true)"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+        },
+        "org": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "wa": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "payer": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "paidOn": {
+          ".validate": "newData.isString() && newData.val().length <= 10"
+        },
+        "ref": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "plan": {
+          ".validate": "newData.isString() && (newData.val() === 'family' || newData.val() === 'trainer' || newData.val() === 'trial')"
+        },
+        "price": {
+          ".validate": "newData.isNumber() && (root.child('admins/' + auth.uid).val() === true || (newData.parent().child('plan').val() === 'family' && (newData.val() === 150000 || (newData.val() === 95000 && newData.parent().child('referrer').isString() && newData.parent().child('referrer').val() !== auth.uid && root.child('refCodes/' + newData.parent().child('referral').val() + '/uid').val() === newData.parent().child('referrer').val() && !root.child('refCodes/' + newData.parent().child('referral').val() + '/trial').exists() && newData.parent().child('refTrial').val() !== true))) || (newData.parent().child('plan').val() === 'trainer' && (newData.val() === 300000 || (newData.val() === 245000 && newData.parent().child('referrer').isString() && newData.parent().child('referrer').val() !== auth.uid && root.child('refCodes/' + newData.parent().child('referral').val() + '/uid').val() === newData.parent().child('referrer').val() && !root.child('refCodes/' + newData.parent().child('referral').val() + '/trial').exists() && newData.parent().child('refTrial').val() !== true))) || (!newData.parent().child('plan').exists() && (newData.val() === 250000 || (newData.val() === 195000 && newData.parent().child('referrer').isString() && newData.parent().child('referrer').val() !== auth.uid && root.child('refCodes/' + newData.parent().child('referral').val() + '/uid').val() === newData.parent().child('referrer').val() && !root.child('refCodes/' + newData.parent().child('referral').val() + '/trial').exists() && newData.parent().child('refTrial').val() !== true))))"
+        },
+        "referral": {
+          ".validate": "newData.isString() && newData.val().length <= 12 && (root.child('admins/' + auth.uid).val() === true || root.child('refCodes/' + newData.val()).exists())"
+        },
+        "referrer": {
+          ".validate": "newData.isString() && newData.val().length <= 40 && (root.child('admins/' + auth.uid).val() === true || (newData.val() !== auth.uid && root.child('refCodes/' + newData.parent().child('referral').val() + '/uid').val() === newData.val() && (!root.child('refCodes/' + newData.parent().child('referral').val() + '/trial').exists() || newData.parent().child('refTrial').val() === true) && (data.parent().child('refTrial').val() !== true || data.parent().child('referrer').val() !== newData.val() || newData.parent().child('refTrial').val() === true)))"
+        },
+        "aiBonus": {
+          ".validate": "newData.isNumber() && (root.child('admins/' + auth.uid).val() === true || newData.val() === data.val())"
+        },
+        "refCredited": {
+          ".validate": "newData.isBoolean() && (root.child('admins/' + auth.uid).val() === true || newData.val() === data.val())"
+        },
+        "quota": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && (root.child('admins/' + auth.uid).val() === true || newData.val() === data.val() || (!data.exists() && newData.val() === 5 && newData.parent().child('plan').val() === 'trial' && newData.parent().child('status').val() === 'active'))"
+        },
+        "used": {
           ".write": "auth != null && auth.uid === $uid && newData.exists() && root.child('hosts/' + $uid + '/status').val() === 'active'",
           ".validate": "newData.isNumber() && newData.val() >= 0 && (root.child('admins/' + auth.uid).val() === true || !data.exists() || newData.val() >= data.val())"
         },
-        "refBonus":    { ".validate": "newData.isNumber() && (root.child('admins/' + auth.uid).val() === true || newData.val() === data.val())" },
-        "toppedUp":    { ".validate": "newData.isNumber() && (root.child('admins/' + auth.uid).val() === true || newData.val() === data.val())" },
-        "requestedAt": { ".validate": "newData.isNumber()" },
-        "team":        { ".validate": "newData.isString() && newData.val().length <= 12 && (root.child('admins/' + auth.uid).val() === true || newData.val() === data.val() || root.child('teamCodes/' + newData.val()).exists())" },
-        "dev":         { ".validate": "newData.isString() && newData.val().length <= 40" },
-        "fromTrial":   { ".validate": "newData.isBoolean() && newData.val() === true" },
-        "activatedAt": { ".validate": "root.child('admins/' + auth.uid).val() === true" },
-        "activatedBy": { ".validate": "root.child('admins/' + auth.uid).val() === true" },
-        "disabledAt":  { ".validate": "root.child('admins/' + auth.uid).val() === true" },
-        "$other":      { ".validate": false }
+        "refBonus": {
+          ".validate": "newData.isNumber() && (root.child('admins/' + auth.uid).val() === true || newData.val() === data.val())"
+        },
+        "toppedUp": {
+          ".validate": "newData.isNumber() && (root.child('admins/' + auth.uid).val() === true || newData.val() === data.val())"
+        },
+        "requestedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "team": {
+          ".validate": "newData.isString() && newData.val().length <= 12 && (root.child('admins/' + auth.uid).val() === true || newData.val() === data.val() || root.child('teamCodes/' + newData.val()).exists())"
+        },
+        "dev": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "fromTrial": {
+          ".validate": "newData.isBoolean() && newData.val() === true"
+        },
+        "activatedAt": {
+          ".validate": "root.child('admins/' + auth.uid).val() === true"
+        },
+        "activatedBy": {
+          ".validate": "root.child('admins/' + auth.uid).val() === true"
+        },
+        "disabledAt": {
+          ".validate": "root.child('admins/' + auth.uid).val() === true"
+        },
+        "refAt": {
+          ".validate": "newData.isNumber() && (root.child('admins/' + auth.uid).val() === true || newData.val() === data.val() || newData.val() === now)"
+        },
+        "refTrial": {
+          ".validate": "newData.isBoolean() && newData.val() === true"
+        },
+        "invite": {
+          ".write": "auth != null && auth.uid === $uid && root.child('hosts/' + $uid + '/status').val() === 'active' && root.child('refCodes/' + newData.val() + '/uid').val() === $uid",
+          ".validate": "newData.isString() && newData.val().length <= 12 && (root.child('admins/' + auth.uid).val() === true || root.child('refCodes/' + newData.val() + '/uid').val() === $uid)"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "refCodes": {
       "$code": {
         ".read": "auth != null",
-        ".write": "auth != null && newData.child('uid').val() === auth.uid && (!data.exists() || data.child('uid').val() === auth.uid) && ((root.child('hosts/' + auth.uid + '/status').val() === 'active' && root.child('hosts/' + auth.uid + '/plan').val() !== 'trial') || root.child('admins/' + auth.uid).val() === true)",
+        ".write": "auth != null && (root.child('admins/' + auth.uid).val() === true || (newData.child('uid').val() === auth.uid && (!data.exists() || data.child('uid').val() === auth.uid) && root.child('hosts/' + auth.uid + '/status').val() === 'active' && (root.child('hosts/' + auth.uid + '/plan').val() !== 'trial' || newData.child('trial').val() === true)))",
         ".validate": "$code.length <= 12 && newData.hasChildren(['uid', 'name'])",
-        "uid":  { ".validate": "newData.isString()" },
-        "name": { ".validate": "newData.isString() && newData.val().length <= 60" },
-        "uses": {
-          "$uid": { ".write": "auth != null && auth.uid === $uid && root.child('hosts/' + auth.uid + '/referral').val() === $code", ".validate": "newData.isBoolean()" }
+        "uid": {
+          ".validate": "newData.isString()"
         },
-        "$other": { ".validate": false }
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "uses": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('hosts/' + auth.uid + '/referral').val() === $code",
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "trial": {
+          ".validate": "newData.isBoolean() && newData.val() === true"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "teamCodes": {
@@ -69,37 +148,74 @@
       "$code": {
         ".read": "auth != null",
         ".validate": "$code.length <= 12 && newData.hasChildren(['name'])",
-        "name":    { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
-        "addedAt": { ".validate": "newData.isNumber()" },
-        "$other":  { ".validate": false }
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+        },
+        "addedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "rooms": {
       "$room": {
         ".write": "auth != null && (data.child('meta/hostUid').val() === auth.uid || (!data.exists() && newData.child('meta/hostUid').val() === auth.uid && (root.child('hosts/' + auth.uid + '/status').val() === 'active' || root.child('admins/' + auth.uid).val() === true)))",
-        "meta":      { ".read": "auth != null" },
-        "config":    { ".read": "auth != null" },
-        "game":      { ".read": "auth != null" },
-        "standings": { ".read": "auth != null" },
-        "scores":    { ".read": "auth != null" },
+        "meta": {
+          ".read": "auth != null"
+        },
+        "config": {
+          ".read": "auth != null"
+        },
+        "game": {
+          ".read": "auth != null"
+        },
+        "standings": {
+          ".read": "auth != null"
+        },
+        "scores": {
+          ".read": "auth != null"
+        },
         "presence": {
           ".read": "auth != null",
-          "$uid": { ".write": "auth != null && auth.uid === $uid", ".validate": "newData.isBoolean()" }
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isBoolean()"
+          }
         },
         "roster": {
           ".read": "auth != null",
           "$uid": {
             ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + $room + '/meta/hostUid').exists()",
             ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length <= 40",
-            "name":      { ".validate": "newData.val().length > 0" },
-            "email":     { ".validate": "newData.isString() && newData.val().length <= 80" },
-            "birthDate": { ".validate": "newData.isString() && newData.val().length <= 10" },
-            "birthCity": { ".validate": "newData.isString() && newData.val().length <= 60" },
-            "joinedAt":  { ".validate": "newData.isNumber()" },
-            "team":      { ".validate": "newData.isString() && newData.val().length <= 120" },
-            "topic":     { ".validate": "newData.isString() && newData.val().length <= 12" },
-            "aiOk":      { ".validate": "newData.isBoolean()" },
-            "$other":    { ".validate": false }
+            "name": {
+              ".validate": "newData.val().length > 0"
+            },
+            "email": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "birthDate": {
+              ".validate": "newData.isString() && newData.val().length <= 10"
+            },
+            "birthCity": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "joinedAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "team": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "topic": {
+              ".validate": "newData.isString() && newData.val().length <= 12"
+            },
+            "aiOk": {
+              ".validate": "newData.isBoolean()"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         },
         "bets": {
@@ -113,10 +229,14 @@
         },
         "narrative": {
           ".read": "auth != null && root.child('rooms/' + $room + '/meta/hostUid').val() === auth.uid",
-          "$uid": { ".read": "auth != null && (auth.uid === $uid || root.child('rooms/' + $room + '/meta/hostUid').val() === auth.uid)" }
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || root.child('rooms/' + $room + '/meta/hostUid').val() === auth.uid)"
+          }
         },
         "ledger": {
-          "$uid": { ".read": "auth != null && (auth.uid === $uid || root.child('rooms/' + $room + '/meta/hostUid').val() === auth.uid)" }
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || root.child('rooms/' + $room + '/meta/hostUid').val() === auth.uid)"
+          }
         }
       }
     }

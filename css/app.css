@@ -1438,3 +1438,6 @@ body.p-rolling #p-boardlist { visibility: hidden; }
 .opt.locked { opacity: .55; cursor: pointer; border-style: dashed; }
 .trial-lock-line { display: inline-flex; vertical-align: middle; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: 6px; padding: 3px 4px 3px 10px; font-family: var(--font-body, sans-serif); letter-spacing: 0; border-radius: 10px; background: rgba(16,80,52,.35); border: 1px solid rgba(79,208,138,.4); color: #d8f7e4; font-size: 12.5px; font-weight: 700; }
 .trial-lock-line .btn { padding: 3px 10px; font-size: 12px; white-space: nowrap; }
+
+/* v36 — one invite link per host */
+.invite-by { margin: 4px 0 10px; padding: 9px 12px; border-radius: 12px; background: rgba(255, 196, 0, .14); border: 1px solid rgba(255, 196, 0, .45); font-weight: 800; font-size: 14px; }

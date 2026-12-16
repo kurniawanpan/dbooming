@@ -766,6 +766,7 @@ function accountPills() {
   if (isTrialHost()) return `<span class="pill acct" title="${esc(u.email)}">👤 ${esc(u.email)}</span>` +
     `<button class="icon-btn credit-btn trial-pill" onclick="openTrialInfo()" title="${esc(LX('Trial gratis: sisa pulsa pemain', 'Free trial: player credit left'))}">🎁 Trial • <b id="hdr-credit">${leftOf(NET.hostRec)}</b>/${quotaOf(NET.hostRec)}</button>` +
     `<button class="icon-btn upgrade-btn" onclick="openUpgrade()">👑 Upgrade</button>` +
+    (NET.mode === 'firebase' ? `<button class="icon-btn ref-btn" onclick="openReferral()" title="${esc(LX('Ajak host lain', 'Invite a host'))}">🤝 ${LX('Ajak', 'Invite')}</button>` : '') +
     (['LOBBY', 'ENDED'].includes(H.phase) ? `<button class="icon-btn" onclick="gateSignOut()" title="${esc(LX('Keluar', 'Sign out'))}">⎋</button>` : '');
   return `<span class="pill acct" title="${esc(u.email)}">👤 ${esc(u.email)}</span>` +
     (NET.mode === 'firebase' && !isMainHost() && NET.hostRec ? `<button class="icon-btn credit-btn" onclick="openTopup()" title="${esc(LX('Sisa pulsa pemain — ketuk untuk isi ulang', 'Player credit left — tap to top up'))}">🎫 <b id="hdr-credit">${leftOf(NET.hostRec)}</b> ${LX('pulsa', 'credits')}</button>` : '') +
