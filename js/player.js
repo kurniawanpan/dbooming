@@ -268,12 +268,18 @@ function renderPlayer() {
     if (focusId && document.getElementById(focusId)) document.getElementById(focusId).focus();
     return;
   }
+  // keep each fold open or closed as the player left it, so a re-render (new data, a topic pick, a language switch) does not shut it
+  const folds = {};
+  root.querySelectorAll('details').forEach((d, i) => { folds[foldKey(d, i)] = d.open; });
   root.innerHTML = headerHtml() + `<div class="p-body">${bodyHtml()}</div>` + bottomHtml();
+  root.querySelectorAll('details').forEach((d, i) => { const k = foldKey(d, i); if (k in folds) d.open = folds[k]; });
   const bar = root.querySelector('.p-bottom');
   root.style.paddingBottom = (bar ? bar.offsetHeight + 16 : 24) + 'px';
   drawPlayerBoard();
   tickPlayerTimer();
 }
+
+function foldKey(d, i) { return d.dataset.k ? 'k:' + d.dataset.k : d.className + ':' + i; }
 
 function langSeg(fn) {
   return `<div class="seg"><button class="${LANG === 'id' ? 'on' : ''}" onclick="${fn}('id')">ID</button><button class="${LANG === 'en' ? 'on' : ''}" onclick="${fn}('en')">EN</button></div>`;
@@ -333,6 +339,7 @@ function headerHtml() {
       <div style="min-width:0"><div class="p-name">${esc(P.profile.name)}</div><div class="p-meta">${g && g.demo ? `<span class="demo-pill sm">🧪 ${esc(LX('MODE COBA', 'TRY MODE'))}</span> ` : ''}${esc(sub)}</div></div>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
+      <div class="seg seg-sm" title="${esc(LX('Bahasa', 'Language'))}"><button class="${LANG === 'id' ? 'on' : ''}" onclick="pLang('id')">ID</button><button class="${LANG === 'en' ? 'on' : ''}" onclick="pLang('en')">EN</button></div>
       <button class="icon-btn" title="${esc(t('music'))}" onclick="Music.toggle(); this.style.opacity = Music.enabled ? 1 : .4" style="opacity:${Music.enabled ? 1 : 0.4}">🎵</button>
       ${fsButton()}
       <div class="p-cap"><div class="p-meta">${esc(bankOn() || mySavings() || myLoan() ? t('cash') : t('capital'))}</div><div class="num">${fmt(cap)}</div>
@@ -505,7 +512,7 @@ function endAnalysisHtml() {
     <p class="muted" style="font-weight:700;margin:4px 0 10px">${esc(LX('Pertanyaan refleksimu mau dihubungkan dengan bagian hidup yang mana? Pilih yang paling terasa dekat — tidak ada jawaban benar atau salah.', 'Which part of life should your reflection questions connect to? Pick what feels closest — there is no right or wrong answer.'))}</p>
     <div class="topic-pick big">${TOPICS.map(k => `<button class="opt" onclick="pTopic('${k}')">${topicIcon(k)} ${esc(topicLabel(k, aud))}</button>`).join('')}</div></div>`;
   html = ai + html;
-  html += `<div class="card card-pad acc-card"><div class="card-title" style="font-size:18px">${esc(t('myAnalysis'))}</div><div class="muted acc-hint">${esc(LX('Ketuk tiap bagian untuk membuka atau menutup.', 'Tap a section to open or close it.'))}</div>${insightReport(rows, { audience: aud, hideStyle: true, topic: topic || 'free', topicPicker: true, accordion: true, historyHtml: `<details class="acc-sub"><summary>📋 ${esc(t('history'))} <span class="muted">${rows.length}</span></summary>${historyTableHtml(rows)}</details>` })}</div>`;
+  html += `<div class="card card-pad acc-card"><div class="acc-head"><div class="card-title" style="font-size:18px">${esc(t('myAnalysis'))}</div>${langSeg('pLang')}</div><div class="muted acc-hint">${esc(LX('Ketuk tiap bagian untuk membuka atau menutup.', 'Tap a section to open or close it.'))}</div>${insightReport(rows, { audience: aud, hideStyle: true, topic: topic || 'free', topicPicker: true, accordion: true, historyHtml: `<details class="acc-sub"><summary>📋 ${esc(t('history'))} <span class="muted">${rows.length}</span></summary>${historyTableHtml(rows)}</details>` })}</div>`;
   if (P.config && astroMode(P.config.mode) && P.profile && P.profile.birthDate) {
     const astro = astroProfile(P.profile);
     if (astro) html += `<details class="card list-card fold acc"><summary>${esc(t('myAstro'))}</summary><div style="padding-top:8px">${astroHtml(astro, rows, a, aud)}</div></details>`;

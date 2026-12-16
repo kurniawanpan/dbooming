@@ -422,7 +422,9 @@ function astroHtml(a, rows = [], ga = null, audience = 'adult') {
   if (b && d) {
     const dm = b.dayMaster, T = DM_TEXT[dm.zh];
     const cols = [['Tahun', 'Year', b.year], ['Bulan', 'Month', b.month], ['Hari', 'Day', b.day]].concat(b.hour ? [['Jam', 'Hour', b.hour]] : []);
-    html += `<div class="ast-title">🀄 BaZi — ${en ? 'Four Pillars' : 'Empat Pilar'}</div>${baziExplainHtml(dm, V)}
+    html += `<div class="ast-block bazi"><div class="ast-bh"><span class="ast-tag">BaZi</span>🀄 ${en ? 'Part 1 — BaZi (Chinese calendar)' : 'Bagian 1 — BaZi (kalender Tionghoa)'}</div>
+      <div class="ast-src">${esc(V(en ? 'Everything in this part comes from BaZi: your birth date (and time) read with the Chinese calendar.' : 'Semua di bagian ini berasal dari BaZi: tanggal (dan jam) lahir{mu} dibaca dengan kalender Tionghoa.'))}</div>
+      <div class="ast-title">${en ? 'Four Pillars' : 'Empat Pilar'}</div>${baziExplainHtml(dm, V)}
       <div class="pillars">${cols.map(([id, e, p]) => `<div class="pil ${p === b.day ? 'dm' : ''}"><div class="pl">${en ? e : id}</div><div class="zh">${p.stem.zh}<br>${p.branch.zh}</div>
         <div class="py">${p.stem.py} ${p.branch.py}</div><div class="pe">${esc(elName(p.stem.el))} / ${esc(elName(p.branch.el))}</div>
         <div class="hid" title="${en ? 'hidden stems' : 'unsur tersembunyi'}">${HIDDEN[p.branch.zh].join(' ')}</div></div>`).join('')}</div>
@@ -439,28 +441,30 @@ function astroHtml(a, rows = [], ga = null, audience = 'adult') {
         <div class="roles">${Object.entries(d.roles).sort((x, y) => y[1] - x[1]).map(([k, v]) => `<div class="role ${k === d.topRole ? 'top' : ''}"><span>${ROLE[k].icon} ${esc(L2(ROLE[k].n))}</span><i style="width:${Math.min(100, v / (Object.values(d.roles).reduce((x, y) => x + y, 0) || 1) * 100 * 1.8)}%"></i></div>`).join('')}</div>
         <div>${fill(LX('Peran paling menonjol: <b>{r}</b> — {d}. Unsur terkuat: {g} ({s}).', 'Most visible role: <b>{r}</b> — {d}. Strongest piece: {g} ({s}).'), { r: esc(L2(ROLE[d.topRole].n)), d: esc(L2(ROLE[d.topRole].d)), g: d.topGod || '', s: esc(d.topGod ? L2(TG_SIMPLE[d.topGod]) : '') })}</div>
         <div class="muted" style="font-size:12px;margin-top:4px">${fill(LX('Menurut BaZi, keseimbangan datang dari elemen {h}.', 'In BaZi, balance comes from {h}.'), { h: d.helpful.map(e => elName(e)).join(LX(' dan ', ' and ')) })}</div></div>
-      <p class="muted" style="font-size:12px">${en ? 'Year animal' : 'Shio'}: ${esc(L2(b.zodiac.an))}</p>`;
+      <p class="muted" style="font-size:12px">${en ? 'Year animal' : 'Shio'}: ${esc(L2(b.zodiac.an))}</p>${astroMoreHtml(a, rows, ga, V, 'bazi')}</div>`;
   }
   if (w) {
     const keys = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn'].concat(w.asc ? ['asc'] : []);
     const bal = { fire: 0, earth: 0, air: 0, water: 0 };
     keys.forEach(k => { if (w[k]) bal[w[k].el] += (k === 'sun' || k === 'moon' || k === 'asc') ? 2 : 1; });
     const topW = Object.entries(bal).sort((x, y) => y[1] - x[1])[0][0];
-    html += `<div class="ast-title">✨ ${en ? 'Western astrology' : 'Astrologi Barat'}</div><div class="planets">${keys.filter(k => w[k]).map(k => {
+    html += `<div class="ast-block west"><div class="ast-bh"><span class="ast-tag">Astro</span>✨ ${en ? 'Part 2 — Western astrology (planet positions)' : 'Bagian 2 — Astrologi Barat (posisi planet)'}</div>
+    <div class="ast-src">${esc(V(en ? 'Everything in this part comes from Western astrology: where the Sun, Moon and planets were when you were born. It uses 4 elements (fire, earth, air, water), not the 5 of BaZi.' : 'Semua di bagian ini berasal dari astrologi Barat: posisi Matahari, Bulan, dan planet saat {k} lahir. Elemennya ada 4 (api, tanah, udara, air), berbeda dari 5 elemen BaZi.'))}</div>
+    <div class="ast-title">${en ? 'Your planets' : esc(V('Planet-planet{mu}'))}</div><div class="planets">${keys.filter(k => w[k]).map(k => {
       const s = w[k];
       return `<div class="pln"><b>${esc(L2(PLANET_ROLE[k]))}:</b> ${esc(signName(s.name))} ${s.deg}° ${k === 'moon' && s.uncertain ? (en ? '(± birth time)' : '(± jam lahir)') : ''}<br><span class="muted">${esc(L2(PLANET_EL[k][s.el]))}</span></div>`;
     }).join('')}</div>
     <div class="ast-card"><div class="ast-k">${en ? 'Element balance' : 'Keseimbangan elemen'}</div>
       <div class="elbars">${Object.entries(bal).map(([e, n]) => `<div class="elb"><span>${esc(L2(W_EL[e]))}</span><i style="width:${n * 9}%" class="el-${{ fire: 'fire', earth: 'earth', air: 'metal', water: 'water' }[e]}"></i><b>${n}</b></div>`).join('')}</div>
-      <div>${fill(LX('Paling banyak: <b>{e}</b> — {m}.', 'Most present: <b>{e}</b> — {m}.'), { e: esc(L2(W_EL[topW])), m: esc(L2({ fire: ['semangat dan keberanian', 'energy and courage'], earth: ['kestabilan dan hal yang nyata', 'stability and tangible things'], air: ['ide, percakapan, dan strategi', 'ideas, conversation and strategy'], water: ['perasaan dan intuisi', 'feelings and intuition'] }[topW])) })}</div></div>`;
+      <div>${fill(LX('Paling banyak: <b>{e}</b> — {m}.', 'Most present: <b>{e}</b> — {m}.'), { e: esc(L2(W_EL[topW])), m: esc(L2({ fire: ['semangat dan keberanian', 'energy and courage'], earth: ['kestabilan dan hal yang nyata', 'stability and tangible things'], air: ['ide, percakapan, dan strategi', 'ideas, conversation and strategy'], water: ['perasaan dan intuisi', 'feelings and intuition'] }[topW])) })}</div></div>${astroMoreHtml(a, rows, ga, V, 'astro')}</div>`;
   }
-  html += astroMoreHtml(a, rows, ga, V);
   // The mirror
   const M = rows.length ? mirrorRows(a, rows, ga) : [];
   if (M.length) {
     const same = M.filter(x => x.verdict === 'same').length, nOk = M.filter(x => x.verdict !== 'none').length;
     const chip = v => v === 'none' ? `<span class="mv part">${en ? 'not enough data' : 'data belum cukup'}</span>` : v === 'same' ? `<span class="mv same">${en ? 'matches' : 'selaras'}</span>` : v === 'part' ? `<span class="mv part">${en ? 'partly' : 'sebagian'}</span>` : `<span class="mv diff">${en ? 'different' : 'berbeda'}</span>`;
-    html += `<div class="ast-title">🪞 ${en ? 'Mirror: your chart vs how you played' : V('Cermin: peta lahir vs cara{mu} bermain')}</div>
+    html += `<div class="ast-block mirror-b"><div class="ast-bh"><span class="ast-tag">BaZi + Astro</span>🪞 ${en ? 'Part 3 — Mirror: your chart vs how you played' : V('Bagian 3 — Cermin: peta lahir vs cara{mu} bermain')}</div>
+      <div class="ast-src">${esc(V(en ? 'This part combines BaZi and astrology, then compares them with your choices in the game.' : 'Bagian ini menggabungkan BaZi dan astrologi, lalu membandingkannya dengan pilihan{mu} di game.'))}</div>
       <div class="mirror">${M.map(x => `<div class="mrow"><div class="mh">${x.icon} <b>${esc(x.title)}</b> ${chip(x.verdict)}</div>
         <div class="mbar"><span class="lbl">${en ? 'chart' : 'peta'}</span><div class="track"><i style="left:${(x.c + 1) * 50}%" class="c"></i></div></div>
         ${x.g == null ? '' : `<div class="mbar"><span class="lbl">game</span><div class="track"><i style="left:${(x.g + 1) * 50}%" class="g"></i></div></div>`}
@@ -468,7 +472,7 @@ function astroHtml(a, rows = [], ga = null, audience = 'adult') {
         <div class="mq">💬 ${esc(V(x.q))}</div></div>`).join('')}</div>
       <div class="sync ${same * 2 > nOk ? 'same' : 'diff'}"><b>${en ? 'Summary' : 'Ringkasan'}:</b> ${fill(LX('{n} dari {t} sisi selaras dengan peta lahir. ', '{n} of {t} sides match the chart. '), { n: same, t: nOk })}${esc(V(same * 2 > nOk
         ? LX('Mungkin {k} bermain sesuai "bawaan"{mu}. Pertanyaannya: apakah itu pilihan sadar, atau kebiasaan?', 'Perhaps you played true to your "nature". The question: was that a conscious choice, or habit?')
-        : LX('Mungkin hari ini {k} bermain berbeda dari "bawaan"{mu} — karena situasi, teman, atau keputusan sadar. Mana yang paling benar?', 'Perhaps today you played differently from your "nature" — because of the situation, friends, or a conscious choice. Which is most true?')))}</div>`;
+        : LX('Mungkin hari ini {k} bermain berbeda dari "bawaan"{mu} — karena situasi, teman, atau keputusan sadar. Mana yang paling benar?', 'Perhaps today you played differently from your "nature" — because of the situation, friends, or a conscious choice. Which is most true?')))}</div></div>`;
   }
   html += `<details class="how-box"><summary>ℹ️ ${en ? 'How this analysis works' : 'Cara kerja analisa ini'}</summary><ul>${(en ? [
       'Birth chart: planet positions are calculated astronomically (Astronomy Engine); the BaZi pillars follow the traditional calendar rules (Li Chun, 24 solar terms, hidden stems, Ten Gods).',
@@ -554,12 +558,12 @@ function baziYearNow() {
   return (now.getMonth() === 0 || (now.getMonth() === 1 && now.getDate() < 4)) ? y - 1 : y;
 }
 
-function astroMoreHtml(a, rows, ga, V) {
+function astroMoreHtml(a, rows, ga, V, part) {
   const b = a.bazi, d = a.deep, w = a.west, en = LANG === 'en';
   const T = (id, e) => V(en ? e : id);
   const sec = (icon, title, sub, body) => `<details class="acc-sub ast-more"><summary>${icon} ${esc(title)}<span class="acc-k">${esc(sub)}</span></summary><div class="acc-b">${body}</div></details>`;
   let out = '';
-  if (b && d) {
+  if (b && d && part !== 'astro') {
     const dm = b.dayMaster;
     // 1. The years ahead
     const y0 = baziYearNow();
@@ -644,7 +648,7 @@ function astroMoreHtml(a, rows, ga, V) {
       `<ul>${pts.filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${game}`);
   }
   // 4. Money style in Western astrology (works without birth time)
-  if (w && w.venus && w.jupiter && w.saturn) {
+  if (part !== 'bazi' && w && w.venus && w.jupiter && w.saturn) {
     const li = [
       fill(T('<b>Venus di {s}</b>: {x}.', '<b>Venus in {s}</b>: {x}.'), { s: esc(signName(w.venus.name)), x: esc(L2(VENUS_MONEY[w.venus.el])) }),
       fill(T('<b>Jupiter di {s}</b>: uang{mu} paling mudah bertumbuh {x}.', '<b>Jupiter in {s}</b>: your money grows best {x}.'), { s: esc(signName(w.jupiter.name)), x: esc(L2(JUP_MONEY[w.jupiter.el])) }),
@@ -662,5 +666,5 @@ function astroMoreHtml(a, rows, ga, V) {
        <ul>${li.map(x => `<li>${x}</li>`).join('')}</ul>${h2}`);
   }
   if (!out) return '';
-  return `<div class="ast-title">🔭 ${en ? 'A deeper look' : 'Lebih dalam'}</div><div class="muted" style="font-size:12px;margin-bottom:6px">${esc(T('Ketuk tiap bagian untuk membuka.', 'Tap each part to open it.'))}</div>${out}`;
+  return `<div class="ast-title">🔭 ${part === 'bazi' ? (en ? 'A deeper look (BaZi)' : 'Lebih dalam (BaZi)') : (en ? 'A deeper look (astrology)' : 'Lebih dalam (astrologi)')}</div><div class="muted" style="font-size:12px;margin-bottom:6px">${esc(T('Ketuk tiap bagian untuk membuka.', 'Tap each part to open it.'))}</div>${out}`;
 }

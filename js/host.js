@@ -1003,9 +1003,9 @@ function gameSkeleton() {
       <div class="side">
         <div class="card action-card" id="g-action"></div>
         <div class="card action-card" id="g-reach"></div>
+        <div class="casino side-trend" id="g-trend"></div>
       </div>
     </div>
-    <div class="casino" id="g-trend"></div>
   </div>`;
 }
 
@@ -1061,10 +1061,10 @@ function updateActionPanel() {
       <p class="card-sub">${esc(LX('Bacakan kartu fokus di papan, lalu mulai.', 'Read the focus card on the board aloud, then start.'))}</p>
       <button id="g-primary" class="btn btn-primary btn-block btn-xl pulse" style="margin-top:12px" onclick="beginTrialBetting()">▶ ${esc(LX('Mulai latihan', 'Start practice'))} ${H.trialNo}</button>`;
   } else if (H.phase === 'BETTING') {
-    html = `<div class="phase-title">${esc(t('phBetting'))}</div>
-      <p class="card-sub">${esc(t('lockedCount', { n: lockedN, t: ps.length }))}</p>
+    html = `<div class="act-row"><div class="act-info"><div class="phase-title">${esc(t('phBetting'))}</div>
+      <p class="card-sub">${esc(t('lockedCount', { n: lockedN, t: ps.length }))}</p></div>
       <div class="time-btns"><button class="btn btn-ghost" id="g-pause" onclick="togglePause()">${H.paused ? '▶ ' + esc(LX('Lanjut', 'Resume')) : '⏸ ' + esc(LX('Jeda', 'Pause'))}</button><button class="btn btn-ghost" id="g-plus" onclick="addTime(15)">＋15 ${esc(LX('detik', 'sec'))}</button></div>
-      <button id="g-primary" class="btn btn-primary btn-block btn-xl" style="margin-top:12px" onclick="${digitalDice() ? 'rollDigital()' : 'closeBets()'}">${esc(digitalDice() ? t('closeAndRoll') : t('closeBets'))}</button>`;
+      <button id="g-primary" class="btn btn-primary act-main" onclick="${digitalDice() ? 'rollDigital()' : 'closeBets()'}">${esc(digitalDice() ? t('closeAndRoll') : t('closeBets'))}</button></div>`;
   } else if (H.phase === 'CLOSED') {
     html = digitalDice()
       ? `<div class="phase-title">${esc(t('phClosed'))}</div><button id="g-primary" class="btn btn-primary btn-block btn-xl" style="margin-top:10px" onclick="rollDigital()">🎲 ${en ? 'Roll dice' : 'Lempar dadu'}</button>`

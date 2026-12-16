@@ -244,7 +244,7 @@ function insightReport(rowsIn, opts = {}) {
   const acc = Boolean(opts.accordion);
   // accordion (phones): each part opens on tap, with a one-line teaser so the player knows what is inside
   const sec = (icon, title, teaser, body, extra = '') => acc
-    ? `<details class="acc-sec"><summary><span class="acc-t">${icon} ${esc(title)}</span>${teaser ? `<span class="acc-k">${teaser}</span>` : ''}</summary><div class="acc-b">${body}</div></details>`
+    ? `<details class="acc-sec" data-k="${esc(String(icon))}"><summary><span class="acc-t">${icon} ${esc(title)}</span>${teaser ? `<span class="acc-k">${teaser}</span>` : ''}</summary><div class="acc-b">${body}</div></details>`
     : `<div class="rp-sec ${extra}"><div class="rp-h">${icon} ${esc(title)}</div>${body}</div>`;
   const wellBad = (a.strengths.length || a.blind.length) ? `<div class="rp-sec two" style="${acc ? 'margin-top:10px' : ''}">
       ${a.strengths.length ? `<div><div class="rp-h small pos">✅ ${LX('Yang berjalan baik', 'What went well')}</div><ul>${a.strengths.map(x => `<li>${esc(obsText(x))}</li>`).join('')}</ul></div>` : ''}
