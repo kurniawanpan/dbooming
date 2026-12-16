@@ -82,19 +82,27 @@ function screenRegister(u, rec) {
     const planCard = k => { const P = HOST_PLANS[k]; return `<button type="button" class="plan-card ${plan === k ? 'on' : ''}" data-plan="${k}">
             <span class="plan-name">${esc(planName(k))}</span>
             <span class="plan-price">${rupiah(P.price)}</span>
-            <span class="plan-cap">🎫 ${LX(P.cap + ' pulsa pemain, tanpa batas waktu', P.cap + ' player credits, never expire')}</span>
-            <span class="plan-feat">✓ ${LX('Main berkali-kali, kapan saja', 'Play as many games as you like, any time')}</span>
-            <span class="plan-feat">✓ ${LX('Laporan analisa & email untuk setiap pemain', 'Analysis report & email for every player')}</span>
+            <span class="plan-who">${esc(P.who[LANG === 'en' ? 1 : 0])}</span>
+            <span class="plan-cap">🎫 ${LX(P.cap + ' pulsa pemain', P.cap + ' player credits')}</span>
+            <span class="plan-feat">✓ ${LX('Tanpa batas waktu, pulsa tidak hangus', 'No time limit, credits never expire')}</span>
+            <span class="plan-feat">✓ ${LX('Main berapa kali pun, kapan saja', 'Run as many games as you like, any time')}</span>
+            <span class="plan-feat">✓ ${LX('Laporan analisa tiap pemain ke email, plus profil BaZi & astrologi bila pemain isi tanggal lahir', 'Analysis report for every player by email, plus a BaZi & astrology profile when the player gives a birth date')}</span>
             <span class="plan-feat">✓ ${LX('Cerita analisa AI sudah termasuk', 'AI analysis story included')}</span>
-            <span class="plan-who">${esc(P.who[LANG === 'en' ? 1 : 0])}</span></button>`; };
+            <span class="plan-feat">✓ ${LX('Rekap hasil & file CSV ke email Anda', 'Results summary & CSV file to your email')}</span>
+            <span class="plan-feat">✓ ${LX('Bisa isi ulang pulsa kapan saja', 'Top up credits any time')}</span>
+            <span class="plan-feat">✓ ${LX('Kode referal sendiri: +' + REF_BONUS + ' pulsa tiap host baru yang memakainya', 'Your own referral code: +' + REF_BONUS + ' credits for every new host who uses it')}</span></button>`; };
+    const payHtml = () => plan ? `${payBoxHtml(u.uid, price(), ref ? ref.code : '', plan)}
+          <ol class="gate-steps">
+            <li>${LX('Transfer', 'Transfer')} <b class="r-amt">${rupiah(price())}</b> ${LX('ke rekening di atas. Tulis berita transfer', 'to the account above with the note')} <b>${hostRef(u.uid)}</b>.</li>
+            <li>${LX('Isi formulir dan kirim.', 'Fill in the form and send it.')}</li>
+            <li>${LX('Kirim <b>bukti transfer</b> lewat tombol WhatsApp di halaman berikutnya.', 'Send the <b>transfer proof</b> with the WhatsApp button on the next page.')}</li>
+            <li>${LX('Setelah pembayaran dicek, akses HOST aktif. Halaman ini otomatis lanjut.', 'Once the payment is checked your HOST access goes live — this page continues by itself.')}</li>
+          </ol>` : `<div class="pay-wait">👆 ${LX('Pilih salah satu paket di atas. Total biaya dan rekening transfer muncul di sini.', 'Choose one of the packages above. The total and the bank account appear here.')}</div>`;
     const draw = () => gateShell(`
       <div class="gate-grid">
         <div class="gate-card left">
           <h2>${LX('Daftar sebagai HOST', 'Register as HOST')}</h2>
-          <p class="muted" style="font-weight:800">${LX('Langkah 2 dari 3: pilih paket, isi data, lalu transfer.', 'Step 2 of 3: choose a package, fill in your details, then transfer.')}</p>
-          <div class="field"><label>${LX('Pilih paket', 'Choose a package')} *</label>
-            <div class="plan-grid">${planCard('family')}${planCard('trainer')}</div>
-            <div class="muted" style="font-size:12px;margin-top:6px">${LX('1 pulsa = 1 pemain ikut 1 game, dipotong saat game dimulai. Pulsa tidak hangus dan bisa diisi ulang: +50 pemain ' + rupiah(TOPUPS[0].price) + ', +100 ' + rupiah(TOPUPS[1].price) + ', +250 ' + rupiah(TOPUPS[2].price) + '.', '1 credit = 1 player in 1 game, taken when the game starts. Credits never expire and can be topped up: +50 players ' + rupiah(TOPUPS[0].price) + ', +100 ' + rupiah(TOPUPS[1].price) + ', +250 ' + rupiah(TOPUPS[2].price) + '.')}</div></div>
+          <p class="muted" style="font-weight:800">${LX('Langkah 2 dari 3: isi data di sini, pilih paket di samping, lalu transfer.', 'Step 2 of 3: fill in your details here, choose a package alongside, then transfer.')}</p>
           <p class="muted">${LX('Isi data di bawah, transfer biaya akses, lalu kirim permintaan aktivasi. Akunmu aktif setelah pembayaran dicek.', 'Fill in your details, transfer the access fee, then send the activation request. Your account goes live once the payment is checked.')}</p>
           <div class="field"><label>${LX('Nama lengkap', 'Full name')} *</label><input id="r-name" maxlength="60" value="${esc(v.name || u.name || '')}"></div>
           <div class="field"><label>${LX('Sekolah / organisasi', 'School / organisation')} *</label><input id="r-org" maxlength="80" value="${esc(v.org || '')}"></div>
@@ -106,16 +114,14 @@ function screenRegister(u, rec) {
             <div class="ref-msg ${ref ? 'ok' : ''}" id="r-ref-msg">${ref ? '✅ ' + LX('Kode dipakai — potongan ', 'Code applied — discount ') + rupiah(REF_DISCOUNT) : LX('Punya kode dari host lain? Hemat ', 'Got a code from another host? Save ') + rupiah(REF_DISCOUNT) + '.'}</div></div>
           <div class="field"><label>${LX('Nama pengirim di rekening', 'Name on the sending account')} *</label><input id="r-payer" maxlength="60" value="${esc(v.payer || '')}"></div>
           <div class="field"><label>${LX('Tanggal transfer', 'Transfer date')} *</label><input id="r-date" type="date" value="${esc(v.paidOn || new Date().toISOString().slice(0, 10))}"></div>
-          <label class="team-check"><input type="checkbox" id="r-ok"> ${LX('Saya sudah mentransfer', 'I have transferred')} <b class="r-amt">${rupiah(price())}</b> ${LX('ke rekening di samping.', 'to the account shown.')}</label>
+          <label class="team-check"><input type="checkbox" id="r-ok"> ${LX('Saya sudah mentransfer', 'I have transferred')} <b class="r-amt">${plan ? rupiah(price()) : '—'}</b> ${LX('ke rekening di samping.', 'to the account shown.')}</label>
           <button class="btn btn-primary btn-xl" id="r-send" style="width:100%;margin-top:12px">${LX('Kirim & lanjut konfirmasi pembayaran', 'Send & continue to payment confirmation')}</button>
         </div>
-        <div class="gate-card right">${payBoxHtml(u.uid, price(), ref ? ref.code : '', plan || DEFAULT_PLAN)}
-          <ol class="gate-steps">
-            <li>${LX('Transfer', 'Transfer')} <b class="r-amt">${rupiah(price())}</b> ${LX('ke rekening di atas. Tulis berita transfer', 'to the account above with the note')} <b>${hostRef(u.uid)}</b>.</li>
-            <li>${LX('Isi formulir dan kirim.', 'Fill in the form and send it.')}</li>
-            <li>${LX('Kirim <b>bukti transfer</b> lewat tombol WhatsApp di halaman berikutnya.', 'Send the <b>transfer proof</b> with the WhatsApp button on the next page.')}</li>
-            <li>${LX('Setelah pembayaran dicek, akses HOST aktif. Halaman ini otomatis lanjut.', 'Once the payment is checked your HOST access goes live — this page continues by itself.')}</li>
-          </ol>
+        <div class="gate-card right">
+          <h3 class="pk-title">${LX('Pilih paket HOST', 'Choose a HOST package')}</h3>
+          <div class="plan-grid">${planCard('family')}${planCard('trainer')}</div>
+          <div class="muted pk-note">${LX('1 pulsa = 1 pemain ikut 1 game, dipotong saat game dimulai. Isi ulang: +50 pemain ' + rupiah(TOPUPS[0].price) + ' • +100 ' + rupiah(TOPUPS[1].price) + ' • +250 ' + rupiah(TOPUPS[2].price) + '.', '1 credit = 1 player in 1 game, taken when the game starts. Top-ups: +50 players ' + rupiah(TOPUPS[0].price) + ' • +100 ' + rupiah(TOPUPS[1].price) + ' • +250 ' + rupiah(TOPUPS[2].price) + '.')}</div>
+          <div id="pay-area">${payHtml()}</div>
         </div>
       </div>`);
     const showPrice = () => {
@@ -144,8 +150,9 @@ function screenRegister(u, rec) {
     };
     const bind = () => {
       document.querySelectorAll('.plan-card').forEach(b => { b.onclick = () => {
-        plan = b.dataset.plan;
+        const first = !plan; plan = b.dataset.plan;
         document.querySelectorAll('.plan-card').forEach(x => x.classList.toggle('on', x === b));
+        if (first) document.getElementById('pay-area').innerHTML = payHtml();
         sfx.tap(); showPrice();
       }; });
       document.getElementById('r-ref-apply').onclick = () => applyRef(false);

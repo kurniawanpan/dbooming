@@ -1138,3 +1138,9 @@ html[data-mode="player"] body { padding-left: env(safe-area-inset-left); padding
 @media (max-width:520px){.topup-grid{grid-template-columns:1fr}}
 .adm-act { flex: 0 1 330px; justify-content: flex-end; }
 .adm-act .adm-plan { flex: 1 1 100%; }
+
+.pk-title{font:800 19px var(--font-head);margin:0 0 10px}
+.pk-note{font-size:12px;margin:8px 0 14px}
+.pay-wait{border:2px dashed var(--line);border-radius:16px;padding:18px;text-align:center;font-weight:700;opacity:.85}
+.gate-card.right .plan-feat{font-size:12px}
+@media (max-width: 760px){.gate-grid .gate-card.right{order:-1}}
