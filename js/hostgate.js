@@ -54,7 +54,7 @@ function screenSignIn() {
         <div class="gate-ico">👑</div>
         <h2>${reg ? LX('Daftar sebagai HOST', 'Register as HOST') : LX('Masuk sebagai HOST', 'Sign in as HOST')}</h2>
         ${reg ? `<p class="muted" style="font-weight:800">${LX('Langkah 1 dari 3: masuk dengan akun Google yang akan menerima laporan analisa pemain.', 'Step 1 of 3: sign in with the Google account that will receive the players\' analysis reports.')}</p>` : ''}
-        <p class="muted">${LX('HOST memandu permainan di proyektor dan menerima laporan analisa setiap pemain lewat email. Pilihan paket dan harganya ada di langkah berikutnya.', 'The HOST runs the game on the projector and receives every player\'s report by email. You choose a package and see its price in the next step.')}</p>
+        <p class="muted">${LX('HOST memandu permainan di proyektor dan menerima laporan analisa setiap pemain lewat email. Masuk atau daftar dengan akun Google untuk mulai memandu permainan.', 'The HOST runs the game on the projector and receives every player\'s report by email. Sign in or sign up with Google to start hosting games.')}</p>
         <button class="btn btn-primary btn-xl g-btn" id="g-signin"><span class="g-logo">G</span> ${LX('Masuk dengan Google', 'Sign in with Google')}</button>
         <p class="muted" style="font-size:12px">${LX('Sudah terdaftar? Masuk dengan akun Google yang sama.', 'Already registered? Sign in with the same Google account.')}</p>
         <a class="gate-link" href="${location.pathname}?join=1">📱 ${LX('Saya pemain — gabung ke permainan', 'I am a player — join a game')}</a>
@@ -283,6 +283,7 @@ function watchHostRec(u, rec) {
     NET.hostRec = v; NET.plan = planOf(v);
     if (typeof refreshPlayers === 'function') refreshPlayers();
     const tq = document.getElementById('topup-left'); if (tq) tq.textContent = leftOf(v);
+    const hc = document.getElementById('hdr-credit'); if (hc) hc.textContent = leftOf(v);
   });
 }
 
@@ -406,6 +407,16 @@ async function adminSet(uid, status) {
     sfx.lock(); toast(status === 'active' ? LX('Diaktifkan: ', 'Activated: ') + h.email : LX('Dinonaktifkan: ', 'Deactivated: ') + h.email, 'ok');
   } catch (e) { toast(e.code || e.message, 'bad'); }
 }
+// MAIN HOST removes a sign-up that never paid (pending) or an old disabled entry. Nothing else changes:
+// Total received only counts active paid hosts, and no referral bonus was given for a host never activated.
+async function adminDelete(uid) {
+  const h = ADM.hosts[uid]; if (!h || h.status === 'active') return;
+  if (!confirm(LX('Hapus pendaftaran ' + (h.name || '') + ' (' + h.email + ')? Data ini hilang permanen. Orang ini bisa mendaftar lagi nanti.', 'Delete the registration of ' + (h.name || '') + ' (' + h.email + ')? This is permanent. The person can register again later.'))) return;
+  try {
+    await NET.api.remove('hosts/' + uid);
+    sfx.tap(); toast(LX('Dihapus: ', 'Deleted: ') + h.email, 'ok');
+  } catch (e) { toast(e.code || e.message, 'bad'); }
+}
 // MAIN HOST adds player credit after checking a top-up transfer
 async function adminTopup(uid, n) {
   const h = ADM.hosts[uid]; if (!h || !(n > 0)) return;
@@ -446,7 +457,8 @@ function adminRender() {
   const pend = all.filter(h => h.status === 'pending'), act = all.filter(h => h.status === 'active'), off = all.filter(h => h.status !== 'pending' && h.status !== 'active');
   const paid = act.filter(h => !h.free), passes = Object.entries(ADM.passes || {}).map(([key, p]) => ({ key, ...p }));
   const usedBy = em => all.find(h => String(h.email || '').toLowerCase() === em);
-  const nameOf = id => { const r = ADM.hosts[id]; return r ? (r.name || r.email) : id; };
+  const meUid = (NET.api.user() || {}).uid;
+  const nameOf = id => { const r = ADM.hosts[id]; return r ? (r.name || r.email) : id === meUid ? 'MAIN HOST (' + LX('kode Anda', 'your code') + ')' : id; };
   const invited = id => all.filter(x => x.referrer === id);
   const list = { pending: pend, active: act, other: off, free: [] }[ADM.tab] || [];
   const d = ms => ms ? new Date(ms).toLocaleString(LANG === 'en' ? 'en-GB' : 'id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
@@ -463,7 +475,7 @@ function adminRender() {
         </div>
         <div class="adm-act"><select class="adm-plan" title="${LX('Paket', 'Package')}" onchange="adminPlan('${esc(h.uid)}', this.value)">${Object.keys(HOST_PLANS).map(k => `<option value="${k}" ${planOf(h) === k ? 'selected' : ''}>${esc(planName(k))} (${HOST_PLANS[k].cap})</option>`).join('')}</select>${h.status === 'active'
           ? `${TOPUPS.map(o => `<button class="btn btn-ghost adm-top" onclick="adminTopup('${esc(h.uid)}', ${o.n})" title="${rupiah(o.price)}">+${o.n}</button>`).join('')}<button class="btn btn-ghost" onclick="adminSet('${esc(h.uid)}', 'disabled')">⛔ ${LX('Nonaktifkan', 'Deactivate')}</button>`
-          : `<button class="btn btn-primary" onclick="adminSet('${esc(h.uid)}', 'active')">✅ ${LX('Aktifkan', 'Activate')}</button>`}</div>
+          : `<button class="btn btn-primary" onclick="adminSet('${esc(h.uid)}', 'active')">✅ ${LX('Aktifkan', 'Activate')}</button><button class="btn btn-ghost adm-del" onclick="adminDelete('${esc(h.uid)}')">🗑 ${LX('Hapus', 'Delete')}</button>`}</div>
       </div>`).join('') : `<div class="empty-state"><div style="font-size:34px">🗂</div><div style="font-weight:800;margin-top:6px">${LX('Belum ada data', 'Nothing here yet')}</div></div>`}</div>`;
   el.innerHTML = `<div class="admin-in">
     <div class="admin-head">
@@ -498,6 +510,6 @@ function adminRender() {
           <div class="adm-act"><button class="btn btn-ghost" onclick="adminRemovePass('${esc(p.key)}')">✕ ${LX('Cabut undangan', 'Withdraw invite')}</button></div>
         </div>`; }).join('') : `<div class="empty-state"><div style="font-size:34px">🎟</div><div style="font-weight:800;margin-top:6px">${LX('Belum ada akses gratis', 'No free access yet')}</div></div>`}</div>` : ''}
     ${ADM.tab === 'free' ? '' : hostsList}
-    <div class="muted" style="font-size:12px;margin-top:10px">${LX('Cocokkan jumlah, nama pengirim, tanggal, dan berita transfer dengan bukti di WhatsApp & mutasi BCA sebelum menekan Aktifkan. Kode referal memotong ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Royale ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = host lama tanpa paket, dihitung Royale (500 pulsa). Tombol +50/+100/+250 menambah pulsa setelah transfer isi ulang dicek (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Setiap host yang diaktifkan dengan kode referal memberi pemilik kode +' + REF_BONUS + ' pulsa.', 'Match the amount, sender name, date and transfer note against the WhatsApp proof & your BCA statement before pressing Activate. A referral code takes off ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Royale ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = older host without a package, counted as Royale (500 credits). The +50/+100/+250 buttons add credit after a top-up transfer is checked (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Each host activated with a referral code gives the code owner +' + REF_BONUS + ' credits.')}</div>
+    <div class="muted" style="font-size:12px;margin-top:10px">${LX('Cocokkan jumlah, nama pengirim, tanggal, dan berita transfer dengan bukti di WhatsApp & mutasi BCA sebelum menekan Aktifkan. Kode referal memotong ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Royale ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = host lama tanpa paket, dihitung Royale (500 pulsa). Tombol +50/+100/+250 menambah pulsa setelah transfer isi ulang dicek (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Setiap host yang diaktifkan dengan kode referal memberi pemilik kode +' + REF_BONUS + ' pulsa secara otomatis (kecuali kode milik MAIN HOST). Pendaftar yang tidak jadi bayar: tekan Hapus.', 'Match the amount, sender name, date and transfer note against the WhatsApp proof & your BCA statement before pressing Activate. A referral code takes off ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Royale ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = older host without a package, counted as Royale (500 credits). The +50/+100/+250 buttons add credit after a top-up transfer is checked (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Each host activated with a referral code gives the code owner +' + REF_BONUS + ' credits automatically (except the MAIN HOST\'s own code). Sign-ups that never paid: press Delete.')}</div>
   </div>`;
 }

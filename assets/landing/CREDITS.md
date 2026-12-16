@@ -30,7 +30,7 @@ Shown on the page as "Gambar ilustrasi" (illustrative images); the people pictur
 | File | Source |
 |---|---|
 | scene-workshop.webp | Pexels photo 9275222 (Pexels License, free for commercial use), with our HOST screen placed on the stage screen |
-| scene-class.webp | AI-generated with ElevenLabs (model gpt-image-2.5-sunburst), December 2026 |
-| scene-family.webp | AI-generated with ElevenLabs (model gpt-image-2.5-sunburst), December 2026 |
+| scene-class.webp (+ -en) | AI-generated with ElevenLabs (model gpt-image-2.5-sunburst), December 2026, with our HOST screen placed on the projector |
+| scene-family.webp (+ -en) | AI-generated with ElevenLabs (model gpt-image-2.5-sunburst), December 2026, with our HOST screen placed on the TV |
 
 Pexels license: https://www.pexels.com/license/

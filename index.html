@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=27">
+  <link rel="stylesheet" href="css/app.css?v=28">
   <link rel="preload" href="assets/board.webp" as="image">
   <link rel="preload" href="assets/landing/wordmark.webp" as="image">
   <link rel="preload" href="assets/landing/host-board.webp" as="image">
@@ -64,7 +64,7 @@
           pW2: 'Di meja CASHINO ROYALE kamu boleh salah, <b>dengan aman</b>. Rasakan tegangnya mempertaruhkan modal dan godaan untuk membalas kekalahan, lalu lihat dengan jujur caramu mengambil keputusan.',
           quote: 'Orang-orang yang kamu sayangi bergantung pada keputusan-keputusanmu. Latih di sini, sebelum yang dipertaruhkan adalah uang, karier, dan masa depanmu yang sesungguhnya.',
           k1: 'CARA MAIN', h1: 'Siap main dalam 3 langkah',
-          s: ['Buka room di laptop atau proyektor.', 'Pemain scan QR dan memilih dari HP. Tanpa install.', 'Tiap pemain dapat laporan analisa pribadi.'],
+          s: ['Host membuka meja permainan, pemain join melalui QR dari device lain tanpa install.', 'Melalui layar dengan info probabilitas, pemain menebak gambar dan berinvestasi.', 'Di akhir permainan, tiap pemain dapat laporan analisa pribadi.'],
           sAlt: ['Lobi HOST dengan kode QR', 'Pemain memilih aset di HP', 'Laporan analisa pemain'],
           k2: 'COCOK UNTUK',
           sc: [['Workshop & seminar', 'Satu HOST di panggung, ratusan pemain bermain dari HP masing-masing.', 'Workshop besar dengan HOST di panggung'],
@@ -76,7 +76,8 @@
           slides: ['Hasil akhir & podium', 'Cerita analisa AI', 'Laporan BaZi', 'Laporan astrologi'],
           prev: 'Sebelumnya', next: 'Berikutnya',
           safe: '<b>🚫🎰 Bukan judi.</b> Tanpa uang sungguhan, dan poin tidak bisa ditukar dengan apa pun.',
-          by: 'Dibuat oleh TECHWINGS untuk keluarga, kelas & workshop'
+          by: 'Dibuat oleh TECHWINGS untuk keluarga, kelas & workshop',
+          wa: 'Hubungi kami via WhatsApp'
         },
         en: {
           lead: 'A <b>finance, decision & risk</b> simulation game for families, classes and workshops.',
@@ -99,7 +100,7 @@
           pW2: 'At the CASHINO ROYALE table you are allowed to get it wrong, <b>safely</b>. Feel the tension of putting capital at stake and the urge to win it back, then take an honest look at how you make decisions.',
           quote: 'The people you love depend on your decisions. Practise here, before what\'s at stake is your real money, career and future.',
           k1: 'HOW IT WORKS', h1: 'Ready to play in 3 steps',
-          s: ['Open a room on a laptop or projector.', 'Players scan the QR and choose on their phones. Nothing to install.', 'Every player gets a personal analysis report.'],
+          s: ['The host opens a game table; players join by scanning the QR on their own devices, nothing to install.', 'On a screen that shows the odds, players guess the picture and invest.', 'At the end of the game, every player gets a personal analysis report.'],
           sAlt: ['HOST lobby with QR code', 'A player choosing assets on a phone', 'A player\'s analysis report'],
           k2: 'GREAT FOR',
           sc: [['Workshops & seminars', 'One HOST on stage, hundreds of players on their own phones.', 'A large workshop with the HOST on stage'],
@@ -111,7 +112,8 @@
           slides: ['Final results & podium', 'AI analysis story', 'BaZi report', 'Astrology report'],
           prev: 'Previous', next: 'Next',
           safe: '<b>🚫🎰 Not gambling.</b> No real money, and points can\'t be exchanged for anything.',
-          by: 'Made by TECHWINGS for families, classes & workshops'
+          by: 'Made by TECHWINGS for families, classes & workshops',
+          wa: 'Contact us on WhatsApp'
         }
       };
       var IMG = 'assets/landing/';
@@ -130,7 +132,7 @@
       var langBox = document.getElementById('sp-lang');
       var slide = 0, slideTimer = null;
       // report and game screenshots have an English version, shown when EN is picked
-      var EN_IMG = { 'host-board.webp': 1, 'host-lobby.webp': 1, 'host-final.webp': 1, 'phone-bet.webp': 1, 'phone-report.webp': 1, 'rep-ai.webp': 1, 'rep-bazi.webp': 1, 'rep-astro.webp': 1 };
+      var EN_IMG = { 'host-board.webp': 1, 'host-lobby.webp': 1, 'host-final.webp': 1, 'phone-bet.webp': 1, 'phone-report.webp': 1, 'rep-ai.webp': 1, 'rep-bazi.webp': 1, 'rep-astro.webp': 1, 'scene-class.webp': 1, 'scene-family.webp': 1 };
       function imgSrc(file) { return IMG + (lang === 'en' && EN_IMG[file] ? file.replace('.webp', '-en.webp') : file); }
       function img(file, alt, cls, lazy) {
         return '<img class="' + cls + '" src="' + imgSrc(file) + '" alt="' + alt + '"' + (lazy ? ' loading="lazy"' : '') + ' decoding="async" onerror="this.style.display=\'none\'">';
@@ -208,7 +210,7 @@
         }
         html +=
           '<p class="sp-safe">' + T.safe + '</p>' +
-          '<div class="sp-foot"><div class="sp-by">' + T.by + '</div><img class="sp-tw" src="assets/techwings.webp" alt="TECHWINGS"></div>';
+          '<div class="sp-foot"><div class="sp-by">' + T.by + '</div><a class="sp-tw-link" href="https://wa.me/6287858779713" target="_blank" rel="noopener" title="' + T.wa + '" aria-label="' + T.wa + '"><img class="sp-tw" src="assets/techwings.webp" alt="TECHWINGS"><span class="sp-wa">' + T.wa + '</span></a></div>';
         info.innerHTML = html;
         if (!isPlayer) { startTimer(); new Image().src = imgSrc(SLIDE_IMG[1]); }
       }
@@ -261,8 +263,8 @@
   <script src="js/narrative.js?v=25"></script>
   <script src="js/dice.js?v=25"></script>
   <script src="js/music.js?v=25"></script>
-  <script src="js/host.js?v=25"></script>
-  <script src="js/hostgate.js?v=27"></script>
+  <script src="js/host.js?v=28"></script>
+  <script src="js/hostgate.js?v=28"></script>
   <script src="js/player.js?v=25"></script>
   <script>
     (async function main() {

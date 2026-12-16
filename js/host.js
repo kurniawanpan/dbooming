@@ -203,6 +203,7 @@ async function chargePulsa(n) {
   try { await NET.api.set(path + '/used', usedOf(rec) + n); }
   catch (e) { toast(LX('Gagal memotong pulsa: ', 'Could not use credit: ') + (e.code || e.message), 'bad'); return false; }
   NET.hostRec = Object.assign({}, rec, { used: usedOf(rec) + n });
+  { const hc = document.getElementById('hdr-credit'); if (hc) hc.textContent = leftOf(NET.hostRec); }
   toast(fill(LX('{n} pulsa terpakai • sisa {l}', '{n} credits used • {l} left'), { n, l: leftOf(NET.hostRec) }), 'ok');
   return true;
 }
@@ -605,6 +606,7 @@ function accountPills() {
   const u = NET.api && NET.api.user ? NET.api.user() : null;
   if (!u || u.anon) return '';
   return `<span class="pill acct" title="${esc(u.email)}">👤 ${esc(u.email)}</span>` +
+    (NET.mode === 'firebase' && !isMainHost() && NET.hostRec ? `<button class="icon-btn credit-btn" onclick="openTopup()" title="${esc(LX('Sisa pulsa pemain — ketuk untuk isi ulang', 'Player credit left — tap to top up'))}">🎫 <b id="hdr-credit">${leftOf(NET.hostRec)}</b> ${LX('pulsa', 'credits')}</button>` : '') +
     (NET.mode === 'firebase' ? `<button class="icon-btn ref-btn" onclick="openReferral()" title="${esc(LX('Ajak host lain', 'Invite a host'))}">🤝 ${LX('Ajak host', 'Invite')}</button>` : '') +
     (isMainHost() ? `<button class="icon-btn" onclick="adminOpen()" title="MAIN HOST">👑</button>` : '') +
     (['LOBBY', 'ENDED'].includes(H.phase) ? `<button class="icon-btn" onclick="gateSignOut()" title="${esc(LX('Keluar', 'Sign out'))}">⎋</button>` : '');
