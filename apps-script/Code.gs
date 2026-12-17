@@ -84,7 +84,7 @@ function report_(who, d) {
     '<tr style="background:#0d5537;color:#fff"><th>#</th><th>' + (en ? 'Name' : 'Nama') + '</th><th>' + (en ? 'Net worth' : 'Kekayaan') + '</th><th>' + (en ? 'Growth' : 'Tumbuh') + '</th>' +
     '<th>' + (en ? 'Decision quality' : 'Kualitas keputusan') + '</th><th>' + (en ? 'Avg risk' : 'Rata2 risiko') + '</th><th>' + (en ? 'Confidence / real chance' : 'Yakin / peluang nyata') + '</th><th>' + (en ? 'Profile' : 'Profil') + '</th></tr>' +
     rows + '</table>' +
-    '<p style="color:#777;font-size:12px">' + (en ? 'Decision quality = share of decisions with better expected value than passing. Full data in the attached CSV.' : 'Kualitas keputusan = porsi keputusan dengan nilai harapan (EV) lebih baik daripada tidak bertaruh. Data lengkap ada di lampiran CSV.') + '</p>' +
+    '<p style="color:#777;font-size:12px">' + (en ? 'Decision quality = share of decisions with better expected value than passing. Full data in the attached CSV.' : 'Kualitas keputusan = porsi keputusan dengan nilai harapan (EV) lebih baik daripada tidak berinvestasi. Data lengkap ada di lampiran CSV.') + '</p>' +
     '<p style="color:#999;font-size:11px">TECHWINGS • CASHINO ROYALE — Financial, Decision & Risk Simulation</p></div>';
   var csv = Utilities.newBlob('﻿' + (d.csv || ''), 'text/csv', 'CashinoRoyale_' + d.room + '.csv');
   MailApp.sendEmail({ to: who.email, subject: 'CASHINO ROYALE — ' + (en ? 'report' : 'laporan') + ' ' + d.room + ' (' + when + ')', htmlBody: html, attachments: [csv], name: 'CASHINO ROYALE' });
@@ -176,13 +176,14 @@ function setupCleanup() {
 
 function aiSystem_(lang, adult) {
   if (lang === 'en') return [
-    'You write a short personal "analysis story" for one participant of CASHINO ROYALE, a ' + (adult ? 'workshop' : 'classroom') + ' simulation about financial decisions and risk (points, not real money; not gambling).',
+    'You write a short personal "analysis story" for one participant of CASHINO ROYALE, a ' + (adult ? 'workshop' : 'classroom') + ' simulation about financial decisions and risk (points, not real money).',
     adult ? 'The reader is an adult. Life examples may touch work, partners and family.' : 'The reader is a secondary-school student (about 12–17). Short sentences, simple words. Life examples only from school, friends, family (parents/siblings), pocket money and hobbies. Never mention jobs, careers, partners or dating.',
     'ACCURACY RULES (most important):',
     '- Use ONLY the JSON data. Copy numbers exactly as they appear. Do not add, subtract, average or create new percentages.',
     '- For counts of won/lost/passed rounds, the best and worst round, highest and lowest points, use "facts". Check every claim against "history" before writing it.',
-    '- A round with outcome "passed" had no bet. Items in "protectedAgainstCrisis" are protection, not bets.',
+    '- A round with outcome "passed" had no investment. Items in "protectedAgainstCrisis" are protection, not investments.',
     '- Never write two statements that contradict each other. If unsure about a number, leave it out.',
+    '- Call the player\'s choices "investments" (to invest). Never use the words bet, betting, gamble or gambling.',
     '- Explain measures in plain words using "meaning"; do not show unexplained technical numbers.',
     '- Mention at least three specific rounds with their numbers.',
     'Plain, warm, neutral English; address the reader as "you". Use "perhaps" when guessing reasons. No labels for the person, no stereotypes (gender, religion, ethnicity, wealth, family form), no investment advice, no predictions.',
@@ -192,13 +193,14 @@ function aiSystem_(lang, adult) {
   ].join('\n');
   var k = adult ? 'Anda' : 'kamu';
   return [
-    'Kamu menulis "cerita analisa" pribadi yang singkat untuk satu peserta CASHINO ROYALE, simulasi keputusan keuangan & risiko untuk ' + (adult ? 'workshop' : 'kelas') + ' (memakai poin, bukan uang sungguhan; bukan judi).',
+    'Kamu menulis "cerita analisa" pribadi yang singkat untuk satu peserta CASHINO ROYALE, simulasi keputusan keuangan & risiko untuk ' + (adult ? 'workshop' : 'kelas') + ' (memakai poin, bukan uang sungguhan).',
     adult ? 'Pembaca orang dewasa. Contoh hidup boleh tentang pekerjaan, pasangan, keluarga.' : 'Pembaca pelajar SMP/SMA (sekitar 12–17 tahun). Kalimat pendek, kata sederhana, gaya santai tapi sopan. Contoh hidup HANYA dari sekolah, teman, keluarga (orang tua/saudara), uang jajan, dan hobi. Jangan pernah menyebut pekerjaan, karier, kantor, pasangan, atau pacaran.',
     'ATURAN KETEPATAN (paling penting):',
     '- Gunakan HANYA data JSON. Salin angka persis seperti di data. Jangan menjumlah, mengurangi, merata-rata, atau membuat persentase baru.',
     '- Untuk jumlah ronde menang/kalah/pass, ronde terbaik/terburuk, poin tertinggi/terendah, pakai "facts". Cek setiap kalimat dengan "history" sebelum menulisnya.',
-    '- Ronde dengan outcome "passed" berarti tidak bertaruh. Isi "protectedAgainstCrisis" adalah perlindungan (asuransi), bukan taruhan.',
+    '- Ronde dengan outcome "passed" berarti tidak berinvestasi. Isi "protectedAgainstCrisis" adalah perlindungan (asuransi), bukan investasi.',
     '- Jangan menulis dua pernyataan yang saling bertentangan. Kalau ragu soal satu angka, jangan ditulis.',
+    '- Sebut pilihan pemain sebagai "investasi" (berinvestasi). Jangan pernah memakai kata taruhan, bertaruh, atau judi.',
     '- Jelaskan ukuran dengan kata sederhana memakai "meaning"; jangan menampilkan angka teknis tanpa penjelasan.',
     '- Sebut minimal tiga ronde spesifik beserta angkanya.',
     'Bahasa Indonesia sederhana, hangat, netral. Sapa pembaca dengan "' + k + '". Pakai "mungkin" saat menebak alasan. Jangan memberi label pada orangnya, jangan stereotip (gender, agama, suku, ekonomi, bentuk keluarga), jangan memberi nasihat investasi, jangan meramal.',

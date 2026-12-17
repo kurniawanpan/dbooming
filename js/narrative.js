@@ -15,7 +15,7 @@ function narrativePayload(p, rows, profile, audience, topic) {
       const staked = betTotal(r.bets || {});
       return {
         round: r.round,
-        outcome: !staked ? (r.net > 0 ? 'passed (no bet), points still went up' : r.net < 0 ? 'passed (no bet), points still went down' : 'passed (no bet)') : r.net > 0 ? 'won' : r.net < 0 ? 'lost' : 'even',
+        outcome: !staked ? (r.net > 0 ? 'passed (no investment), points still went up' : r.net < 0 ? 'passed (no investment), points still went down' : 'passed (no investment)') : r.net > 0 ? 'won' : r.net < 0 ? 'lost' : 'even',
         bets: Object.fromEntries(Object.entries(r.bets || {}).filter(([, v]) => v > 0).map(([c, v]) => [charName(c) + ' (pays x' + CHARACTERS[c].leverage + ')', v])),
         protectedAgainstCrisis: Object.entries(r.insurance || {}).filter(([, v]) => v).map(([c]) => charName(c)),
         landedOn: charName(r.c), pointsChange: r.net, pointsBefore: r.capBefore, totalPointsAfter: worth(r),
@@ -29,7 +29,7 @@ function narrativePayload(p, rows, profile, audience, topic) {
       const won = bet.filter(r => r.net > 0), lost = bet.filter(r => r.net < 0);
       const best = [...rows].sort((x, y) => y.net - x.net)[0], worst = [...rows].sort((x, y) => x.net - y.net)[0];
       return {
-        roundsPlayed: rows.length, roundsWithABet: bet.length, roundsPassed: rows.length - bet.length,
+        roundsPlayed: rows.length, roundsInvested: bet.length, roundsPassed: rows.length - bet.length,
         roundsWon: won.length, roundsLost: lost.length, roundsWonList: won.map(r => r.round), roundsLostList: lost.map(r => r.round),
         biggestGain: best && best.net > 0 ? { round: best.round, points: best.net } : null,
         biggestDrop: worst && worst.net < 0 ? { round: worst.round, points: worst.net } : null,
@@ -48,10 +48,10 @@ function narrativePayload(p, rows, profile, audience, topic) {
       avgConfidencePct: a.confAvg != null ? Math.round(a.confAvg) : null, avgRealChanceOfPicksPct: a.expHit != null ? Math.round(a.expHit) : null
     },
     meaning: {
-      decisionQualityPct: 'share of betting rounds where the choice had a better average result than passing',
+      decisionQualityPct: 'share of investing rounds where the choice had a better average result than passing',
       avgStakePctOfPoints: 'average share of current points put at stake per round',
       averageResultOfThisChoice: 'long-run average points of that choice (not what happened)',
-      protectedAgainstCrisis: 'crisis events (e.g. Audit Lock, Vault Breach) the player bought protection against in that round; protection is not a bet',
+      protectedAgainstCrisis: 'crisis events (e.g. Audit Lock, Vault Breach) the player bought protection against in that round; protection is not an investment',
       avgConfidencePct_vs_avgRealChanceOfPicksPct: 'how sure the player felt vs. the real chance that the picked option lands',
       followedClassFavouritePct: 'share of rounds (that had a class favourite) where the player picked the same option'
     },

@@ -58,7 +58,7 @@ function keyMoments(rows) {
   const add = (r, kind, what, why) => { if (!out.some(m => m.round === r.round)) out.push({ round: r.round, kind, what, why }); };
   const played = rows.filter(r => r.invested > 0 || r.c && CHARACTERS[r.c].type === 'risk');
   const dice = r => `${r.d1}+${r.d2}=${r.sum}`;
-  const betTxt = r => betTotal(r.bets) ? `${fmt(betTotal(r.bets))} ${LX('poin di', 'pts on')} ${assetList(r.bets)}` : LX('Tidak bertaruh', 'No bet');
+  const betTxt = r => betTotal(r.bets) ? `${fmt(betTotal(r.bets))} ${LX('poin di', 'pts on')} ${assetList(r.bets)}` : LX('Tidak berinvestasi', 'No investment');
 
   // biggest drop
   const worst = [...played].sort((a, b) => a.net - b.net)[0];
@@ -67,9 +67,9 @@ function keyMoments(rows) {
     let why;
     if (n.kind === 'eel' && !n.insured) why = LX('Krisis datang saat belum ada asuransi. Semua pemain kena, tapi yang tanpa proteksi kehilangan lebih banyak.', 'A crisis hit while uninsured. Everyone is affected, but those without protection lose more.');
     else if (n.kind === 'eel') why = LX('Krisis datang — asuransi membuat potongannya jauh lebih kecil.', 'A crisis hit — insurance kept the cut much smaller.');
-    else if (stakeOf(worst) >= 25) why = LX(`Taruhan ronde ini cukup besar (${Math.round(stakeOf(worst))}% modal). Mungkin sedang ingin cepat mengejar hasil.`, `The stake was large this round (${Math.round(stakeOf(worst))}% of capital). Perhaps there was a wish to catch up quickly.`);
+    else if (stakeOf(worst) >= 25) why = LX(`Investasi ronde ini cukup besar (${Math.round(stakeOf(worst))}% modal). Mungkin sedang ingin cepat mengejar hasil.`, `The stake was large this round (${Math.round(stakeOf(worst))}% of capital). Perhaps there was a wish to catch up quickly.`);
     else if (Object.keys(worst.bets || {}).some(c => CHARACTERS[c].leverage >= 10)) why = LX('Memilih pengali besar yang jarang muncul — hadiahnya memang menggoda.', 'Picked a big multiplier that rarely lands — the prize is tempting.');
-    else why = LX('Dadu sedang tidak berpihak. Kalah sesekali itu normal, yang penting besar taruhannya terkendali.', 'The dice did not cooperate. Losing sometimes is normal; what matters is keeping the stake under control.');
+    else why = LX('Dadu sedang tidak berpihak. Kalah sesekali itu normal, yang penting besar investasinya terkendali.', 'The dice did not cooperate. Losing sometimes is normal; what matters is keeping the stake under control.');
     add(worst, 'down', fill(LX('{b}. Pion berhenti di {a} ({d}). Hasil {n}.', '{b}. The pawn stopped on {a} ({d}). Result {n}.'), { b: betTxt(worst), a: charName(worst.c), d: dice(worst), n: signed(worst.net) }), why + momentContext(worst));
   }
   // biggest gain
@@ -84,7 +84,7 @@ function keyMoments(rows) {
   for (let i = 1; i < rows.length; i++) {
     const p = rows[i - 1], r = rows[i];
     if (p.net < 0 && p.invested > 0 && stakeOf(r) > stakeOf(p) * 1.25 && stakeOf(r) > 8) {
-      add(r, 'mood', fill(LX('Setelah rugi {l} di ronde {pr}, taruhan naik dari {a}% ke {b}% modal.', 'After losing {l} in round {pr}, the stake rose from {a}% to {b}% of capital.'), { l: fmt(-p.net), pr: p.round, a: Math.round(stakeOf(p)), b: Math.round(stakeOf(r)) }),
+      add(r, 'mood', fill(LX('Setelah rugi {l} di ronde {pr}, investasi naik dari {a}% ke {b}% modal.', 'After losing {l} in round {pr}, the stake rose from {a}% to {b}% of capital.'), { l: fmt(-p.net), pr: p.round, a: Math.round(stakeOf(p)), b: Math.round(stakeOf(r)) }),
         LX('Mungkin ada dorongan untuk menebus kerugian. Ini sangat manusiawi — jeda sebentar sebelum memutuskan bisa membantu.', 'Perhaps there was an urge to win it back. Very human — a short pause before deciding can help.'));
       break;
     }
@@ -108,29 +108,29 @@ function keyMoments(rows) {
 
 // ---------- neutral observations (no labels like "bad") ----------
 const OBS = {
-  dqHigh: ['Sekitar {0}% pilihanmu secara hitungan lebih baik daripada tidak bertaruh. Cara berpikirmu sudah memperhatikan peluang.', 'About {0}% of your choices were mathematically better than passing — you paid attention to the odds.'],
+  dqHigh: ['Sekitar {0}% pilihanmu secara hitungan lebih baik daripada tidak berinvestasi. Cara berpikirmu sudah memperhatikan peluang.', 'About {0}% of your choices were mathematically better than passing — you paid attention to the odds.'],
   bestSpot: ['Saat ada peluang bernilai tinggi, kamu mengambilnya {0}% dari kesempatan.', 'When a high-value chance appeared, you took it {0}% of the time.'],
   insSmart: ['Membeli asuransi tepat ketika krisis cukup mungkin terjadi.', 'Bought insurance exactly when a crisis was fairly likely.'],
-  calmLoss: ['Tetap tenang setelah kalah — besar taruhan tidak langsung dinaikkan.', 'Stayed calm after losses — stakes were not raised straight away.'],
+  calmLoss: ['Tetap tenang setelah kalah — besar investasi tidak langsung dinaikkan.', 'Stayed calm after losses — stakes were not raised straight away.'],
   independent: ['Berani memilih sendiri, tidak sekadar ikut pilihan terbanyak.', 'Chose independently rather than following the majority.'],
-  consistent: ['Besar taruhan cukup stabil dari ronde ke ronde.', 'Stake sizes stayed fairly steady from round to round.'],
+  consistent: ['Besar investasi cukup stabil dari ronde ke ronde.', 'Stake sizes stayed fairly steady from round to round.'],
   deliberate: ['Memakai waktu untuk menimbang sebelum mengunci.', 'Took time to weigh options before locking in.'],
   calibrated: ['Perkiraan keyakinanmu ({0}%) dekat dengan peluang nyata ({1}%).', 'Your confidence ({0}%) was close to the real chance ({1}%).'],
   saver: ['Menyisihkan sebagian modal ke tabungan, jadi ada bagian yang aman dari krisis.', 'Set some capital aside in savings, keeping part of it safe from crises.'],
-  dqLow: ['Sekitar {0}% pilihan secara hitungan lebih baik daripada tidak bertaruh. Banyak pilihan terasa menarik, tapi hadiahnya belum sebanding dengan peluangnya.', 'About {0}% of choices beat passing. Many felt attractive, but the prize did not match the chance.'],
-  longshot: ['{0}% poin taruhan ada di pengali besar (Ruby, Gold, Diamond). Hadiahnya menggoda, tapi jarang muncul.', '{0}% of stakes went on big multipliers (Ruby, Gold, Diamond) — tempting prizes that rarely land.'],
-  favourite: ['{0}% poin taruhan ada di Bronze Coin. Ia paling sering muncul, tapi hadiah ×1 biasanya belum menutup kekalahan di ronde lain.', '{0}% of stakes went on Bronze Coin. It lands most often, but ×1 rarely covers the losses of other rounds.'],
-  chase: ['Ada {0} ronde ketika taruhan naik tepat setelah kalah. Ini sangat manusiawi — keinginan menebus kerugian memang kuat.', 'In {0} rounds the stake rose right after a loss. Very human — the wish to win it back is strong.'],
-  houseMoney: ['Setelah menang, taruhan cenderung membesar. Kemenangan bisa membuat kita merasa "sedang beruntung".', 'After wins, stakes tended to grow — winning can make us feel "on a roll".'],
-  prospect: ['Saat modal di bawah 1.000, taruhan rata-rata {0}% modal; saat di atas, {1}%. Banyak orang jadi lebih berani ketika sedang tertinggal.', 'Below 1,000 the average stake was {0}% of capital; above it, {1}%. Many people take more risk when behind.'],
+  dqLow: ['Sekitar {0}% pilihan secara hitungan lebih baik daripada tidak berinvestasi. Banyak pilihan terasa menarik, tapi hadiahnya belum sebanding dengan peluangnya.', 'About {0}% of choices beat passing. Many felt attractive, but the prize did not match the chance.'],
+  longshot: ['{0}% poin investasi ada di pengali besar (Ruby, Gold, Diamond). Hadiahnya menggoda, tapi jarang muncul.', '{0}% of stakes went on big multipliers (Ruby, Gold, Diamond) — tempting prizes that rarely land.'],
+  favourite: ['{0}% poin investasi ada di Bronze Coin. Ia paling sering muncul, tapi hadiah ×1 biasanya belum menutup kekalahan di ronde lain.', '{0}% of stakes went on Bronze Coin. It lands most often, but ×1 rarely covers the losses of other rounds.'],
+  chase: ['Ada {0} ronde ketika investasi naik tepat setelah kalah. Ini sangat manusiawi — keinginan menebus kerugian memang kuat.', 'In {0} rounds the stake rose right after a loss. Very human — the wish to win it back is strong.'],
+  houseMoney: ['Setelah menang, investasi cenderung membesar. Kemenangan bisa membuat kita merasa "sedang beruntung".', 'After wins, stakes tended to grow — winning can make us feel "on a roll".'],
+  prospect: ['Saat modal di bawah 1.000, investasi rata-rata {0}% modal; saat di atas, {1}%. Banyak orang jadi lebih berani ketika sedang tertinggal.', 'Below 1,000 the average stake was {0}% of capital; above it, {1}%. Many people take more risk when behind.'],
   underIns: ['{0} kali krisis cukup mungkin terjadi, tapi asuransi tidak dibeli.', '{0} times a crisis was fairly likely but no insurance was bought.'],
   overIns: ['{0} kali membeli asuransi saat peluang krisisnya kecil — aman, tapi biayanya lebih besar dari manfaatnya.', '{0} times insurance was bought when the crisis chance was small — safe, but it cost more than it saved.'],
   herding: ['{0}% pilihan sama dengan pilihan terpopuler di kelas.', '{0}% of picks matched the most popular choice in the room.'],
   fast: ['Keputusan biasanya diambil kurang dari 6 detik — cepat dan intuitif.', 'Decisions usually took under 6 seconds — fast and intuitive.'],
   hesitant: ['{0} kali waktu habis sebelum sempat memutuskan.', 'Time ran out {0} times before a decision.'],
-  frozen: ['Hampir tidak pernah bertaruh — modal terjaga, tapi peluang bagus juga ikut terlewat.', 'Rarely placed a bet — capital stayed safe, but good chances were missed too.'],
-  overconf: ['Rata-rata merasa {0}% yakin, sedangkan peluang nyata taruhanmu {1}%.', 'You felt {0}% sure on average while the real chance was {1}%.'],
-  underconf: ['Rata-rata merasa {0}% yakin, padahal peluang nyata taruhanmu {1}% — kamu lebih tepat dari yang kamu kira.', 'You felt {0}% sure while the real chance was {1}% — you were more right than you thought.'],
+  frozen: ['Hampir tidak pernah berinvestasi — modal terjaga, tapi peluang bagus juga ikut terlewat.', 'Rarely invested — capital stayed safe, but good chances were missed too.'],
+  overconf: ['Rata-rata merasa {0}% yakin, sedangkan peluang nyata investasimu {1}%.', 'You felt {0}% sure on average while the real chance was {1}%.'],
+  underconf: ['Rata-rata merasa {0}% yakin, padahal peluang nyata investasimu {1}% — kamu lebih tepat dari yang kamu kira.', 'You felt {0}% sure while the real chance was {1}% — you were more right than you thought.'],
   debt: ['Masih ada utang {0} di akhir permainan. Bunga pinjaman diam-diam mengurangi kekayaan.', '{0} was still owed at the end. Loan interest quietly reduces wealth.']
 };
 const obsText = ([k, ...v]) => { const p = OBS[k]; if (!p) return psyText([k, ...v]); let s = p[LANG === 'en' ? 1 : 0]; v.forEach((x, i) => { s = s.split('{' + i + '}').join(x); }); return s; };
@@ -144,11 +144,11 @@ function reflectionQs(a, audience) {
     if (has('favourite')) Q.push(LX('Apa bedanya "sering menang" dan "untung"? Bronze Coin sering muncul — tapi apakah membuat modalmu bertambah?', 'What is the difference between "winning often" and "making a profit"?'));
     if (has('longshot') || has('dqLow')) Q.push(LX('Sebelum memilih batu, coba hitung: peluang × hadiah. Batu mana yang paling masuk akal?', 'Before choosing, try: chance × prize. Which gem makes the most sense?'));
     if (has('underIns') || has('overIns')) Q.push(LX('Kapan menurutmu asuransi perlu dibeli? Kapan tidak perlu?', 'When do you think insurance is worth buying? When is it not?'));
-    Q.push(LX('Kalau poin ini adalah uang jajanmu seminggu, apakah kamu tetap memasang sebesar itu?', 'If these points were your weekly pocket money, would you still bet that much?'));
+    Q.push(LX('Kalau poin ini adalah uang jajanmu seminggu, apakah kamu tetap memasang sebesar itu?', 'If these points were your weekly pocket money, would you still invest that much?'));
     Q.push(a.luck < -150 ? LX('Pernahkah keputusanmu sudah bagus tapi hasilnya buruk? Apa yang tetap akan kamu lakukan sama?', 'Was there a good decision that still ended badly? What would you keep the same?')
                          : LX('Kalau main lagi, satu hal apa yang ingin kamu ubah? Kenapa?', 'If you played again, what one thing would you change? Why?'));
   } else {
-    if (has('chase') || has('prospect')) Q.push(LX('Dalam pekerjaan atau investasi, kapan Anda cenderung menaikkan "taruhan" setelah rugi?', 'At work or in investing, when do you tend to raise the stakes after a loss?'));
+    if (has('chase') || has('prospect')) Q.push(LX('Dalam pekerjaan atau investasi, kapan Anda cenderung menaikkan "investasi" setelah rugi?', 'At work or in investing, when do you tend to raise the stakes after a loss?'));
     if (has('herding')) Q.push(LX('Seberapa besar pengaruh pilihan orang lain pada keputusan finansial Anda?', 'How much do other people\'s choices influence your financial decisions?'));
     if (has('underIns') || has('overIns')) Q.push(LX('Proteksi apa yang Anda miliki di dunia nyata (asuransi, dana darurat)? Apakah takarannya sudah tepat?', 'What protection do you have in real life (insurance, emergency fund)? Is it the right size?'));
     if (has('longshot') || has('favourite') || has('dqLow')) Q.push(LX('Apakah Anda menilai peluang dan hadiah bersama-sama, atau salah satunya lebih dominan?', 'Do you weigh probability and payoff together, or does one of them dominate?'));
@@ -164,7 +164,7 @@ function guideTips(a, audience) {
     const T = [LX('Tanyakan prosesnya, bukan hanya hasilnya: "Kenapa kamu memilih itu?" lebih membantu daripada "Kok bisa kalah?"', 'Ask about the process, not only the result: "Why did you choose that?" helps more than "Why did you lose?"')];
     if (has('chase') || has('houseMoney')) T.push(LX('Ajak bicara tentang perasaan setelah menang/kalah, dan kebiasaan "jeda 5 detik" sebelum memutuskan.', 'Talk about feelings after winning or losing, and a "5-second pause" habit before deciding.'));
     if (has('favourite') || has('longshot') || has('dqLow')) T.push(LX('Latih berhitung sederhana: peluang × hadiah. Bisa dikaitkan dengan promo, undian, atau hadiah di game.', 'Practise simple maths: chance × prize — link it to promos, raffles or in-game rewards.'));
-    T.push(LX('Kaitkan dengan uang saku: sebagian ditabung, sebagian dipakai, dan jangan semua dipertaruhkan pada satu hal.', 'Connect it to pocket money: save some, spend some, and never put it all on one thing.'));
+    T.push(LX('Kaitkan dengan uang saku: sebagian ditabung, sebagian dipakai, dan jangan semua ditanam di satu tempat.', 'Connect it to pocket money: save some, spend some, and never put it all on one thing.'));
     return T.slice(0, 3);
   }
   const T = [LX('Pisahkan kualitas keputusan dari hasil: hasil buruk tidak selalu berarti keputusan buruk.', 'Separate decision quality from outcomes: a bad result is not always a bad decision.')];
@@ -199,8 +199,8 @@ function insightReport(rowsIn, opts = {}) {
     : LX('Hasil akhirnya kurang lebih sesuai dengan kualitas keputusannya.', 'The final result roughly matches the quality of the decisions.');
   const summary = [
     fill(LX('Bermain {n} ronde. Kekayaan berubah dari {s} menjadi {e} ({g}).', 'Played {n} rounds. Wealth went from {s} to {e} ({g}).'), { n: rows.length, s: fmt(START_CAPITAL), e: fmt(endW), g: (growth >= 0 ? '+' : '') + growth.toFixed(0) + '%' }),
-    fav ? fill(LX('Pilihan yang paling sering: {a} ({p}% dari poin taruhan). Rata-rata memasang {k}% modal per ronde.', 'Most-used choice: {a} ({p}% of stakes). On average {k}% of capital was staked per round.'), { a: charName(fav[0]), p: Math.round(fav[1] / totalPts * 100), k: (a.avgStake || 0).toFixed(0) })
-        : LX('Hampir tidak ada taruhan yang dipasang.', 'Almost no bets were placed.'),
+    fav ? fill(LX('Pilihan yang paling sering: {a} ({p}% dari poin investasi). Rata-rata memasang {k}% modal per ronde.', 'Most-used choice: {a} ({p}% of stakes). On average {k}% of capital was staked per round.'), { a: charName(fav[0]), p: Math.round(fav[1] / totalPts * 100), k: (a.avgStake || 0).toFixed(0) })
+        : LX('Hampir tidak ada investasi yang dipasang.', 'Almost no investments were made.'),
     luckLine
   ].join(' ');
 
@@ -213,13 +213,13 @@ function insightReport(rowsIn, opts = {}) {
     rpCard(LX('Pertumbuhan kekayaan', 'Wealth growth'), (growth >= 0 ? '+' : '') + growth.toFixed(0) + '%', Math.min(1, Math.max(0, (growth + 100) / 300)),
       LX('Perubahan dari modal awal 1.000 sampai akhir permainan.', 'Change from the starting 1,000 to the end of the game.'), growth >= 0 ? 'good' : 'warn'),
     rpCard(LX('Modal dipasang per ronde', 'Capital staked per round'), (a.avgStake || 0).toFixed(0) + '%', (a.avgStake || 0) / 40,
-      LX('Rata-rata bagian modal yang dipertaruhkan. Banyak investor membatasi diri di sekitar 5–10% per keputusan.', 'Average share of capital put at risk. Many investors keep each decision around 5–10%.'), (a.avgStake || 0) > 20 ? 'warn' : ''),
+      LX('Rata-rata bagian modal yang diinvestasikan. Banyak investor membatasi diri di sekitar 5–10% per keputusan.', 'Average share of capital put at risk. Many investors keep each decision around 5–10%.'), (a.avgStake || 0) > 20 ? 'warn' : ''),
     bankUsed ? rpCard(LX('Tabungan / utang akhir', 'Savings / loan at the end'), `${fmt(lastRow.savings || 0)} / ${fmt(lastRow.loanBal || 0)}`, null,
       LX('Tabungan berbunga dan aman dari krisis. Pinjaman menambah modal sekarang, tapi bunganya lebih besar.', 'Savings earn interest and are safe from crises. Loans add capital now but cost more interest.')) : ''
   ].join('');
   const dec = [
     rpCard(LX('Kualitas keputusan', 'Decision quality'), pctTxt(a.dq), a.dq == null ? null : a.dq / 100,
-      LX('Persen pilihan yang secara hitungan lebih baik daripada tidak bertaruh. Ini menilai cara berpikir, bukan hasil dadu.', 'Share of choices that were mathematically better than passing. It judges the thinking, not the dice.'), a.dq == null ? '' : a.dq >= 60 ? 'good' : a.dq < 45 ? 'warn' : ''),
+      LX('Persen pilihan yang secara hitungan lebih baik daripada tidak berinvestasi. Ini menilai cara berpikir, bukan hasil dadu.', 'Share of choices that were mathematically better than passing. It judges the thinking, not the dice.'), a.dq == null ? '' : a.dq >= 60 ? 'good' : a.dq < 45 ? 'warn' : ''),
     rpCard(LX('Waktu berpikir', 'Thinking time'), a.speed == null ? '—' : Math.round(a.speed) + LX(' detik', ' s'), a.speed == null ? null : a.speed / 45,
       LX('Waktu tengah sebelum mengunci pilihan. Terlalu cepat bisa terburu-buru, terlalu lama bisa ragu.', 'Typical time before locking in. Very fast can be rushed; very slow can be hesitant.')),
     rpCard(LX('Ikut pilihan terbanyak', 'Follows the majority'), conformTxt, a.conformity == null ? null : a.conformity / 100,
@@ -229,11 +229,11 @@ function insightReport(rowsIn, opts = {}) {
   ].join('');
   const risk = [
     rpCard(LX('Suka hadiah besar', 'Likes big prizes'), pctTxt(a.longshot), (a.longshot || 0) / 100,
-      LX('Porsi taruhan di aset ×10 ke atas. Hadiahnya besar, tapi jarang muncul.', 'Share of stakes on ×10 or higher. Big prizes that rarely land.')),
+      LX('Porsi investasi di aset ×10 ke atas. Hadiahnya besar, tapi jarang muncul.', 'Share of stakes on ×10 or higher. Big prizes that rarely land.')),
     rpCard(LX('Proteksi saat bahaya', 'Protection when it mattered'), insRate == null ? LX('Tidak ada', 'None') : pctTxt(insRate), insRate == null ? null : insRate / 100,
       LX('Saat krisis cukup mungkin terjadi, berapa kali asuransi dibeli.', 'When a crisis was fairly likely, how often insurance was bought.'), insRate == null ? '' : insRate >= 60 ? 'good' : 'warn'),
     rpCard(LX('Setelah kalah', 'After a loss'), a.afterLoss == null ? '—' : (a.afterLoss > 0 ? '+' : '') + a.afterLoss.toFixed(0) + LX('% modal', '% capital'), a.afterLoss == null ? null : Math.min(1, Math.abs(a.afterLoss) / 20),
-      LX('Perubahan besar taruhan tepat setelah kalah. Positif berarti taruhan naik.', 'How the stake changed right after a loss. Positive means it went up.'), (a.afterLoss || 0) > 5 ? 'warn' : ''),
+      LX('Perubahan besar investasi tepat setelah kalah. Positif berarti investasi naik.', 'How the stake changed right after a loss. Positive means it went up.'), (a.afterLoss || 0) > 5 ? 'warn' : ''),
     rpCard(LX('Hoki vs keputusan', 'Luck vs decisions'), signed(Math.round(a.luck)), Math.min(1, Math.abs(a.luck) / 1000),
       LX('Selisih hasil nyata dengan hasil yang "seharusnya" dari keputusanmu. Plus = beruntung, minus = kurang beruntung.', 'Difference between the actual result and what your decisions "should" have earned. Plus = lucky, minus = unlucky.'))
   ].join('');
@@ -298,8 +298,8 @@ function historyTableHtml(rowsIn) {
       <td class="r ${r.net > 0 ? 'pos' : r.net < 0 ? 'neg' : 'muted'}"><b>${signed(r.net)}</b></td>${bk}</tr>`;
   }).join('');
   return `<div class="ht-wrap"><table class="ht"><thead><tr>
-      <th>R</th><th class="r">${LX('Modal', 'Capital')}</th><th>${LX('Taruhan (batu)', 'Bet (gem)')}</th><th class="r">${LX('Poin', 'Pts')}</th>
+      <th>R</th><th class="r">${LX('Modal', 'Capital')}</th><th>${LX('Investasi (batu)', 'Investment (gem)')}</th><th class="r">${LX('Poin', 'Pts')}</th>
       <th>${LX('Hasil (batu)', 'Result (gem)')}</th><th>🎲</th><th class="r">+/−</th>${bank ? `<th>🏦 ${LX('Bank', 'Bank')}</th>` : ''}</tr></thead>
     <tbody>${body}</tbody></table></div>
-    <div class="ht-legend">${esc(LX('Modal = uang di awal ronde. Taruhan = batu yang dipilih dan poinnya (🛡 = harga asuransi). Hasil = batu tempat pion berhenti dan angka dadunya. +/− = untung atau rugi ronde itu.', 'Capital = money at the start of the round. Bet = the gem chosen and its points (🛡 = insurance price). Result = where the pawn stopped and the dice. +/− = gain or loss that round.'))}</div>`;
+    <div class="ht-legend">${esc(LX('Modal = uang di awal ronde. Investasi = batu yang dipilih dan poinnya (🛡 = harga asuransi). Hasil = batu tempat pion berhenti dan angka dadunya. +/− = untung atau rugi ronde itu.', 'Capital = money at the start of the round. Investment = the gem chosen and its points (🛡 = insurance price). Result = where the pawn stopped and the dice. +/− = gain or loss that round.'))}</div>`;
 }

@@ -362,7 +362,7 @@ function mirrorRows(astro, rows, ga) {
   // 2. reaction after a loss (feelings)
   add('emotion', '🌊', LX('Reaksi setelah kalah', 'Reaction after a loss'),
     fill(LX('Peta lahir: {l}. {why}', 'Chart: {l}. {why}'), { l: leanWord('emotion', ch.emotion), why: w ? fill(LX('Bulan di {s} — {e}', 'Moon in {s} — {e}'), { s: signName(w.moon.name), e: L2(PLANET_EL.moon[w.moon.el]) }) : '' }),
-    ga.afterLoss != null ? fill(LX('Di game: {l} — setelah kalah, taruhan rata-rata berubah {v}{x}.', 'In the game: {l} — after a loss your stake changed by {v} on average{x}.'), { l: leanWord('emotion', gm.emotion), v: (ga.afterLoss > 0 ? '+' : '') + ga.afterLoss.toFixed(1) + LX('% modal', '% of capital'), x: f.chase ? fill(LX(' (contoh: ronde {r})', ' (e.g. round {r})'), { r: f.chase.r }) : '' }) : LX('Di game: belum cukup kekalahan untuk dibaca.', 'In the game: not enough losses to read.'),
+    ga.afterLoss != null ? fill(LX('Di game: {l} — setelah kalah, investasi rata-rata berubah {v}{x}.', 'In the game: {l} — after a loss your stake changed by {v} on average{x}.'), { l: leanWord('emotion', gm.emotion), v: (ga.afterLoss > 0 ? '+' : '') + ga.afterLoss.toFixed(1) + LX('% modal', '% of capital'), x: f.chase ? fill(LX(' (contoh: ronde {r})', ' (e.g. round {r})'), { r: f.chase.r }) : '' }) : LX('Di game: belum cukup kekalahan untuk dibaca.', 'In the game: not enough losses to read.'),
     LX('Saat kecewa, apa yang biasanya {k} lakukan di 5 menit pertama?', 'When disappointed, what do you usually do in the first 5 minutes?'));
   // 3. thinking speed
   add('speed', '🧠', LX('Cara berpikir', 'Way of thinking'),
@@ -468,7 +468,7 @@ function astroHtml(a, rows = [], ga = null, audience = 'adult') {
     ] : [
       'Peta lahir: posisi planet dihitung secara astronomi (Astronomy Engine); pilar BaZi mengikuti aturan kalender tradisional (Li Chun, 24 titik musim, unsur tersembunyi, Ten Gods).',
       'Arti: ringkasan asosiasi tradisional (mis. Merkurius = cara berpikir, Bulan = perasaan, Mars = bertindak). Bukan hasil penelitian ilmiah — penelitian tidak menemukan bahwa peta lahir meramalkan kepribadian atau keputusan.',
-      'Perilaku di game: diukur dari pilihan nyata — besar taruhan, reaksi setelah kalah, waktu berpikir, asuransi dibanding peluang krisis, ikut pilihan terbanyak. Ukuran ini berasal dari ilmu keputusan dan keuangan perilaku.',
+      'Perilaku di game: diukur dari pilihan nyata — besar investasi, reaksi setelah kalah, waktu berpikir, asuransi dibanding peluang krisis, ikut pilihan terbanyak. Ukuran ini berasal dari ilmu keputusan dan keuangan perilaku.',
       'Cermin: aplikasi mengubah peta lahir dan perilaku game menjadi lima skor (hati-hati … berani) dengan rumus tetap, lalu membandingkannya: kategori sama = selaras, beda satu = sebagian, berlawanan = berbeda.',
       'Bagian BaZi/Astro ini dihitung tanpa AI: data yang sama selalu menghasilkan analisa yang sama. Hanya jika host menyalakan cerita AI (dan peserta setuju), ringkasannya dikirim ke AI — tanpa nama, tanggal, jam, atau kota lahir.',
       'Gunakan sebagai pertanyaan, bukan vonis: "Mana yang lebih menggambarkan dirimu — peta lahir atau caramu bermain hari ini?"'
@@ -491,7 +491,7 @@ const YEAR_ROLE = {
   output: ['Tahun ide dan ekspresi. Cocok untuk mencoba hal baru dan menunjukkan karya{mu}. Hati-hati belanja hanya karena ingin senang.', 'A year of ideas and expression. Good for trying new things and showing your work. Careful with spending just to feel good.'],
   wealth: ['Tahun uang dan peluang. Peluang lebih mudah terlihat. Pilih yang benar-benar {k} pahami, tidak perlu semua diambil.', 'A year of money and opportunity. Chances are easier to spot. Pick the ones you truly understand; you don\'t need to take them all.'],
   power: ['Tahun aturan dan tanggung jawab. Tugas di {work} bisa bertambah. Jadwal dan disiplin akan sangat membantu.', 'A year of rules and responsibility. Tasks at {work} may grow. A schedule and discipline will help a lot.'],
-  resource: ['Tahun belajar dan dukungan. Waktu yang baik untuk belajar, menabung, dan minta nasihat, bukan untuk nekat.', 'A year of learning and support. A good time to learn, save and ask for advice, not to gamble big.']
+  resource: ['Tahun belajar dan dukungan. Waktu yang baik untuk belajar, menabung, dan minta nasihat, bukan untuk nekat.', 'A year of learning and support. A good time to learn, save and ask for advice, not to take big risks.']
 };
 const HABITS = {
   wood: [['Buat rencana kecil tiap minggu, misalnya target tabungan.', 'Make a small weekly plan, such as a savings target.'], ['Pelajari satu hal baru setiap minggu.', 'Learn one new thing every week.'], ['Jalan-jalan di taman atau rawat tanaman.', 'Walk in a park or look after a plant.']],
@@ -614,7 +614,7 @@ function astroMoreHtml(a, rows, ga, V, part) {
     if (steady + windfall > 0) pts.push(steady >= windfall
       ? T('Lebih condong ke "Penghasilan tetap": cocok dengan menabung rutin dan hasil yang pasti.', 'Leans to "Steady income": suits regular saving and sure results.')
       : T('Lebih condong ke "Peluang tak terduga": tertarik pada hasil besar sekaligus. Bagus untuk berani, tapi perlu batas.', 'Leans to "Windfall": drawn to big results at once. Good for courage, but it needs limits.'));
-    if (rob >= 1) pts.push(T('Unsur "Saingan" cukup ada: keputusan uang bisa terpengaruh teman, misalnya ikut membeli atau ikut bertaruh.', 'The "Rival" piece is present: money decisions can be swayed by friends, such as buying or betting along.'));
+    if (rob >= 1) pts.push(T('Unsur "Saingan" cukup ada: keputusan uang bisa terpengaruh teman, misalnya ikut membeli atau ikut berinvestasi.', 'The "Rival" piece is present: money decisions can be swayed by friends, such as buying or investing along.'));
     if (wShare > 0.2) pts.push(d.strength === 'weak'
       ? T('Peluang banyak, tapi tenaga{mu} terbatas: pilih sedikit peluang dan jaga modal.', 'Plenty of chances but limited energy: pick a few and protect your capital.')
       : d.strength === 'strong' ? T('Elemen diri{mu} kuat, jadi biasanya sanggup memegang peluang besar.', 'Your element is strong, so you can usually handle big chances.') : '');

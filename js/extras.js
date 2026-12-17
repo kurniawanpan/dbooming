@@ -11,14 +11,14 @@ const QUOTES = [
   { q: ['Hemat pangkal kaya.', 'Thrift is the root of wealth.'], by: ['Pepatah Indonesia', 'Indonesian proverb'] },
   { q: ['Peluang besar terasa menggoda — tanyakan dulu: seberapa sering ia benar-benar muncul?', 'Big multipliers are tempting — first ask: how often do they actually come up?'], by: 'TECHWINGS' },
   { q: ['Keputusan yang baik bisa berakhir buruk karena sial. Nilailah prosesnya, bukan hanya hasilnya.', 'A good decision can end badly through bad luck. Judge the process, not only the outcome.'], by: 'TECHWINGS' },
-  { q: ['Setelah kalah, otak ingin "balas dendam". Tarik napas sebelum menaikkan taruhan.', 'After a loss your brain wants to "win it back". Breathe before raising your stake.'], by: 'TECHWINGS' },
+  { q: ['Setelah kalah, otak ingin "balas dendam". Tarik napas sebelum menaikkan investasi.', 'After a loss your brain wants to "win it back". Breathe before raising your stake.'], by: 'TECHWINGS' },
   { q: ['Asuransi bukan untuk untung — ia membeli ketenangan saat bencana benar-benar dekat.', 'Insurance is not for profit — it buys calm when disaster is truly close.'], by: 'TECHWINGS' },
   { q: ['Yang paling sering muncul belum tentu yang paling menguntungkan. Hitung EV-nya.', 'What comes up most often is not always the most profitable. Work out the EV.'], by: 'TECHWINGS' },
   { q: ['Dadu tidak punya ingatan. Tren masa lalu tidak mengubah peluang lemparan berikutnya.', 'Dice have no memory. Past trends do not change the next roll.'], by: 'TECHWINGS' },
   { q: ['Ikut keramaian terasa aman, tapi pasar tidak membayar karena kamu populer.', "Following the crowd feels safe, but markets don't pay you for being popular."], by: 'TECHWINGS' },
   { q: ['Utang mempercepat langkah — ke depan maupun ke jurang. Pahami bunganya.', 'Debt speeds you up — forward or off a cliff. Understand the interest.'], by: 'TECHWINGS' },
   { q: ['Menabung adalah membayar dirimu di masa depan terlebih dahulu.', 'Saving is paying your future self first.'], by: 'TECHWINGS' },
-  { q: ['Tidak bertaruh juga sebuah keputusan — kadang itu yang paling cerdas.', 'Not betting is also a decision — sometimes the smartest one.'], by: 'TECHWINGS' },
+  { q: ['Tidak berinvestasi juga sebuah keputusan — kadang itu yang paling cerdas.', 'Not investing is also a decision — sometimes the smartest one.'], by: 'TECHWINGS' },
   { q: ['Kenali batas rugimu sebelum bermain, bukan saat sedang panik.', 'Know your loss limit before you play, not while you panic.'], by: 'TECHWINGS' },
   { q: ['Percaya diri itu baik; terlalu percaya diri itu mahal.', 'Confidence is good; overconfidence is expensive.'], by: 'TECHWINGS' }
 ];

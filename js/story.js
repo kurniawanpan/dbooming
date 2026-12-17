@@ -78,7 +78,7 @@ const BR = {
     family: ['Mungkin mirip saat ada ketegangan dengan {fam}: setelah satu hal tidak berjalan baik, reaksi berikutnya cenderung lebih keras. Memberi jeda sebelum menjawab sering membuat percakapan lebih hangat.', 'Perhaps it is like tension with {fam}: after one thing goes wrong, the next reaction tends to be stronger. A pause before answering often keeps the conversation warm.'],
     work: { S: ['Mungkin mirip setelah nilai ulangan kurang baik: muncul dorongan untuk "membalas" dengan belajar semalaman sekaligus, padahal sedikit tapi rutin biasanya lebih berhasil.', 'Perhaps it is like after a disappointing test score: the urge to "make up for it" with one all-nighter, while a little every day usually works better.'],
             A: ['Mungkin mirip di pekerjaan: setelah satu target meleset, ada dorongan mengambil langkah yang lebih besar untuk membuktikan diri.', 'Perhaps it is like work: after one missed target there is an urge to take a bigger step to prove ourselves.'] },
-    money: ['Dalam keseharian, pola ini bisa muncul saat membeli sesuatu setelah kecewa, atau menambah "taruhan" untuk menutup kerugian — dorongannya datang dari perasaan, bukan dari rencana.', 'In daily life this can show up as buying something after a disappointment, or adding to a "bet" to cover a loss — the push comes from feelings, not from a plan.'],
+    money: ['Dalam keseharian, pola ini bisa muncul saat membeli sesuatu setelah kecewa, atau menambah "investasi" untuk menutup kerugian — dorongannya datang dari perasaan, bukan dari rencana.', 'In daily life this can show up as buying something after a disappointment, or adding to an "investment" to cover a loss — the push comes from feelings, not from a plan.'],
     free: ['Pola ini sangat manusiawi: setelah kecewa, kita ingin cepat-cepat memperbaikinya. Menyadarinya saja sudah langkah besar.', 'This is very human: after a disappointment we want to fix it fast. Simply noticing it is already a big step.']
   },
   herd: {
@@ -220,12 +220,12 @@ const bridge = (k, topic, aud) => (BR[k] ? pickT(BR[k], topic, aud) : '');
 function decisionStory(a, f, topic, aud) {
   const S = [];
   const V = s => voice(s, aud);
-  if (a.dq != null) S.push(fill(V(LX('Dari keputusan yang {k} ambil, sekitar {d}% secara hitungan lebih baik daripada tidak bertaruh{t}.', 'Of the decisions you made, about {d}% were mathematically better than passing{t}.')),
+  if (a.dq != null) S.push(fill(V(LX('Dari keputusan yang {k} ambil, sekitar {d}% secara hitungan lebih baik daripada tidak berinvestasi{t}.', 'Of the decisions you made, about {d}% were mathematically better than passing{t}.')),
     { d: Math.round(a.dq), t: a.speed != null ? fill(V(LX(', dan biasanya {k} mengunci dalam ±{s} detik', ', and you usually locked in within ±{s} seconds')), { s: Math.round(a.speed) }) : '' }));
   let key = 'balanced';
   if (a.chase >= 1 && f.chase) {
     key = 'chase';
-    S.push(fill(V(LX('Di ronde {r}, setelah turun {l} poin di ronde {pr}, taruhan{mu} naik dari {a}% ke {b}% modal. Mungkin ada dorongan untuk segera menebusnya.', 'In round {r}, after dropping {l} points in round {pr}, your stake rose from {a}% to {b}% of capital. Perhaps there was an urge to win it back quickly.')),
+    S.push(fill(V(LX('Di ronde {r}, setelah turun {l} poin di ronde {pr}, investasi{mu} naik dari {a}% ke {b}% modal. Mungkin ada dorongan untuk segera menebusnya.', 'In round {r}, after dropping {l} points in round {pr}, your stake rose from {a}% to {b}% of capital. Perhaps there was an urge to win it back quickly.')),
       { r: f.chase.r, l: fmt(f.chase.loss), pr: f.chase.pr, a: f.chase.from, b: f.chase.to }));
   } else if (a.conformity != null && a.conformity >= 55 && f.herd) {
     key = 'herd';
@@ -243,7 +243,7 @@ function decisionStory(a, f, topic, aud) {
     S.push(V(LX('{K} memberi waktu untuk menimbang sebelum mengunci — jarang terburu-buru.', 'You took time to weigh things before locking in — rarely rushed.')));
   }
   if (a.overconf != null) {
-    if (a.overconf > 15) { S.push(fill(V(LX('Rata-rata {k} merasa {c}% yakin, sedangkan peluang nyata taruhan{mu} {p}%. Mungkin harapan ikut mewarnai perkiraan.', 'On average you felt {c}% sure while the real chance of your bets was {p}%. Perhaps hope coloured the estimate.')), { c: Math.round(a.confAvg), p: Math.round(a.expHit) })); if (key === 'balanced') key = 'overconf'; }
+    if (a.overconf > 15) { S.push(fill(V(LX('Rata-rata {k} merasa {c}% yakin, sedangkan peluang nyata investasi{mu} {p}%. Mungkin harapan ikut mewarnai perkiraan.', 'On average you felt {c}% sure while the real chance of your investments was {p}%. Perhaps hope coloured the estimate.')), { c: Math.round(a.confAvg), p: Math.round(a.expHit) })); if (key === 'balanced') key = 'overconf'; }
     else if (a.overconf < -15) { S.push(fill(V(LX('Rata-rata {k} merasa {c}% yakin, padahal peluang nyatanya {p}%.', 'On average you felt {c}% sure, while the real chance was {p}%.')), { c: Math.round(a.confAvg), p: Math.round(a.expHit) })); if (key === 'balanced') key = 'underconf'; }
     else if (key === 'balanced') { S.push(fill(V(LX('Rasa yakin{mu} ({c}%) dekat sekali dengan peluang nyata ({p}%).', 'Your confidence ({c}%) was very close to the real chance ({p}%).')), { c: Math.round(a.confAvg), p: Math.round(a.expHit) })); key = 'calibrated'; }
   }
@@ -262,7 +262,7 @@ function financeStory(a, f, rows, topic, aud) {
     if (f.maxStake) S.push(fill(V(LX('Porsi terbesar ada di ronde {r}: {p}% modal dalam satu keputusan (hasil {n}). Mungkin saat itu peluangnya terasa sangat menjanjikan.', 'The biggest share was in round {r}: {p}% of capital in one decision (result {n}). Perhaps the chance felt very promising then.')), { r: f.maxStake.r, p: f.maxStake.pct, n: signed(f.maxStake.net) }));
   } else if ((a.avgStake || 0) < 6 || a.passRate > 50) {
     key = 'cautious';
-    S.push(fill(V(LX('Rata-rata {k} hanya memasang {s}% modal per ronde{x}.', 'On average you staked only {s}% of capital per round{x}.')), { s: (a.avgStake || 0).toFixed(0), x: f.passRun ? fill(LX(', dan sempat {n} ronde berturut-turut tidak bertaruh (sampai ronde {r})', ', including {n} rounds in a row without a bet (to round {r})'), { n: f.passRun.n, r: f.passRun.to }) : '' }));
+    S.push(fill(V(LX('Rata-rata {k} hanya memasang {s}% modal per ronde{x}.', 'On average you staked only {s}% of capital per round{x}.')), { s: (a.avgStake || 0).toFixed(0), x: f.passRun ? fill(LX(', dan sempat {n} ronde berturut-turut tidak berinvestasi (sampai ronde {r})', ', including {n} rounds in a row without investing (to round {r})'), { n: f.passRun.n, r: f.passRun.to }) : '' }));
   } else {
     S.push(fill(V(LX('Rata-rata {k} memasang {s}% modal per ronde — cukup terukur.', 'On average you staked {s}% of capital per round — fairly measured.')), { s: (a.avgStake || 0).toFixed(0) }));
   }
@@ -363,7 +363,7 @@ const QL = {
               family: ['Rencana besar apa yang menggoda bagi{mu} atau keluarga? Bagaimana menimbang peluang dan risikonya bersama?', 'Which big plan tempts you or your family? How could you weigh its chances and risks together?'],
               work: ['Di {work}, kapan mengejar hasil besar itu layak, dan kapan lebih baik menumpuk hasil kecil yang pasti?', 'At {work}, when is chasing a big result worth it, and when is stacking small sure wins better?'],
               money: ['Tawaran "cepat untung" seperti apa yang paling menggoda bagi{mu}? Bagaimana {k} akan mengeceknya?', 'What kind of "quick win" offer tempts you most? How would you check it?'],
-              free: ['Apa mimpi besar{mu}, dan berapa yang siap {k} pertaruhkan untuk itu?', 'What is your big dream, and how much are you ready to risk for it?'] },
+              free: ['Apa mimpi besar{mu}, dan berapa risiko yang siap {k} ambil untuk itu?', 'What is your big dream, and how much are you ready to risk for it?'] },
   favourite: { free: ['Pilihan "aman" apa yang selalu {k} ambil? Apakah benar-benar menguntungkan dalam jangka panjang?', 'Which "safe" option do you always take? Does it truly pay off over time?'] },
   calmRisk: { free: ['Bagaimana {k} tahu kapan risiko sedang tinggi dalam hidup sehari-hari?', 'How do you notice when risk is high in everyday life?'] }
 };
@@ -382,7 +382,7 @@ function personalQuestions(a, f, keys, topic, aud) {
   const V = s => voice(s, aud);
   const Q = [];
   const momentQ = {
-    chase: f.chase && fill(V(LX('Di ronde {r} taruhan{mu} naik setelah rugi. Apa yang {k} rasakan saat itu?', 'In round {r} your stake rose after a loss. What were you feeling at that moment?')), { r: f.chase.r }),
+    chase: f.chase && fill(V(LX('Di ronde {r} investasi{mu} naik setelah rugi. Apa yang {k} rasakan saat itu?', 'In round {r} your stake rose after a loss. What were you feeling at that moment?')), { r: f.chase.r }),
     herd: f.herd && fill(V(LX('Di ronde {r} {k} memilih {a} seperti kebanyakan teman. Apa alasan{mu} sendiri?', 'In round {r} you chose {a} like most of the room. What was your own reason?')), { r: f.herd.r, a: charName(f.herd.c) }),
     fast: f.fastest && fill(V(LX('Di ronde {r} {k} memutuskan dalam {s} detik. Apa yang membuat{mu} begitu yakin?', 'In round {r} you decided in {s} seconds. What made you so sure?')), { r: f.fastest.r, s: Math.round(f.fastest.s) }),
     heavy: f.maxStake && fill(V(LX('Di ronde {r} {k} memasang {p}% modal. Kalau diulang, berapa yang akan {k} pasang?', 'In round {r} you staked {p}% of capital. If you replayed it, how much would you stake?')), { r: f.maxStake.r, p: f.maxStake.pct }),

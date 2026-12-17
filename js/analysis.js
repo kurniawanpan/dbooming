@@ -147,33 +147,33 @@ function analyzeDeep(rows) {
 }
 
 const PSY = {
-  calibrated: ['Keyakinanmu terkalibrasi: rata-rata yakin {0}%, peluang nyata taruhanmu {1}%.', 'Well calibrated: you felt {0}% sure on average and the real chance was {1}%.'],
+  calibrated: ['Keyakinanmu terkalibrasi: rata-rata yakin {0}%, peluang nyata investasimu {1}%.', 'Well calibrated: you felt {0}% sure on average and the real chance was {1}%.'],
   saver: ['Menyisihkan modal ke tabungan — sebagian kekayaan aman dari krisis.', 'You set capital aside in savings — part of your wealth stayed safe from crises.'],
-  overconf: ['Terlalu percaya diri: rata-rata yakin {0}%, padahal peluang nyata taruhanmu hanya {1}%.', 'Overconfident: you felt {0}% sure on average, but the real chance was only {1}%.'],
-  underconf: ['Kurang percaya diri: rata-rata yakin {0}%, padahal peluang nyata taruhanmu {1}%.', 'Underconfident: you felt {0}% sure on average while the real chance was {1}%.'],
+  overconf: ['Terlalu percaya diri: rata-rata yakin {0}%, padahal peluang nyata investasimu hanya {1}%.', 'Overconfident: you felt {0}% sure on average, but the real chance was only {1}%.'],
+  underconf: ['Kurang percaya diri: rata-rata yakin {0}%, padahal peluang nyata investasimu {1}%.', 'Underconfident: you felt {0}% sure on average while the real chance was {1}%.'],
   debt: ['Masih menyisakan utang {0} di akhir permainan — bunga pinjaman diam-diam menggerus kekayaan.', 'Ended with {0} still owed — loan interest quietly eats into wealth.'],
-  dqHigh: ['Membaca peluang dengan baik: {0}% keputusanmu bernilai harapan (EV) lebih baik daripada tidak bertaruh.', 'Reads the odds well: {0}% of your decisions had better expected value than passing.'],
+  dqHigh: ['Membaca peluang dengan baik: {0}% keputusanmu bernilai harapan (EV) lebih baik daripada tidak berinvestasi.', 'Reads the odds well: {0}% of your decisions had better expected value than passing.'],
   bestSpot: ['Saat ada peluang emas (EV positif), kamu menangkapnya {0}% dari kesempatan.', 'When a golden opportunity (positive EV) appeared, you took it {0}% of the time.'],
   insSmart: ['Disiplin proteksi: membeli asuransi justru saat risikonya nyata.', 'Disciplined protection: you insured exactly when the risk was real.'],
-  calmLoss: ['Tenang setelah kalah — tidak "membalas dendam" dengan taruhan lebih besar.', 'Calm after losses — no "revenge" bets.'],
+  calmLoss: ['Tenang setelah kalah — tidak "membalas dendam" dengan investasi lebih besar.', 'Calm after losses — no "revenge" investments.'],
   independent: ['Berpikir mandiri — jarang ikut-ikutan pilihan mayoritas kelas.', 'Independent thinker — rarely followed the crowd.'],
-  consistent: ['Konsisten mengatur besar taruhan; tidak mudah terombang-ambing.', 'Consistent position sizing; not easily swayed.'],
+  consistent: ['Konsisten mengatur besar investasi; tidak mudah terombang-ambing.', 'Consistent position sizing; not easily swayed.'],
   deliberate: ['Mengambil waktu untuk menimbang sebelum mengunci keputusan.', 'Takes time to weigh options before locking in.'],
-  dqLow: ['Hanya {0}% keputusan yang secara matematis lebih baik daripada tidak bertaruh — banyak pilihan "terasa menarik" tapi merugi jangka panjang.', 'Only {0}% of decisions beat passing mathematically — many choices "felt good" but lose long-term.'],
-  longshot: ['{0}% taruhanmu di pengali besar (Ruby/Gold/Diamond) — tanda longshot bias: tertarik hadiah besar walau peluangnya kecil.', '{0}% of your stakes went to big multipliers — a sign of longshot bias.'],
-  favourite: ['{0}% taruhanmu di Bronze Coin — terasa "aman" karena sering muncul, padahal ×1 hampir selalu merugi jangka panjang.', '{0}% of your stakes were on Bronze Coin — feels "safe" because it appears often, yet ×1 almost always loses long-term.'],
-  chase: ['Menaikkan taruhan setelah kalah ({0}×) — pola loss chasing, keputusan yang digerakkan emosi.', 'Raised stakes right after losing ({0}×) — a loss-chasing pattern driven by emotion.'],
-  houseMoney: ['Setelah menang, taruhan cenderung membesar — "house money effect": merasa sedang beruntung.', 'Stakes grew after wins — the "house money effect": feeling lucky.'],
+  dqLow: ['Hanya {0}% keputusan yang secara matematis lebih baik daripada tidak berinvestasi — banyak pilihan "terasa menarik" tapi merugi jangka panjang.', 'Only {0}% of decisions beat passing mathematically — many choices "felt good" but lose long-term.'],
+  longshot: ['{0}% investasimu di pengali besar (Ruby/Gold/Diamond) — tanda longshot bias: tertarik hadiah besar walau peluangnya kecil.', '{0}% of your stakes went to big multipliers — a sign of longshot bias.'],
+  favourite: ['{0}% investasimu di Bronze Coin — terasa "aman" karena sering muncul, padahal ×1 hampir selalu merugi jangka panjang.', '{0}% of your stakes were on Bronze Coin — feels "safe" because it appears often, yet ×1 almost always loses long-term.'],
+  chase: ['Menaikkan investasi setelah kalah ({0}×) — pola loss chasing, keputusan yang digerakkan emosi.', 'Raised stakes right after losing ({0}×) — a loss-chasing pattern driven by emotion.'],
+  houseMoney: ['Setelah menang, investasi cenderung membesar — "house money effect": merasa sedang beruntung.', 'Stakes grew after wins — the "house money effect": feeling lucky.'],
   prospect: ['Lebih nekat saat sedang rugi ({0}% modal) dibanding saat untung ({1}%) — sesuai Prospect Theory: manusia mengambil risiko lebih besar untuk menghindari rugi.', 'Riskier when behind ({0}% of capital) than when ahead ({1}%) — classic Prospect Theory.'],
   underIns: ['{0}× melewatkan asuransi saat risikonya besar — optimisme berlebih ("tidak akan kena").', 'Skipped insurance {0}× when risk was high — optimism bias ("it won\'t hit me").'],
   overIns: ['{0}× membayar asuransi saat risikonya kecil — kehati-hatian yang mahal.', 'Paid for insurance {0}× when risk was small — costly caution.'],
   herding: ['{0}% pilihanmu sama dengan pilihan terpopuler kelas — kecenderungan ikut arus (herding).', '{0}% of your picks matched the class favourite — herding tendency.'],
   fast: ['Memutuskan sangat cepat (median < 6 detik) — intuitif, tapi berisiko terburu-buru.', 'Decides very fast (median < 6 s) — intuitive but may be rushed.'],
   hesitant: ['{0}× kehabisan waktu tanpa keputusan — ragu-ragu bisa sama mahalnya dengan salah pilih.', 'Ran out of time {0}× — hesitation can be as costly as a wrong pick.'],
-  frozen: ['Hampir tidak pernah bertaruh — menghindari risiko total juga berarti melewatkan peluang bagus.', 'Rarely bet at all — total risk avoidance also means missing good opportunities.'],
+  frozen: ['Hampir tidak pernah berinvestasi — menghindari risiko total juga berarti melewatkan peluang bagus.', 'Rarely invested at all — total risk avoidance also means missing good opportunities.'],
   qOdds: ['Saat memilih aset, apa yang paling kamu perhatikan: besar hadiahnya atau peluangnya? Bagaimana kalau keduanya dikalikan?', 'When picking an asset, did you look at the prize or the odds? What if you multiply both?'],
   qSafe: ['Apa arti "aman" bagimu? Apakah pilihan yang sering menang selalu pilihan yang menguntungkan?', 'What does "safe" mean to you? Is the option that wins often always the profitable one?'],
-  qEmotion: ['Ingat ronde setelah kamu kalah/menang besar: apa yang kamu rasakan, dan bagaimana itu mengubah taruhanmu?', 'Recall the round after a big loss/win: what did you feel, and how did it change your bet?'],
+  qEmotion: ['Ingat ronde setelah kamu kalah/menang besar: apa yang kamu rasakan, dan bagaimana itu mengubah investasimu?', 'Recall the round after a big loss/win: what did you feel, and how did it change your investment?'],
   qRisk: ['Kapan asuransi layak dibeli? Coba bandingkan harga premi dengan (peluang × kerugian yang dihindari).', 'When is insurance worth it? Compare the premium with (probability × loss avoided).'],
   qSocial: ['Seberapa sering kamu melirik pilihan teman sebelum memutuskan? Kapan ikut mayoritas itu bijak?', 'How often did you check friends\' choices first? When is following the majority wise?'],
   qPause: ['Apa yang terjadi di kepalamu dalam 5 detik terakhir sebelum mengunci? Apa satu pertanyaan yang bisa kamu tanyakan dulu?', 'What happened in your head in the last 5 seconds before locking? What one question could you ask first?'],
@@ -198,7 +198,7 @@ function analysisHtml(a, opts = {}) {
     <div class="psy-head"><span class="arch" style="background:${ARCH[a.key].color}22;color:${ARCH[a.key].color};border:1px solid ${ARCH[a.key].color}66;font-size:14px">${esc(archName(a.key))}</span>
       <span class="muted" style="font-size:13px;font-weight:700">${esc(archDesc(a.key))}</span></div>
     <div class="meters">
-      ${meter(en ? 'Decision quality (EV)' : 'Kualitas keputusan (EV)', a.dq, 100, pct, en ? 'share of decisions better than passing' : 'porsi keputusan yang lebih baik daripada tidak bertaruh')}
+      ${meter(en ? 'Decision quality (EV)' : 'Kualitas keputusan (EV)', a.dq, 100, pct, en ? 'share of decisions better than passing' : 'porsi keputusan yang lebih baik daripada tidak berinvestasi')}
       ${meter(en ? 'Risk appetite' : 'Selera risiko', a.avgStake, 30, v => v.toFixed(1) + '% ' + (en ? 'of capital/round' : 'modal/ronde'))}
       ${meter(en ? 'Longshot preference' : 'Suka pengali besar', a.longshot, 100, pct)}
       ${meter(en ? 'Follows the crowd' : 'Ikut mayoritas', a.conformity, 100, pct)}

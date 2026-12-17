@@ -681,7 +681,7 @@ function roundDetailHtml(sc, g) {
     else { res = '−' + fmt(v); cls = 'neg'; }
     out.push(line(`${pic(k)} ${esc(charName(k))} ×${CHARACTERS[k].leverage} • ${esc(LX('pasang', 'stake'))} ${fmt(v)}`, res, cls));
   });
-  if (!bets.length) out.push(line('🙅 ' + esc(LX('Tidak bertaruh ronde ini', 'No bet this round')), '0', 'muted'));
+  if (!bets.length) out.push(line('🙅 ' + esc(LX('Tidak berinvestasi ronde ini', 'No investment this round')), '0', 'muted'));
   if (n.insCost) out.push(line(`🛡 ${esc(LX('Asuransi', 'Insurance'))} ${(d.ins || []).map(pic).join('')}`, '−' + fmt(n.insCost), 'neg'));
   if (n.kind === 'eel') out.push(line(`${n.insured ? '🛡' : '💥'} ${esc(LX('Kena krisis', 'Crisis hit'))} (−${Math.round(n.rate * 100)}% ${esc(LX('sisa modal', 'of remaining cash'))})`, '−' + fmt(n.penalty), 'neg'));
   out.push(`<div class="rd-row total"><span>${esc(LX('Hasil investasi ronde ini', 'This round\'s result'))}</span><b class="${sc.net > 0 ? 'pos' : sc.net < 0 ? 'neg' : 'muted'}">${signed(sc.net)}</b></div>`);
@@ -710,7 +710,7 @@ function pBoardHtml() {
     if (!pk) return '';
     const parts = Object.entries(pk.bets || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span class="bchip"><img src="${artSrc(k)}" alt="">${fmt(v)}</span>`);
     (pk.ins || []).forEach(k => parts.push(`<span class="bchip ins">🛡<img src="${artSrc(k)}" alt=""></span>`));
-    if (!parts.length) parts.push(`<span class="bchip pass">${esc(LX('tidak bertaruh', 'pass'))}</span>`);
+    if (!parts.length) parts.push(`<span class="bchip pass">${esc(LX('tidak berinvestasi', 'pass'))}</span>`);
     return `<span class="bchips">${parts.join('')}</span>`;
   };
   const row = (r, rank) => `<div class="tb-row ${r.uid === NET.uid ? 'me' : ''}"><span class="bl-rk">${rank}</span>

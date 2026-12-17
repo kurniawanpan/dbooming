@@ -561,8 +561,8 @@ const TRIAL_INFO = {
                ['Asuransi punya harga kecil, tapi memotong kerugian menjadi 5% / 10%.', 'Insurance costs a little, but cuts the loss to 5% / 10%.'],
                ['Putuskan sendiri: beli asuransi atau tidak? Setelah dadu, kita bandingkan hasilnya.', 'Your call: buy insurance or not? After the dice we compare the results.']] },
   3: { icon: '🏦', title: ['Latihan 3 — Tabungan & pinjaman', 'Practice 3 — Savings & loans'],
-       focus: [['Tabungan: poin yang disimpan aman dari krisis dan bertambah 2% per ronde — tapi tidak ikut bertaruh.', 'Savings: stored points are safe from crises and grow 2% per round — but they are not in play.'],
-               ['Pinjaman: menambah kas untuk bertaruh, tapi berbunga 5% per ronde (maks 500) dan tetap harus dibayar.', 'Loan: adds cash to bet with, but costs 5% per round (max 500) and must be repaid.'],
+       focus: [['Tabungan: poin yang disimpan aman dari krisis dan bertambah 2% per ronde — tapi tidak ikut berinvestasi.', 'Savings: stored points are safe from crises and grow 2% per round — but they are not in play.'],
+               ['Pinjaman: menambah kas untuk berinvestasi, tapi berbunga 5% per ronde (maks 500) dan tetap harus dibayar.', 'Loan: adds cash to invest with, but costs 5% per round (max 500) and must be repaid.'],
                ['Kekayaan bersih = kas + tabungan − utang. Itu yang menentukan peringkat.', 'Net worth = cash + savings − debt. That decides the ranking.'],
                ['Coba salah satu: menabung sedikit, atau meminjam sedikit — lalu lihat efeknya.', 'Try one: save a little, or borrow a little — then watch the effect.']] }
 };
@@ -822,7 +822,7 @@ const OPT_TIPS = {
   'revealSteps:true': ['Angka langkah dadu (2–12) tampil di papan dan kartu aset.', 'Step numbers (2–12) appear on the board and asset cards.'],
   'revealSteps:false': ['Angka langkah disembunyikan, pemain menghitung kotak sendiri di papan.', 'Step numbers are hidden; players count the tiles themselves.'],
   'events:off': ['Tidak ada kartu berita pasar. Aturan tiap ronde selalu sama.', 'No market news cards; every round follows the same rules.'],
-  'events:some': ['Sesekali (±25% ronde) muncul berita pasar yang mengubah aturan satu ronde, mis. harga asuransi naik atau batas taruhan dilipatgandakan.', 'Occasionally (~25% of rounds) a news card changes one round\'s rules, e.g. pricier insurance or a doubled bet limit.'],
+  'events:some': ['Sesekali (±25% ronde) muncul berita pasar yang mengubah aturan satu ronde, mis. harga asuransi naik atau batas investasi dilipatgandakan.', 'Occasionally (~25% of rounds) a news card changes one round\'s rules, e.g. pricier insurance or a doubled investment limit.'],
   'events:often': ['Berita pasar lebih sering (±40% ronde) — suasana pasar lebih bergejolak.', 'News cards appear more often (~40% of rounds) — a more volatile market.'],
   'bank:true': ['Pemain bisa menabung (+2%/ronde, aman dari krisis) dan meminjam (bunga 5%/ronde, maks 500).', 'Players can save (+2%/round, safe from crises) and borrow (5%/round interest, max 500).'],
   'bank:false': ['Tanpa tabungan & pinjaman — fokus pada peluang dan asuransi saja.', 'No savings or loans — focus on odds and insurance only.'],
@@ -889,7 +889,7 @@ function scheduleHtml() {
   const sel = (i, k, opts, v) => `<select class="num-input" onchange="setStage(${i}, '${k}', this.value)">${opts.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
   const num = (i, k, v, step = 10) => `<input class="num-input" type="number" step="${step}" min="${k === 'from' ? 1 : 10}" ${k === 'from' ? 'max="15"' : ''} value="${v}" onchange="setStage(${i}, '${k}', this.value)">`;
   return `<div class="sched">
-    <div class="sched-row head"><span data-tip="${esc(LX('Aturan di baris ini berlaku mulai ronde ini sampai baris berikutnya.', 'This row applies from this round until the next row.'))}">${esc(t('fromRound'))} ⓘ</span><span data-tip="${esc(LX('Taruhan terkecil per aset. Memaksa pemain ikut menanggung risiko minimal.', 'Smallest bet per asset — forces a minimum risk.'))}">${esc(t('minBet'))} ⓘ</span><span data-tip="${esc(LX('Taruhan terbesar per aset. Membatasi pemain agar tidak mempertaruhkan semuanya sekaligus.', 'Largest bet per asset — stops players betting everything at once.'))}">${esc(t('maxBet'))} ⓘ</span><span data-tip="${esc(LX('Kelipatan tombol chip di HP (mis. 10 → +10, +20, +50, +100).', 'Chip button step on phones (e.g. 10 → +10, +20, +50, +100).'))}">${esc(t('chipStep'))} ⓘ</span><span data-tip="${esc(LX('Berapa aset berbeda yang boleh dipilih dalam satu ronde (diversifikasi).', 'How many different assets may be picked in one round (diversification).'))}">${esc(t('slots'))} ⓘ</span><span></span></div>
+    <div class="sched-row head"><span data-tip="${esc(LX('Aturan di baris ini berlaku mulai ronde ini sampai baris berikutnya.', 'This row applies from this round until the next row.'))}">${esc(t('fromRound'))} ⓘ</span><span data-tip="${esc(LX('Investasi terkecil per aset. Memaksa pemain ikut menanggung risiko minimal.', 'Smallest investment per asset — forces a minimum risk.'))}">${esc(t('minBet'))} ⓘ</span><span data-tip="${esc(LX('Investasi terbesar per aset. Membatasi pemain agar tidak menanam semuanya sekaligus.', 'Largest investment per asset — stops players putting everything in at once.'))}">${esc(t('maxBet'))} ⓘ</span><span data-tip="${esc(LX('Kelipatan tombol chip di HP (mis. 10 → +10, +20, +50, +100).', 'Chip button step on phones (e.g. 10 → +10, +20, +50, +100).'))}">${esc(t('chipStep'))} ⓘ</span><span data-tip="${esc(LX('Berapa aset berbeda yang boleh dipilih dalam satu ronde (diversifikasi).', 'How many different assets may be picked in one round (diversification).'))}">${esc(t('slots'))} ⓘ</span><span></span></div>
     ${H.schedule.map((r, i) => `<div class="sched-row">
       ${num(i, 'from', r.from, 1)}${num(i, 'minBet', r.minBet)}${num(i, 'maxBet', r.maxBet)}${sel(i, 'chipStep', [10, 20, 50, 100], r.chipStep)}${sel(i, 'maxBetsPerRound', [1, 2, 3], r.maxBetsPerRound)}
       <button class="kick" onclick="removeStage(${i})" ${H.schedule.length > 1 ? '' : 'disabled style="opacity:.2"'}>✕</button></div>`).join('')}
@@ -1031,7 +1031,7 @@ function updateGame() {
     <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
       ${H.trialNo ? `<div class="round-box trial"><span class="lbl">🎓 ${esc(LX('Latihan', 'Practice'))}</span><span class="val">${H.trialNo}<span class="muted" style="font-size:22px"> / 3</span></span></div>` : `<div class="round-box"><span class="lbl">${esc(t('round'))}</span><span class="val">${H.round}<span class="muted" style="font-size:22px"> / ${H.maxRounds}</span></span></div>`}
       ${H.phase === 'BRIEF' ? '' : `<span class="pill ${pillCls}"><span class="dot ${H.phase === 'BETTING' ? 'pulse' : ''}"></span>${esc(phaseLabel())}</span>`}
-      <span class="pill">🎰 ${esc(t('rulesNow', { min: r.minBet, max: r.maxBet, s: r.maxBetsPerRound }))}</span>
+      <span class="pill">📋 ${esc(t('rulesNow', { min: r.minBet, max: r.maxBet, s: r.maxBetsPerRound }))}</span>
       ${H.rules && H.rules.event ? `<span class="pill gold event-pill">📰 ${esc(eventTitle(H.rules.event))}</span>` : ''}
       ${H.demo ? `<span class="pill demo-pill">🧪 ${esc(LX('MODE COBA', 'TRY MODE'))}</span>` : `<span class="pill">${esc(t('roomLocked'))}</span>`}
     </div>
@@ -1250,7 +1250,7 @@ function betChipsHtml(b) {
   if (bk.save < 0) parts.push(`<span class="bchip bank">🏦 −${fmt(-bk.save)}</span>`);
   if (bk.loan > 0) parts.push(`<span class="bchip loan">💳 +${fmt(bk.loan)}</span>`);
   if (bk.loan < 0) parts.push(`<span class="bchip bank">💳 −${fmt(-bk.loan)}</span>`);
-  if (!parts.length) parts.push(`<span class="bchip pass">${esc(LX('tidak bertaruh', 'pass'))}</span>`);
+  if (!parts.length) parts.push(`<span class="bchip pass">${esc(LX('tidak berinvestasi', 'pass'))}</span>`);
   return `<span class="bchips">${parts.join('')}</span>`;
 }
 

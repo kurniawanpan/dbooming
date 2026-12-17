@@ -14,7 +14,7 @@ const MARKET_EVENTS = {
   boom:      { icon: '🚀', t: ['Rally {a}!', '{a} rally!'], d: ['Harga {a} melonjak — pengalinya ×2 ronde ini.', '{a} is surging — its multiplier is doubled this round.'] },
   fear:      { icon: '😱', t: ['Pasar panik', 'Market panic'], d: ['Premi asuransi naik 2× ronde ini.', 'Insurance premiums are doubled this round.'] },
   calm:      { icon: '🕊', t: ['Pasar tenang', 'Calm markets'], d: ['Premi asuransi diskon 50% ronde ini.', 'Insurance premiums are 50% off this round.'] },
-  liquidity: { icon: '💧', t: ['Likuiditas melimpah', 'Flood of liquidity'], d: ['Batas taruhan maksimal ×2 ronde ini.', 'The maximum stake is doubled this round.'] },
+  liquidity: { icon: '💧', t: ['Likuiditas melimpah', 'Flood of liquidity'], d: ['Batas investasi maksimal ×2 ronde ini.', 'The maximum stake is doubled this round.'] },
   rate:      { icon: '🏦', t: ['Bunga naik', 'Rate hike'], d: ['Bunga tabungan & pinjaman ×2 ronde ini.', 'Savings and loan interest are doubled this round.'], needsBank: true }
 };
 const evOf = rules => (rules && rules.event && MARKET_EVENTS[rules.event.id]) ? rules.event : null;
@@ -137,9 +137,9 @@ function settlePlayer(p, landedChar, ctx) {
 
 // ---------------- behaviour analysis (end report) ----------------
 const ARCH = {
-  observer:   { id: ['Pengamat', 'Observer'], color: '#9fb3d6', d: ['Lebih banyak mengamati daripada bertaruh.', 'Watched more than they bet.'] },
+  observer:   { id: ['Pengamat', 'Observer'], color: '#9fb3d6', d: ['Lebih banyak mengamati daripada berinvestasi.', 'Watched more than they invested.'] },
   protector:  { id: ['Penjaga Modal', 'Capital Keeper'], color: '#4cc3ff',
-                d: ['Mengutamakan keamanan modal: taruhan kecil dan rajin memakai proteksi.', 'Puts safety first: small stakes and regular protection.'] },
+                d: ['Mengutamakan keamanan modal: investasi kecil dan rajin memakai proteksi.', 'Puts safety first: small stakes and regular protection.'] },
   strategic:  { id: ['Penyeimbang', 'Balancer'], color: '#2ee6c5',
                 d: ['Menyeimbangkan peluang dan perlindungan.', 'Balances opportunity and protection.'] },
   aggressive: { id: ['Pemburu Peluang', 'Opportunity Hunter'], color: '#ffa94d',
