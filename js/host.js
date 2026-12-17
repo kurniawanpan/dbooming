@@ -81,7 +81,7 @@ async function changeRoom() {
   sfx.tap();
 }
 
-// Players this host can still take into games (pulsa left). MAIN HOST: no limit
+// Players this host can still take into games (kuota left). MAIN HOST: no limit
 const hostCap = () => NET.isAdmin ? Infinity : leftOf(NET.hostRec);
 function setRoomFull(full) {
   if (H.roomFull === full) return;
@@ -107,7 +107,7 @@ function onRoster(v) {
       }
       if (realN() >= cap) { // package limit reached for this game
         NET.api.remove(R('roster/' + uid)).catch(() => {});
-        toast(fill(LX('{n} tidak bisa masuk: sisa pulsa Anda {c} pemain. Isi pulsa supaya lebih banyak pemain bisa ikut.', '{n} could not join: you have player credit for {c}. Top up so more players can join.'), { n: name, c: cap }), 'bad');
+        toast(fill(LX('{n} tidak bisa masuk: sisa kuota Anda {c} pemain. Tambah kuota supaya lebih banyak pemain bisa ikut.', '{n} could not join: you have player quota for {c}. Add quota so more players can join.'), { n: name, c: cap }), 'bad');
         continue;
       }
       H.players[uid] = {
@@ -189,24 +189,24 @@ const clearSnapshot = () => { try { localStorage.removeItem('dbooming_host_snaps
 // =====================================================================
 // Game flow
 // =====================================================================
-// Take one pulsa per player in this game, read fresh from the database (MAIN HOST: free)
+// Take one kuota per player in this game, read fresh from the database (MAIN HOST: free)
 async function chargePulsa(n) {
   if (NET.isAdmin) return true;
   const path = 'hosts/' + NET.uid;
   let rec;
-  try { rec = await NET.api.get(path); } catch (e) { toast(LX('Tidak bisa membaca sisa pulsa. Cek internet lalu coba lagi.', 'Could not read your player credit. Check the internet and try again.'), 'bad'); return false; }
+  try { rec = await NET.api.get(path); } catch (e) { toast(LX('Tidak bisa membaca sisa kuota. Cek internet lalu coba lagi.', 'Could not read your player quota. Check the internet and try again.'), 'bad'); return false; }
   if (rec) NET.hostRec = rec;
   const left = leftOf(rec);
   if (n > left) {
-    toast(fill(LX('Pulsa kurang: ada {n} pemain, sisa pulsa {l}. Isi pulsa atau keluarkan {d} pemain.', 'Not enough credit: {n} players, {l} left. Top up or remove {d} players.'), { n, l: left, d: n - left }), 'bad');
+    toast(fill(LX('Kuota kurang: ada {n} pemain, sisa kuota {l}. Tambah kuota atau keluarkan {d} pemain.', 'Not enough quota: {n} players, {l} left. Add quota or remove {d} players.'), { n, l: left, d: n - left }), 'bad');
     openTopup();
     return false;
   }
   try { await NET.api.set(path + '/used', usedOf(rec) + n); }
-  catch (e) { toast(LX('Gagal memotong pulsa: ', 'Could not use credit: ') + (e.code || e.message), 'bad'); return false; }
+  catch (e) { toast(LX('Gagal memotong kuota: ', 'Could not use quota: ') + (e.code || e.message), 'bad'); return false; }
   NET.hostRec = Object.assign({}, rec, { used: usedOf(rec) + n });
   { const hc = document.getElementById('hdr-credit'); if (hc) hc.textContent = leftOf(NET.hostRec); }
-  toast(fill(LX('{n} pulsa terpakai • sisa {l}', '{n} credits used • {l} left'), { n, l: leftOf(NET.hostRec) }), 'ok');
+  toast(fill(LX('{n} kuota terpakai • sisa {l}', '{n} players used • {l} left'), { n, l: leftOf(NET.hostRec) }), 'ok');
   return true;
 }
 
@@ -411,7 +411,7 @@ function continueGame() {
 }
 
 // =====================================================================
-// Mode Coba (try mode): 5 robots, 5 rounds, no credit, no email, no AI
+// Mode Coba (try mode): 5 robots, 5 rounds, no quota, no email, no AI
 // =====================================================================
 const BOTS = [
   { uid: 'bot1', name: 'Robot Andi', style: 'bold' },
@@ -436,7 +436,7 @@ async function startDemo() {
       capital: START_CAPITAL, savings: 0, loan: 0, ledger: [], bet: null, lockSec: null, team: '', aiOk: false, topic: '' };
   });
   Object.assign(H.presence, botPresence());
-  toast(LX('🧪 Mode Coba dimulai: 5 robot ikut main, pulsa tidak terpakai.', '🧪 Try mode started: 5 robots join in, no credit used.'), 'ok');
+  toast(LX('🧪 Mode Coba dimulai: 5 robot ikut main, kuota tidak terpakai.', '🧪 Try mode started: 5 robots join in, no quota used.'), 'ok');
   await startGame(true);
 }
 
@@ -764,12 +764,12 @@ function accountPills() {
   const u = NET.api && NET.api.user ? NET.api.user() : null;
   if (!u || u.anon) return '';
   if (isTrialHost()) return `<span class="pill acct" title="${esc(u.email)}">👤 ${esc(u.email)}</span>` +
-    `<button class="icon-btn credit-btn trial-pill" onclick="openTrialInfo()" title="${esc(LX('Trial gratis: sisa pulsa pemain', 'Free trial: player credit left'))}">🎁 Trial • <b id="hdr-credit">${leftOf(NET.hostRec)}</b>/${quotaOf(NET.hostRec)}</button>` +
+    `<button class="icon-btn credit-btn trial-pill" onclick="openTrialInfo()" title="${esc(LX('Trial gratis: sisa kuota pemain', 'Free trial: player quota left'))}">🎁 Trial • <b id="hdr-credit">${leftOf(NET.hostRec)}</b>/${quotaOf(NET.hostRec)}</button>` +
     `<button class="icon-btn upgrade-btn" onclick="openUpgrade()">👑 Upgrade</button>` +
     (NET.mode === 'firebase' ? `<button class="icon-btn ref-btn" onclick="openReferral()" title="${esc(LX('Ajak host lain', 'Invite a host'))}">🤝 ${LX('Ajak', 'Invite')}</button>` : '') +
     (['LOBBY', 'ENDED'].includes(H.phase) ? `<button class="icon-btn" onclick="gateSignOut()" title="${esc(LX('Keluar', 'Sign out'))}">⎋</button>` : '');
   return `<span class="pill acct" title="${esc(u.email)}">👤 ${esc(u.email)}</span>` +
-    (NET.mode === 'firebase' && !isMainHost() && NET.hostRec ? `<button class="icon-btn credit-btn" onclick="openTopup()" title="${esc(LX('Sisa pulsa pemain — ketuk untuk isi ulang', 'Player credit left — tap to top up'))}">🎫 <b id="hdr-credit">${leftOf(NET.hostRec)}</b> ${LX('pulsa', 'credits')}</button>` : '') +
+    (NET.mode === 'firebase' && !isMainHost() && NET.hostRec ? `<button class="icon-btn credit-btn" onclick="openTopup()" title="${esc(LX('Sisa kuota pemain — ketuk untuk tambah kuota', 'Player quota left — tap to add quota'))}">🎫 <b id="hdr-credit">${leftOf(NET.hostRec)}</b> ${LX('kuota', 'quota')}</button>` : '') +
     (NET.mode === 'firebase' ? `<button class="icon-btn ref-btn" onclick="openReferral()" title="${esc(LX('Ajak host lain', 'Invite a host'))}">🤝 ${LX('Ajak host', 'Invite')}</button>` : '') +
     (isMainHost() ? `<button class="icon-btn" onclick="adminOpen()" title="MAIN HOST">👑</button>` : '') +
     (['LOBBY', 'ENDED'].includes(H.phase) ? `<button class="icon-btn" onclick="gateSignOut()" title="${esc(LX('Keluar', 'Sign out'))}">⎋</button>` : '');
@@ -923,7 +923,7 @@ function lobbyHtml() {
           <div class="pulsa-line" id="pulsa-line"></div>
           <div class="player-chips" id="lobby-players"></div>
         </div>
-        <div class="start-btns lobby-start"><button class="btn btn-ghost btn-xl demo-btn" id="demo-btn" onclick="startDemo()" data-tip="${esc(LX('Coba permainan sendiri: 5 robot ikut main, 5 ronde, tidak memakai pulsa. Scan QR dengan 1 HP lain untuk ikut sebagai pemain.', 'Try the game yourself: 5 robots play along, 5 rounds, no credit used. Scan the QR with 1 other phone to join as a player.'))}">🧪 ${esc(LX('Mode Coba', 'Try mode'))}</button>
+        <div class="start-btns lobby-start"><button class="btn btn-ghost btn-xl demo-btn" id="demo-btn" onclick="startDemo()" data-tip="${esc(LX('Coba permainan sendiri: 5 robot ikut main, 5 ronde, tidak memakai kuota. Scan QR dengan 1 HP lain untuk ikut sebagai pemain.', 'Try the game yourself: 5 robots play along, 5 rounds, no quota used. Scan the QR with 1 other phone to join as a player.'))}">🧪 ${esc(LX('Mode Coba', 'Try mode'))}</button>
           <button class="btn btn-primary btn-xl" id="start-btn" onclick="startGame()">▶ ${esc(t('startGame'))}</button></div>
       </div>
       <div class="lobby-right">
@@ -987,7 +987,7 @@ function refreshPlayers() {
     document.getElementById('pcount').textContent = ps.length;
     if (H.phase === 'LOBBY' && H.view === 'lobby') setRoomFull(ps.length >= cap); // a top-up reopens the room
     const pl = document.getElementById('pulsa-line');
-    if (pl) pl.innerHTML = cap === Infinity ? '' : `<span class="${cap < ps.length || cap === 0 ? 'bad' : cap - ps.length <= 10 ? 'warn' : ''}">🎫 ${esc(fill(LX('Sisa pulsa: {l} pemain', 'Player credit left: {l}'), { l: cap }))}${ps.length ? ' • ' + esc(fill(LX('game ini memakai {n}', 'this game uses {n}'), { n: ps.length })) : ''}</span>${isTrialHost() ? `<button class="btn btn-ghost pulsa-btn" onclick="openTrialInfo()">👑 ${esc(LX('Upgrade', 'Upgrade'))}</button>` : `<button class="btn btn-ghost pulsa-btn" onclick="openTopup()">➕ ${esc(LX('Isi pulsa', 'Top up'))}</button>`}`;
+    if (pl) pl.innerHTML = cap === Infinity ? '' : `<span class="${cap < ps.length || cap === 0 ? 'bad' : cap - ps.length <= 10 ? 'warn' : ''}">🎫 ${esc(fill(LX('Sisa kuota: {l} pemain', 'Player quota left: {l}'), { l: cap }))}${ps.length ? ' • ' + esc(fill(LX('game ini memakai {n}', 'this game uses {n}'), { n: ps.length })) : ''}</span>${isTrialHost() ? `<button class="btn btn-ghost pulsa-btn" onclick="openTrialInfo()">👑 ${esc(LX('Upgrade', 'Upgrade'))}</button>` : `<button class="btn btn-ghost pulsa-btn" onclick="openTopup()">➕ ${esc(LX('Tambah kuota', 'Add quota'))}</button>`}`;
     list.innerHTML = ps.length ? ps.map(p => `
       <div class="pchip ${H.presence[p.uid] ? '' : 'offline'}">
         <div class="avatar" style="background:${avatarColor(p.name)}">${esc(initials(p.name))}</div>

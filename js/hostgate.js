@@ -52,7 +52,7 @@ function payBoxHtml(uid, price, refCode = '', plan = DEFAULT_PLAN) {
   return `<div class="paybox">
     <div class="pb-k">${LX('Biaya akses HOST', 'HOST access fee')} • <span id="pb-plan">${esc(planName(plan))}</span></div>
     <div class="pb-price"><span id="pb-amt">${rupiah(price)}</span> <s id="pb-old" class="pb-old" ${disc ? '' : 'hidden'}>${rupiah(full)}</s>
-      <small>${LX('sekali bayar • pulsa pemain tidak hangus', 'one-time • player credits never expire')}</small>
+      <small>${LX('sekali bayar • kuota pemain tidak hangus', 'one-time • player quota never expires')}</small>
       <small id="pb-refnote" class="pb-refnote" ${disc ? '' : 'hidden'}>🎟 ${LX('Potongan referal', 'Referral discount')} −${rupiah(REF_DISCOUNT)}${refCode ? ' • ' + esc(refCode) : ''}</small></div>
     <div class="pb-row"><span>${LX('Bank', 'Bank')}</span><b>${HOST_BANK.bank}</b></div>
     <div class="pb-row"><span>${LX('No. rekening', 'Account no.')}</span><b class="mono">${HOST_BANK.number}</b><button class="btn btn-ghost pb-copy" onclick="navigator.clipboard && navigator.clipboard.writeText('${HOST_BANK.number}'); toast('${LX('Disalin', 'Copied')}', 'ok')">⧉</button></div>
@@ -100,7 +100,7 @@ function screenSignIn() {
       <div class="gate-card">
         <div class="gate-ico">${trial ? '🎁' : '👑'}</div>
         <h2>${trial ? LX('Coba gratis sebagai HOST', 'Try HOST for free') : reg ? LX('Daftar sebagai HOST', 'Register as HOST') : LX('Masuk sebagai HOST', 'Sign in as HOST')}</h2>
-        ${trial ? `<p class="muted" style="font-weight:800">${LX('Langkah 1 dari 2: masuk dengan akun Google. Gratis ' + TRIAL_CREDITS + ' pulsa pemain, tanpa transfer.', 'Step 1 of 2: sign in with your Google account. ' + TRIAL_CREDITS + ' free player credits, no transfer.')}</p>` : ''}
+        ${trial ? `<p class="muted" style="font-weight:800">${LX('Langkah 1 dari 2: masuk dengan akun Google. Gratis ' + TRIAL_CREDITS + ' kuota pemain, tanpa transfer.', 'Step 1 of 2: sign in with your Google account. ' + TRIAL_CREDITS + '-player free quota, no transfer.')}</p>` : ''}
         ${reg && !trial ? `<p class="muted" style="font-weight:800">${LX('Langkah 1 dari 3: masuk dengan akun Google yang akan menerima laporan analisa pemain.', 'Step 1 of 3: sign in with the Google account that will receive the players\' analysis reports.')}</p>` : ''}
         <p class="muted">${LX('HOST memandu permainan di proyektor dan menerima laporan analisa setiap pemain lewat email. Masuk atau daftar dengan akun Google untuk mulai memandu permainan.', 'The HOST runs the game on the projector and receives every player\'s report by email. Sign in or sign up with Google to start hosting games.')}</p>
         <button class="btn btn-primary btn-xl g-btn" id="g-signin"><span class="g-logo">G</span> ${LX('Masuk dengan Google', 'Sign in with Google')}</button>
@@ -136,14 +136,14 @@ function screenRegisterForm(u, rec) {
             <span class="plan-name">${esc(planName(k))}</span>
             <span class="plan-price">${rupiah(P.price)}</span>
             <span class="plan-who">${esc(P.who[LANG === 'en' ? 1 : 0])}</span>
-            <span class="plan-cap">🎫 ${LX(P.cap + ' pulsa pemain', P.cap + ' player credits')}</span>
-            <span class="plan-feat">✓ ${LX('Tanpa batas waktu, pulsa tidak hangus', 'No time limit, credits never expire')}</span>
+            <span class="plan-cap">🎫 ${LX(P.cap + ' kuota pemain', P.cap + '-player quota')}</span>
+            <span class="plan-feat">✓ ${LX('Tanpa batas waktu, kuota tidak hangus', 'No time limit, quota never expires')}</span>
             <span class="plan-feat">✓ ${LX('Main berapa kali pun, kapan saja', 'Run as many games as you like, any time')}</span>
             <span class="plan-feat">✓ ${LX('Laporan analisa tiap pemain ke email, plus profil BaZi & astrologi bila pemain isi tanggal lahir', 'Analysis report for every player by email, plus a BaZi & astrology profile when the player gives a birth date')}</span>
             <span class="plan-feat">✓ ${LX('Cerita analisa AI sudah termasuk', 'AI analysis story included')}</span>
             <span class="plan-feat">✓ ${LX('Rekap hasil & file CSV ke email Anda', 'Results summary & CSV file to your email')}</span>
-            <span class="plan-feat">✓ ${LX('Bisa isi ulang pulsa kapan saja', 'Top up credits any time')}</span>
-            <span class="plan-feat">✓ ${LX('Link ajak sendiri: +' + REF_BONUS + ' pulsa tiap host berbayar yang bergabung lewat link-mu', 'Your own invite link: +' + REF_BONUS + ' credits for every paying host who joins through it')}</span></button>`; };
+            <span class="plan-feat">✓ ${LX('Bisa tambah kuota kapan saja', 'Add quota any time')}</span>
+            <span class="plan-feat">✓ ${LX('Link ajak sendiri: +' + REF_BONUS + ' kuota tiap host berbayar yang bergabung lewat link-mu', 'Your own invite link: +' + REF_BONUS + ' quota for every paying host who joins through it')}</span></button>`; };
     const bankHtml = () => `${payBoxHtml(u.uid, price(), ref ? ref.code : '', plan)}
           <ol class="gate-steps">
             <li>${LX('Transfer', 'Transfer')} <b class="r-amt">${rupiah(price())}</b> ${LX('ke rekening di atas. Tulis berita transfer', 'to the account above with the note')} <b>${hostRef(u.uid)}</b>.</li>
@@ -168,7 +168,7 @@ function screenRegisterForm(u, rec) {
       <div class="gate-grid">
         <div class="gate-card left">
           <h2>${v.plan === 'trial' ? LX('Upgrade akses HOST', 'Upgrade HOST access') : LX('Daftar sebagai HOST', 'Register as HOST')}</h2>
-          ${v.plan === 'trial' || v.fromTrial ? `<div class="trial-note">🎁 ${LX('Pulsa trial yang tersisa diganti dengan pulsa paket barumu setelah pembayaran dicek. Bonus dari link ajakmu berlaku untuk host berbayar yang bergabung setelah upgrade.', 'Any trial credit left is replaced by your new package credit once the payment is checked. Your invite link earns bonuses for paying hosts who join after the upgrade.')}</div>` : ''}
+          ${v.plan === 'trial' || v.fromTrial ? `<div class="trial-note">🎁 ${LX('Kuota trial yang tersisa diganti dengan kuota paket barumu setelah pembayaran dicek. Bonus dari link ajakmu berlaku untuk host berbayar yang bergabung setelah upgrade.', 'Any trial quota left is replaced by your new package quota once the payment is checked. Your invite link earns bonuses for paying hosts who join after the upgrade.')}</div>` : ''}
           <p class="muted" style="font-weight:800">${QRIS_ON ? LX('Langkah 2 dari 3: isi data di sini, pilih paket di samping, lalu bayar.', 'Step 2 of 3: fill in your details here, choose a package alongside, then pay.') : LX('Langkah 2 dari 3: isi data di sini, pilih paket di samping, lalu transfer.', 'Step 2 of 3: fill in your details here, choose a package alongside, then transfer.')}</p>
           <p class="muted">${QRIS_ON ? LX('Bayar dengan QRIS dan akunmu langsung aktif, atau transfer BCA yang dicek manual.', 'Pay by QRIS and your account goes live at once, or make a BCA transfer that is checked by hand.') : LX('Isi data di bawah, transfer biaya akses, lalu kirim permintaan aktivasi. Akunmu aktif setelah pembayaran dicek.', 'Fill in your details, transfer the access fee, then send the activation request. Your account goes live once the payment is checked.')}</p>
           <div class="field"><label>${LX('Nama lengkap', 'Full name')} *</label><input id="r-name" maxlength="60" value="${esc(v.name || u.name || '')}"></div>
@@ -186,12 +186,12 @@ function screenRegisterForm(u, rec) {
           </div>
           <button class="btn btn-primary btn-xl" id="r-send" style="width:100%;margin-top:12px">${sendLabel()}</button>
           ${v.plan === 'trial' ? `<button class="gate-link trial-link" id="r-back" type="button">← ${LX('Kembali ke trial', 'Back to the trial')}</button>` : ''}
-          ${v.plan === 'trial' || v.fromTrial ? '' : `<button class="gate-link trial-link" id="r-trial" type="button">🎁 ${LX('Belum yakin? Coba gratis dulu dengan ' + TRIAL_CREDITS + ' pulsa pemain', 'Not sure yet? Try it free first with ' + TRIAL_CREDITS + ' player credits')}</button>`}
+          ${v.plan === 'trial' || v.fromTrial ? '' : `<button class="gate-link trial-link" id="r-trial" type="button">🎁 ${LX('Belum yakin? Coba gratis dulu dengan ' + TRIAL_CREDITS + ' kuota pemain', 'Not sure yet? Try it free first with ' + TRIAL_CREDITS + '-player quota')}</button>`}
         </div>
         <div class="gate-card right">
           <h3 class="pk-title">${LX('Pilih paket HOST', 'Choose a HOST package')}</h3>
           <div class="plan-grid">${planCard('family')}${planCard('trainer')}</div>
-          <div class="muted pk-note">${LX('1 pulsa = 1 pemain ikut 1 game, dipotong saat game dimulai. Isi ulang: +50 pemain ' + rupiah(TOPUPS[0].price) + ' • +100 ' + rupiah(TOPUPS[1].price) + ' • +250 ' + rupiah(TOPUPS[2].price) + '.', '1 credit = 1 player in 1 game, taken when the game starts. Top-ups: +50 players ' + rupiah(TOPUPS[0].price) + ' • +100 ' + rupiah(TOPUPS[1].price) + ' • +250 ' + rupiah(TOPUPS[2].price) + '.')}</div>
+          <div class="muted pk-note">${LX('1 kuota = 1 pemain ikut 1 game, dipotong saat game dimulai. Tambahan kuota: +50 pemain ' + rupiah(TOPUPS[0].price) + ' • +100 ' + rupiah(TOPUPS[1].price) + ' • +250 ' + rupiah(TOPUPS[2].price) + '.', 'Each player in each game uses 1 from the quota, taken when the game starts. Extra quota: +50 players ' + rupiah(TOPUPS[0].price) + ' • +100 ' + rupiah(TOPUPS[1].price) + ' • +250 ' + rupiah(TOPUPS[2].price) + '.')}</div>
           <div id="pay-area">${payHtml()}</div>
         </div>
       </div>`);
@@ -287,14 +287,14 @@ function waProofLink(u, rec) {
   const msg = LX(
     'Halo Admin CASHINO ROYALE, saya *' + rec.name + '*' + (rec.org ? ' (' + rec.org + ')' : '') + ' sudah mendaftar sebagai HOST.\n' +
     '• Email: ' + u.email + '\n' +
-    '• Paket: ' + planName(planOf(rec)) + ' (' + HOST_PLANS[planOf(rec)].cap + ' pulsa pemain)\n' +
+    '• Paket: ' + planName(planOf(rec)) + ' (' + HOST_PLANS[planOf(rec)].cap + ' kuota pemain)\n' +
     '• Jumlah transfer: ' + rupiah(priceOf(rec)) + (rec.referral ? ' (kode referal ' + rec.referral + ')' : '') + '\n' +
     '• Pengirim: ' + rec.payer + ', tanggal ' + rec.paidOn + '\n' +
     '• Berita transfer: ' + rec.ref + '\n' +
     'Berikut saya lampirkan bukti transfernya. Mohon diaktifkan, terima kasih 🙏',
     'Hello CASHINO ROYALE Admin, I am *' + rec.name + '*' + (rec.org ? ' (' + rec.org + ')' : '') + ' and I have registered as a HOST.\n' +
     '• Email: ' + u.email + '\n' +
-    '• Package: ' + planName(planOf(rec)) + ' (' + HOST_PLANS[planOf(rec)].cap + ' player credits)\n' +
+    '• Package: ' + planName(planOf(rec)) + ' (' + HOST_PLANS[planOf(rec)].cap + '-player quota)\n' +
     '• Amount transferred: ' + rupiah(priceOf(rec)) + (rec.referral ? ' (referral code ' + rec.referral + ')' : '') + '\n' +
     '• Sender: ' + rec.payer + ', date ' + rec.paidOn + '\n' +
     '• Transfer note: ' + rec.ref + '\n' +
@@ -359,7 +359,7 @@ async function notifyOwner() {
   } catch (e) {}
 }
 
-// ---------- Free trial: sign up alone, TRIAL_CREDITS player credits, no transfer ----------
+// ---------- Free trial: sign up alone, TRIAL_CREDITS player quota, no transfer ----------
 function screenTrial(u, rec) {
   return new Promise(resolve => {
     const v = rec || {};
@@ -384,16 +384,16 @@ function screenTrial(u, rec) {
         <div class="gate-card right">
           <h3 class="pk-title">${LX('Isi trial gratis', 'What the free trial includes')}</h3>
           <ul class="trial-feats">
-            ${feat(true, LX(TRIAL_CREDITS + ' pulsa pemain (1 pulsa = 1 pemain ikut 1 game)', TRIAL_CREDITS + ' player credits (1 credit = 1 player in 1 game)'))}
-            ${feat(true, LX('Mode Coba dengan 5 bot, gratis tanpa memakai pulsa', 'Practice Mode with 5 bots, free and uses no credit'))}
+            ${feat(true, LX(TRIAL_CREDITS + ' kuota pemain (1 kuota = 1 pemain ikut 1 game)', TRIAL_CREDITS + '-player quota (each player in each game uses 1)'))}
+            ${feat(true, LX('Mode Coba dengan 5 bot, gratis tanpa memakai kuota', 'Practice Mode with 5 bots, free and uses no quota'))}
             ${feat(true, LX('Mode Sekolah, papan skor, dan analisa tiap pemain di layar', 'School mode, the scoreboard and each player\'s analysis on screen'))}
             ${feat(false, LX('Cerita analisa AI', 'AI analysis story'))}
             ${feat(false, LX('Laporan analisa ke email', 'Analysis reports by email'))}
             ${feat(false, LX('Mode Workshop dan profil BaZi & astrologi', 'Workshop mode and the BaZi & astrology profile'))}
             ${feat(true, LX('Link ajak sendiri untuk dibagikan ke teman', 'Your own invite link to share with friends'))}
-            ${feat(false, LX('Bonus +' + REF_BONUS + ' pulsa dari host berbayar yang kamu ajak (berlaku setelah upgrade)', '+' + REF_BONUS + ' credit bonus for paying hosts you invite (after you upgrade)'))}
+            ${feat(false, LX('Bonus +' + REF_BONUS + ' kuota dari host berbayar yang kamu ajak (berlaku setelah upgrade)', '+' + REF_BONUS + ' quota bonus for paying hosts you invite (after you upgrade)'))}
           </ul>
-          <div class="trial-up">👑 ${LX('Upgrade kapan saja ke Classic (' + rupiah(HOST_PLANS.family.price) + ', ' + HOST_PLANS.family.cap + ' pulsa) atau Royale (' + rupiah(HOST_PLANS.trainer.price) + ', ' + HOST_PLANS.trainer.cap + ' pulsa) untuk membuka semuanya.', 'Upgrade any time to Classic (' + rupiah(HOST_PLANS.family.price) + ', ' + HOST_PLANS.family.cap + ' credits) or Royale (' + rupiah(HOST_PLANS.trainer.price) + ', ' + HOST_PLANS.trainer.cap + ' credits) to unlock everything.')}</div>
+          <div class="trial-up">👑 ${LX('Upgrade kapan saja ke Classic (' + rupiah(HOST_PLANS.family.price) + ', ' + HOST_PLANS.family.cap + ' kuota) atau Royale (' + rupiah(HOST_PLANS.trainer.price) + ', ' + HOST_PLANS.trainer.cap + ' kuota) untuk membuka semuanya.', 'Upgrade any time to Classic (' + rupiah(HOST_PLANS.family.price) + ', ' + HOST_PLANS.family.cap + ' quota) or Royale (' + rupiah(HOST_PLANS.trainer.price) + ', ' + HOST_PLANS.trainer.cap + ' quota) to unlock everything.')}</div>
         </div>
       </div>`);
     function invHtml() { return `<div class="invite-by">🤝 ${LX('Diajak oleh', 'Invited by')} <b>${esc(inv.name || inv.code)}</b></div>`; }
@@ -431,7 +431,7 @@ function screenTrial(u, rec) {
           if (inv) { try { await NET.api.set('refCodes/' + inv.code + '/uses/' + u.uid, true); } catch (e) {} try { localStorage.removeItem('cr_ref'); } catch (e) {} }
           ssDel('cr_trial'); try { localStorage.removeItem('cr_team'); } catch (e) {}
           sfx.win();
-          toast(LX('Trial HOST aktif! Kamu punya ' + TRIAL_CREDITS + ' pulsa pemain gratis.', 'Your HOST trial is live! You have ' + TRIAL_CREDITS + ' free player credits.'), 'ok');
+          toast(LX('Trial HOST aktif! Kamu punya ' + TRIAL_CREDITS + ' kuota pemain gratis.', 'Your HOST trial is live! You have ' + TRIAL_CREDITS + '-player free quota.'), 'ok');
           resolve('active');
         } catch (e) { toast(await trialWhy(u, data, e), 'bad', 12000); }
       };
@@ -480,7 +480,7 @@ function screenDisabled(u, rec) {
 async function hostGate() {
   const bayar = new URLSearchParams(location.search).get('bayar');
   if (bayar) {
-    setTimeout(() => toast(bayar === 'ok' ? LX('Pembayaran QRIS diterima. Akses dan pulsa diperbarui dalam beberapa detik.', 'QRIS payment received. Access and credit update in a few seconds.') : LX('Pembayaran QRIS dibatalkan atau gagal. Tidak ada yang ditagih.', 'The QRIS payment was cancelled or failed. Nothing was charged.'), bayar === 'ok' ? 'ok' : 'bad', 8000), 600);
+    setTimeout(() => toast(bayar === 'ok' ? LX('Pembayaran QRIS diterima. Akses dan kuota diperbarui dalam beberapa detik.', 'QRIS payment received. Access and quota update in a few seconds.') : LX('Pembayaran QRIS dibatalkan atau gagal. Tidak ada yang ditagih.', 'The QRIS payment was cancelled or failed. Nothing was charged.'), bayar === 'ok' ? 'ok' : 'bad', 8000), 600);
     setTimeout(() => { try { const q = new URLSearchParams(location.search); q.delete('bayar'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) {} }, 60000);
   }
   for (;;) {
@@ -535,7 +535,7 @@ function openUpgrade() {
   location.href = location.pathname + '?host=1';
 }
 
-// Keeps this host's record (package, pulsa) live while the app is open
+// Keeps this host's record (package, kuota) live while the app is open
 function watchHostRec(u, rec) {
   NET.hostRec = rec; NET.plan = planOf(rec);
   if (NET.hostUnsub) NET.hostUnsub();
@@ -548,7 +548,7 @@ function watchHostRec(u, rec) {
   });
 }
 
-// ---------- "Isi pulsa": buy more player credit (transfer + WhatsApp, added by the MAIN HOST) ----------
+// ---------- "Isi kuota": buy more player quota (transfer + WhatsApp, added by the MAIN HOST) ----------
 async function openTopup() {
   const u = NET.api.user(); if (!u || u.anon || NET.isAdmin) return;
   await qrisOn();
@@ -560,22 +560,22 @@ async function openTopup() {
   const waLink = () => {
     const o = TOPUPS[pick], rec = NET.hostRec || {};
     const msg = LX(
-      'Halo Admin CASHINO ROYALE, saya *' + (rec.name || u.name || u.email) + '* mau isi pulsa pemain.\n' +
-      '• Email: ' + u.email + '\n• Isi pulsa: +' + o.n + ' pemain\n• Jumlah transfer: ' + rupiah(o.price) + '\n• Berita transfer: ' + hostRef(u.uid) + '\n' +
+      'Halo Admin CASHINO ROYALE, saya *' + (rec.name || u.name || u.email) + '* mau tambah kuota pemain.\n' +
+      '• Email: ' + u.email + '\n• Tambah kuota: +' + o.n + ' pemain\n• Jumlah transfer: ' + rupiah(o.price) + '\n• Berita transfer: ' + hostRef(u.uid) + '\n' +
       'Berikut saya lampirkan bukti transfernya. Terima kasih 🙏',
-      'Hello CASHINO ROYALE Admin, I am *' + (rec.name || u.name || u.email) + '* and I would like to top up player credit.\n' +
-      '• Email: ' + u.email + '\n• Top-up: +' + o.n + ' players\n• Amount transferred: ' + rupiah(o.price) + '\n• Transfer note: ' + hostRef(u.uid) + '\n' +
+      'Hello CASHINO ROYALE Admin, I am *' + (rec.name || u.name || u.email) + '* and I would like to add player quota.\n' +
+      '• Email: ' + u.email + '\n• Extra quota: +' + o.n + ' players\n• Amount transferred: ' + rupiah(o.price) + '\n• Transfer note: ' + hostRef(u.uid) + '\n' +
       'Attached is my transfer proof. Thank you 🙏');
     return 'https://wa.me/' + OWNER_WA + '?text=' + encodeURIComponent(msg);
   };
   const draw = () => {
     m.innerHTML = `<div class="modal-card ref-card" onclick="event.stopPropagation()">
-      <div class="card-title">🎫 ${LX('Isi pulsa pemain', 'Top up player credit')}</div>
-      <p class="card-sub">${LX('Sisa pulsa sekarang', 'Credit left now')}: <b id="topup-left">${leftOf(NET.hostRec)}</b> ${LX('pemain', 'players')}. ${LX('1 pulsa = 1 pemain ikut 1 game. Pulsa tidak hangus.', '1 credit = 1 player in 1 game. Credits never expire.')}</p>
+      <div class="card-title">🎫 ${LX('Tambah kuota pemain', 'Add player quota')}</div>
+      <p class="card-sub">${LX('Sisa kuota sekarang', 'Quota left now')}: <b id="topup-left">${leftOf(NET.hostRec)}</b> ${LX('pemain', 'players')}. ${LX('1 kuota = 1 pemain ikut 1 game. Kuota tidak hangus.', 'Each player in each game uses 1 from the quota. Quota never expire.')}</p>
       <div class="plan-grid topup-grid">${TOPUPS.map((o, i) => `<button type="button" class="plan-card ${pick === i ? 'on' : ''}" data-i="${i}"><span class="plan-name">+${o.n} ${LX('pemain', 'players')}</span><span class="plan-price">${rupiah(QRIS_ON ? qrisPrice(o.price) : o.price)}</span>${QRIS_ON ? `<small class="plan-alt">QRIS • BCA ${rupiah(o.price)}</small>` : ''}</button>`).join('')}</div>
       ${QRIS_ON ? `<div class="qris-top">
         <button class="btn btn-primary btn-xl" id="tq-go" style="width:100%">⚡ ${LX('Bayar QRIS', 'Pay by QRIS')} ${rupiah(qrisPrice(TOPUPS[pick].price))}</button>
-        <small class="muted">${LX('Sudah termasuk biaya QRIS. Pulsa langsung bertambah begitu pembayaran masuk.', 'QRIS fee included. Credit is added as soon as the payment lands.')}</small>
+        <small class="muted">${LX('Sudah termasuk biaya QRIS. Kuota langsung bertambah begitu pembayaran masuk.', 'QRIS fee included. Quota is added as soon as the payment lands.')}</small>
         <div class="or-line">${LX('atau transfer BCA, dicek manual', 'or BCA transfer, checked by hand')}</div>
       </div>` : ''}
       <div class="paybox" style="margin-top:12px">
@@ -586,7 +586,7 @@ async function openTopup() {
         <div class="pb-row"><span>${LX('Atas nama', 'Account name')}</span><b>${esc(HOST_BANK.name)}</b></div>
         <div class="pb-row"><span>${LX('Berita transfer', 'Transfer note')}</span><b class="mono">${hostRef(u.uid)}</b></div>
       </div>
-      <p class="muted" style="font-size:13px">${LX('Setelah transfer, kirim bukti lewat WhatsApp. Pulsa ditambahkan setelah pembayaran dicek, dan langsung terlihat di layar ini.', 'After transferring, send the proof on WhatsApp. Credit is added once the payment is checked and shows up on this screen right away.')}</p>
+      <p class="muted" style="font-size:13px">${LX('Setelah transfer, kirim bukti lewat WhatsApp. Kuota ditambahkan setelah pembayaran dicek, dan langsung terlihat di layar ini.', 'After transferring, send the proof on WhatsApp. Quota is added once the payment is checked and shows up on this screen right away.')}</p>
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">
         <button class="btn btn-ghost" onclick="this.closest('.modal').remove()">${LX('Tutup', 'Close')}</button>
         <a class="btn wa-btn" href="${waLink()}" target="_blank" rel="noopener"><span class="wa-ico">✆</span> ${LX('Kirim bukti via WhatsApp', 'Send proof on WhatsApp')}</a>
@@ -599,7 +599,7 @@ async function openTopup() {
   document.body.appendChild(m);
 }
 
-// Trial host: credit left, what the trial leaves out, and the way to upgrade
+// Trial host: quota left, what the trial leaves out, and the way to upgrade
 function openTrialInfo(fromReferral) {
   const prev = document.getElementById('trial-modal'); if (prev) prev.remove();
   const left = leftOf(NET.hostRec);
@@ -608,13 +608,13 @@ function openTrialInfo(fromReferral) {
   m.innerHTML = `<div class="modal-card ref-card" onclick="event.stopPropagation()">
     <div class="card-title">🎁 ${LX('Trial HOST gratis', 'Free HOST trial')}</div>
     <p class="card-sub">${fromReferral
-      ? LX('Kode referal terbuka setelah upgrade. Setelah itu kamu dapat +' + REF_BONUS + ' pulsa pemain setiap kali host baru bergabung lewat link-mu, dan mereka hemat ' + rupiah(REF_DISCOUNT) + '.', 'Your referral code opens after the upgrade. Then you get +' + REF_BONUS + ' player credits every time a new host joins through your link, and they save ' + rupiah(REF_DISCOUNT) + '.')
-      : LX('Sisa pulsa trial: <b>' + left + ' dari ' + quotaOf(NET.hostRec) + '</b>. Pulsa trial tidak bisa diisi ulang. Upgrade untuk membuka semuanya.', 'Trial credit left: <b>' + left + ' of ' + quotaOf(NET.hostRec) + '</b>. Trial credit can\'t be topped up. Upgrade to unlock everything.')}</p>
+      ? LX('Kode referal terbuka setelah upgrade. Setelah itu kamu dapat +' + REF_BONUS + ' kuota pemain setiap kali host baru bergabung lewat link-mu, dan mereka hemat ' + rupiah(REF_DISCOUNT) + '.', 'Your referral code opens after the upgrade. Then you get +' + REF_BONUS + ' player quota every time a new host joins through your link, and they save ' + rupiah(REF_DISCOUNT) + '.')
+      : LX('Sisa kuota trial: <b>' + left + ' dari ' + quotaOf(NET.hostRec) + '</b>. Kuota trial tidak bisa ditambah. Upgrade untuk membuka semuanya.', 'Trial quota left: <b>' + left + ' of ' + quotaOf(NET.hostRec) + '</b>. Trial quota can\'t be increased. Upgrade to unlock everything.')}</p>
     <ul class="trial-feats">
-      <li class="ok"><b>✓</b><span>${LX('Classic: ' + HOST_PLANS.family.cap + ' pulsa, ' + rupiah(HOST_PLANS.family.price) + ' sekali bayar', 'Classic: ' + HOST_PLANS.family.cap + ' credits, ' + rupiah(HOST_PLANS.family.price) + ' one-time')}</span></li>
-      <li class="ok"><b>✓</b><span>${LX('Royale: ' + HOST_PLANS.trainer.cap + ' pulsa, ' + rupiah(HOST_PLANS.trainer.price) + ' sekali bayar', 'Royale: ' + HOST_PLANS.trainer.cap + ' credits, ' + rupiah(HOST_PLANS.trainer.price) + ' one-time')}</span></li>
+      <li class="ok"><b>✓</b><span>${LX('Classic: ' + HOST_PLANS.family.cap + ' kuota, ' + rupiah(HOST_PLANS.family.price) + ' sekali bayar', 'Classic: ' + HOST_PLANS.family.cap + '-player quota, ' + rupiah(HOST_PLANS.family.price) + ' one-time')}</span></li>
+      <li class="ok"><b>✓</b><span>${LX('Royale: ' + HOST_PLANS.trainer.cap + ' kuota, ' + rupiah(HOST_PLANS.trainer.price) + ' sekali bayar', 'Royale: ' + HOST_PLANS.trainer.cap + '-player quota, ' + rupiah(HOST_PLANS.trainer.price) + ' one-time')}</span></li>
       <li class="ok"><b>✓</b><span>${LX('Cerita analisa AI, laporan ke email, Mode Workshop dengan BaZi & astrologi', 'AI analysis story, email reports, Workshop mode with BaZi & astrology')}</span></li>
-      <li class="ok"><b>✓</b><span>${LX('Bonus +' + REF_BONUS + ' pulsa untuk tiap host berbayar yang bergabung lewat link-mu setelah upgrade', '+' + REF_BONUS + ' credits for every paying host who joins through your link after the upgrade')}</span></li>
+      <li class="ok"><b>✓</b><span>${LX('Bonus +' + REF_BONUS + ' kuota untuk tiap host berbayar yang bergabung lewat link-mu setelah upgrade', '+' + REF_BONUS + ' quota for every paying host who joins through your link after the upgrade')}</span></li>
     </ul>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">
       <button class="btn btn-ghost" onclick="this.closest('.modal').remove()">${LX('Nanti saja', 'Later')}</button>
@@ -684,24 +684,24 @@ async function openReferral() {
   const intro = LX('Halo! Saya memakai *CASHINO ROYALE*, simulasi keuangan, pengambilan keputusan & risiko untuk kelas dan workshop. Setiap pemain dapat laporan analisa pribadi di akhir permainan.\n\n',
     'Hi! I use *CASHINO ROYALE*, a finance, decision & risk simulation for classes and workshops. Every player gets a personal analysis report at the end.\n\n');
   const msg = intro + (trial
-    ? LX('Coba jadi HOST *gratis* dengan ' + TRIAL_CREDITS + ' pulsa pemain lewat link saya:\n\n👉 ' + link,
-         'Try being a HOST *for free* with ' + TRIAL_CREDITS + ' player credits through my link:\n\n👉 ' + link)
-    : LX('Coba jadi HOST *gratis* dulu (' + TRIAL_CREDITS + ' pulsa pemain), atau langsung daftar paket dengan potongan ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(F) + ' → ' + rupiah(F - REF_DISCOUNT) + ', Royale ' + rupiah(T) + ' → ' + rupiah(T - REF_DISCOUNT) + '; sekali bayar, pulsa tidak hangus).\n\n👉 ' + link,
-         'Try being a HOST *for free* first (' + TRIAL_CREDITS + ' player credits), or register for a package straight away and save ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(F) + ' → ' + rupiah(F - REF_DISCOUNT) + ', Royale ' + rupiah(T) + ' → ' + rupiah(T - REF_DISCOUNT) + '; one-time fee, credits never expire).\n\n👉 ' + link));
+    ? LX('Coba jadi HOST *gratis* dengan ' + TRIAL_CREDITS + ' kuota pemain lewat link saya:\n\n👉 ' + link,
+         'Try being a HOST *for free* with ' + TRIAL_CREDITS + '-player quota through my link:\n\n👉 ' + link)
+    : LX('Coba jadi HOST *gratis* dulu (' + TRIAL_CREDITS + ' kuota pemain), atau langsung daftar paket dengan potongan ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(F) + ' → ' + rupiah(F - REF_DISCOUNT) + ', Royale ' + rupiah(T) + ' → ' + rupiah(T - REF_DISCOUNT) + '; sekali bayar, kuota tidak hangus).\n\n👉 ' + link,
+         'Try being a HOST *for free* first (' + TRIAL_CREDITS + '-player quota), or register for a package straight away and save ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(F) + ' → ' + rupiah(F - REF_DISCOUNT) + ', Royale ' + rupiah(T) + ' → ' + rupiah(T - REF_DISCOUNT) + '; one-time fee, quota never expires).\n\n👉 ' + link));
   const copy = (txt) => `navigator.clipboard && navigator.clipboard.writeText(${JSON.stringify(txt).replace(/"/g, '&quot;')}); toast('${LX('Disalin', 'Copied')}', 'ok')`;
   const m = document.createElement('div');
   m.className = 'modal';
   m.innerHTML = `<div class="modal-card ref-card" onclick="event.stopPropagation()">
     <div class="card-title">🤝 ${LX('Ajak host lain', 'Invite another host')}</div>
     <p class="card-sub">${trial
-      ? LX('Teman yang membuka link-mu bisa coba gratis atau langsung daftar paket. Selama kamu masih trial, host berbayar yang bergabung lewat link-mu tidak memberi bonus, juga setelah kamu upgrade. Bonus +' + REF_BONUS + ' pulsa berlaku untuk host berbayar yang bergabung setelah kamu upgrade.',
-           'Friends who open your link can try it free or register for a package. While you are on the trial, paying hosts who join through your link earn you no bonus, not even after you upgrade. The +' + REF_BONUS + ' credit bonus counts for paying hosts who join after you upgrade.')
-      : LX('Teman yang membuka link-mu bisa coba gratis dulu, atau langsung daftar paket dengan potongan ' + rupiah(REF_DISCOUNT) + '. Kamu dapat +' + REF_BONUS + ' pulsa pemain setiap kali host yang bergabung lewat link-mu membayar dan diaktifkan.',
-           'Friends who open your link can try it free first, or register for a package and save ' + rupiah(REF_DISCOUNT) + '. You get +' + REF_BONUS + ' player credits every time a host who joined through your link pays and is activated.')}</p>
+      ? LX('Teman yang membuka link-mu bisa coba gratis atau langsung daftar paket. Selama kamu masih trial, host berbayar yang bergabung lewat link-mu tidak memberi bonus, juga setelah kamu upgrade. Bonus +' + REF_BONUS + ' kuota berlaku untuk host berbayar yang bergabung setelah kamu upgrade.',
+           'Friends who open your link can try it free or register for a package. While you are on the trial, paying hosts who join through your link earn you no bonus, not even after you upgrade. The +' + REF_BONUS + ' quota bonus counts for paying hosts who join after you upgrade.')
+      : LX('Teman yang membuka link-mu bisa coba gratis dulu, atau langsung daftar paket dengan potongan ' + rupiah(REF_DISCOUNT) + '. Kamu dapat +' + REF_BONUS + ' kuota pemain setiap kali host yang bergabung lewat link-mu membayar dan diaktifkan.',
+           'Friends who open your link can try it free first, or register for a package and save ' + rupiah(REF_DISCOUNT) + '. You get +' + REF_BONUS + ' player quota every time a host who joined through your link pays and is activated.')}</p>
     <div class="ref-code"><span>${LX('Kode ajakmu', 'Your invite code')}</span><b class="mono">${esc(code)}</b><button class="btn btn-ghost" onclick="${copy(code)}">⧉ ${LX('Salin', 'Copy')}</button></div>
     <div class="ref-code link"><span>Link</span><b class="mono">${esc(link)}</b><button class="btn btn-ghost" onclick="${copy(link)}">⧉ ${LX('Salin', 'Copy')}</button></div>
     ${oldCode ? `<div class="muted" style="font-size:12px;margin-top:6px">${LX('Kode lama', 'Old code')} <b class="mono">${esc(oldCode)}</b> ${LX('tetap berlaku.', 'still works.')}</div>` : ''}
-    <div class="ref-stats"><div><b>${uses}</b><span>${LX('Bergabung lewat link-mu', 'Joined through your link')}</span></div><div><b>+${credited}</b><span>${LX('Bonus pulsa diterima', 'Bonus credits received')}</span></div></div>
+    <div class="ref-stats"><div><b>${uses}</b><span>${LX('Bergabung lewat link-mu', 'Joined through your link')}</span></div><div><b>+${credited}</b><span>${LX('Bonus kuota diterima', 'Bonus quota received')}</span></div></div>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap">
       <button class="btn btn-ghost" onclick="this.closest('.modal').remove()">${LX('Tutup', 'Close')}</button>
       ${trial ? `<button class="btn btn-ghost" onclick="openUpgrade()">👑 Upgrade</button>` : ''}
@@ -748,7 +748,7 @@ async function adminSet(uid, status) {
       else if (r) {
         await NET.api.update('hosts/' + h.referrer, { quota: quotaOf(r) + REF_BONUS, refBonus: (Number(r.refBonus) || 0) + REF_BONUS });
         await NET.api.update('hosts/' + uid, { refCredited: true });
-        toast(LX('Bonus +' + REF_BONUS + ' pulsa untuk ', 'Bonus +' + REF_BONUS + ' credits to ') + (r.name || r.email), 'ok');
+        toast(LX('Bonus +' + REF_BONUS + ' kuota untuk ', 'Bonus +' + REF_BONUS + ' quota to ') + (r.name || r.email), 'ok');
       }
     }
     sfx.lock(); toast(status === 'active' ? LX('Diaktifkan: ', 'Activated: ') + h.email : LX('Dinonaktifkan: ', 'Deactivated: ') + h.email, 'ok');
@@ -770,21 +770,21 @@ async function adminDelete(uid) {
     sfx.tap(); toast(LX('Dihapus: ', 'Deleted: ') + h.email, 'ok');
   } catch (e) { toast(e.code || e.message, 'bad'); }
 }
-// MAIN HOST adds player credit after checking a top-up transfer
+// MAIN HOST adds player quota after checking a top-up transfer
 async function adminTopup(uid, n) {
   const h = ADM.hosts[uid]; if (!h || !(n > 0)) return;
   const opt = TOPUPS.find(o => o.n === n);
-  if (!confirm(LX('Tambah ' + n + ' pulsa pemain untuk ' + h.email + '?' + (opt ? ' (transfer ' + rupiah(opt.price) + ')' : ''), 'Add ' + n + ' player credits for ' + h.email + '?' + (opt ? ' (transfer ' + rupiah(opt.price) + ')' : '')))) return;
+  if (!confirm(LX('Tambah ' + n + ' kuota pemain untuk ' + h.email + '?' + (opt ? ' (transfer ' + rupiah(opt.price) + ')' : ''), 'Add ' + n + ' players to the quota of ' + h.email + '?' + (opt ? ' (transfer ' + rupiah(opt.price) + ')' : '')))) return;
   try {
     const cur = await NET.api.get('hosts/' + uid);
     await NET.api.update('hosts/' + uid, { quota: quotaOf(cur) + n, toppedUp: (Number(cur && cur.toppedUp) || 0) + n });
-    sfx.lock(); toast(LX('+' + n + ' pulsa untuk ', '+' + n + ' credits for ') + h.email, 'ok');
+    sfx.lock(); toast(LX('+' + n + ' kuota untuk ', '+' + n + ' player quota for ') + h.email, 'ok');
   } catch (e) { toast(e.code || e.message, 'bad'); }
 }
 async function adminPlan(uid, plan) {
   const h = ADM.hosts[uid]; if (!h || !HOST_PLANS[plan] || planOf(h) === plan && h.plan && !isTrialRec(h)) return;
-  if (!confirm(LX('Ubah paket ' + h.email + ' menjadi ' + planName(plan) + '?' + (isTrialRec(h) ? ' (trial → berbayar: pulsa menjadi ' + HOST_PLANS[plan].cap + ')' : ''), 'Change ' + h.email + '\'s package to ' + planName(plan) + '?' + (isTrialRec(h) ? ' (trial → paid: credit becomes ' + HOST_PLANS[plan].cap + ')' : '')))) { adminRender(); return; }
-  // the package's credit moves with it (e.g. Classic → Royale adds 450); a trial's leftover is replaced by the full package
+  if (!confirm(LX('Ubah paket ' + h.email + ' menjadi ' + planName(plan) + '?' + (isTrialRec(h) ? ' (trial → berbayar: kuota menjadi ' + HOST_PLANS[plan].cap + ')' : ''), 'Change ' + h.email + '\'s package to ' + planName(plan) + '?' + (isTrialRec(h) ? ' (trial → paid: quota becomes ' + HOST_PLANS[plan].cap + ')' : '')))) { adminRender(); return; }
+  // the package's quota moves with it (e.g. Classic → Royale adds 450); a trial's leftover is replaced by the full package
   const upd = { plan };
   if (isTrialRec(h)) { upd.quota = usedOf(h) + HOST_PLANS[plan].cap; upd.fromTrial = true; upd.activatedAt = NET.api.serverNow(); upd.activatedBy = NET.api.user().email; }
   else if (typeof h.quota === 'number') upd.quota = Math.max(usedOf(h), h.quota + HOST_PLANS[plan].cap - HOST_PLANS[planOf(h)].cap);
@@ -853,7 +853,7 @@ function adminRender() {
           ${h.free || isTrialRec(h) ? '' : `<div class="adm-sub">💸 <b class="adm-amt">${rupiah(priceOf(h))}</b> • ${LX('Pengirim', 'Sender')}: <b>${esc(h.payer || '—')}</b> • ${esc(h.paidOn || '')} • Ref <b class="mono">${esc(h.ref || '')}</b></div>`}
           ${h.referral ? `<div class="adm-sub">🤝 ${LX('Diajak lewat', 'Invited with')} <b class="mono">${esc(h.referral)}</b> ${LX('oleh', 'by')} <b>${esc(nameOf(h.referrer))}</b>${h.refTrial ? ' • ' + LX('pengajak masih trial, tanpa bonus', 'inviter was on a trial, no bonus') : ''}</div>` : ''}
           ${invited(h.uid).length ? `<div class="adm-sub">🤝 ${LX('Mengajak', 'Invited')} <b>${invited(h.uid).length}</b> ${LX('host', 'host(s)')} (${invited(h.uid).filter(x => x.status === 'active').length} ${LX('aktif', 'active')})</div>` : ''}
-          <div class="adm-sub">🎫 ${LX('Pulsa', 'Credit')}: <b>${leftOf(h)}</b> ${LX('sisa dari', 'left of')} ${quotaOf(h)} • ${LX('terpakai', 'used')} ${usedOf(h)}${h.toppedUp ? ' • ' + LX('isi ulang', 'top-ups') + ' +' + h.toppedUp : ''}${h.refBonus ? ' • ' + LX('bonus referal', 'referral bonus') + ' +' + h.refBonus : ''}</div>
+          <div class="adm-sub">🎫 ${LX('Kuota', 'Quota')}: <b>${leftOf(h)}</b> ${LX('sisa dari', 'left of')} ${quotaOf(h)} • ${LX('terpakai', 'used')} ${usedOf(h)}${h.toppedUp ? ' • ' + LX('tambahan kuota', 'extra quota') + ' +' + h.toppedUp : ''}${h.refBonus ? ' • ' + LX('bonus referal', 'referral bonus') + ' +' + h.refBonus : ''}</div>
           <div class="adm-sub muted">${LX('Diminta', 'Requested')} ${d(h.requestedAt)}${h.activatedAt ? ' • ' + LX('Aktif sejak', 'Active since') + ' ' + d(h.activatedAt) : ''}</div>
         </div>
         <div class="adm-act"><select class="adm-plan" title="${LX('Paket', 'Package')}" onchange="adminPlan('${esc(h.uid)}', this.value)">${isTrialRec(h) ? `<option value="trial" selected disabled>${esc(planLabel(h))} (${quotaOf(h)})</option>` : ''}${Object.keys(HOST_PLANS).map(k => `<option value="${k}" ${planOf(h) === k && !isTrialRec(h) ? 'selected' : ''}>${esc(planName(k))} (${HOST_PLANS[k].cap})</option>`).join('')}</select>${h.status === 'active'
@@ -881,7 +881,7 @@ function adminRender() {
     </div>
     ${ADM.tab === 'free' ? `<div class="gate-card left" style="max-width:none;margin-bottom:12px">
       <div class="card-title" style="font-size:18px">🎟 ${LX('Beri akses HOST gratis', 'Give free HOST access')}</div>
-      <p class="muted" style="margin:4px 0 10px">${LX('Untuk coach atau partner. Begitu orang ini masuk dengan akun Google di bawah, akses HOST-nya langsung aktif tanpa bayar. Paketnya Royale dengan 500 pulsa pemain; tambah pulsa di tab Aktif kapan saja.', 'For coaches or partners. As soon as this person signs in with the Google account below, their HOST access goes live without payment, on the Royale package with 500 player credits; add more in the Active tab any time.')}</p>
+      <p class="muted" style="margin:4px 0 10px">${LX('Untuk coach atau partner. Begitu orang ini masuk dengan akun Google di bawah, akses HOST-nya langsung aktif tanpa bayar. Paketnya Royale dengan 500 kuota pemain; tambah kuota di tab Aktif kapan saja.', 'For coaches or partners. As soon as this person signs in with the Google account below, their HOST access goes live without payment, on the Royale package with 500 player quota; add more in the Active tab any time.')}</p>
       <div style="display:grid;grid-template-columns:2fr 1.4fr 1fr auto;gap:10px;align-items:end">
         <div class="field"><label>${LX('Email Google', 'Google email')}</label><input id="fp-email" type="email" maxlength="80" placeholder="nama@gmail.com"></div>
         <div class="field"><label>${LX('Nama', 'Name')}</label><input id="fp-name" maxlength="60" placeholder="Coach …"></div>
@@ -897,7 +897,7 @@ function adminRender() {
         </div>`; }).join('') : `<div class="empty-state"><div style="font-size:34px">🎟</div><div style="font-weight:800;margin-top:6px">${LX('Belum ada akses gratis', 'No free access yet')}</div></div>`}</div>` : ''}
     ${ADM.tab === 'team' ? `<div class="gate-card left" style="max-width:none;margin-bottom:12px">
       <div class="card-title" style="font-size:18px">🤝 ${LX('Link trial untuk tim', 'Trial links for your team')}</div>
-      <p class="muted" style="margin:4px 0 10px">${LX('Buat satu link per anggota tim. Orang yang membuka link itu langsung diarahkan ke trial HOST gratis (' + TRIAL_CREDITS + ' pulsa), dan tercatat di sini sebagai hasil ajakan anggota tim tersebut.', 'Make one link per team member. People who open it go straight to the free HOST trial (' + TRIAL_CREDITS + ' credits), and are counted here for that team member.')}</p>
+      <p class="muted" style="margin:4px 0 10px">${LX('Buat satu link per anggota tim. Orang yang membuka link itu langsung diarahkan ke trial HOST gratis (' + TRIAL_CREDITS + ' kuota), dan tercatat di sini sebagai hasil ajakan anggota tim tersebut.', 'Make one link per team member. People who open it go straight to the free HOST trial (' + TRIAL_CREDITS + ' quota), and are counted here for that team member.')}</p>
       <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end">
         <div class="field"><label>${LX('Nama anggota tim', 'Team member\'s name')}</label><input id="tm-name" maxlength="60" placeholder="${LX('mis. Budi', 'e.g. Budi')}"></div>
         <button class="btn btn-primary" onclick="adminAddTeam()">${LX('Buat link', 'Create link')}</button>
@@ -911,6 +911,6 @@ function adminRender() {
           <div class="adm-act"><button class="btn btn-ghost" onclick="navigator.clipboard && navigator.clipboard.writeText('${esc(lk)}'); toast('${LX('Link disalin', 'Link copied')}', 'ok')">⧉ ${LX('Salin link', 'Copy link')}</button><button class="btn btn-ghost adm-del" onclick="adminRemoveTeam('${esc(t.code)}')">🗑</button></div>
         </div>`; }).join('') : `<div class="empty-state"><div style="font-size:34px">🤝</div><div style="font-weight:800;margin-top:6px">${LX('Belum ada link tim', 'No team links yet')}</div></div>`}</div>` : ''}
     ${ADM.tab === 'free' || ADM.tab === 'team' ? '' : hostsList}
-    <div class="muted" style="font-size:12px;margin-top:10px">${LX('Cocokkan jumlah, nama pengirim, tanggal, dan berita transfer dengan bukti di WhatsApp & mutasi BCA sebelum menekan Aktifkan. Kode referal memotong ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Royale ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = host lama tanpa paket, dihitung Royale (500 pulsa). Tombol +50/+100/+250 menambah pulsa setelah transfer isi ulang dicek (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Setiap host yang diaktifkan dengan kode referal memberi pemilik kode +' + REF_BONUS + ' pulsa secara otomatis (kecuali kode milik MAIN HOST, dan kecuali pengajaknya masih trial saat host itu bergabung). Pendaftar yang tidak jadi bayar: tekan Hapus.', 'Match the amount, sender name, date and transfer note against the WhatsApp proof & your BCA statement before pressing Activate. A referral code takes off ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Royale ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = older host without a package, counted as Royale (500 credits). The +50/+100/+250 buttons add credit after a top-up transfer is checked (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Each host activated with a referral code gives the code owner +' + REF_BONUS + ' credits automatically (except the MAIN HOST\'s own code, and except when the inviter was on a trial when that host joined). Sign-ups that never paid: press Delete.')}</div>
+    <div class="muted" style="font-size:12px;margin-top:10px">${LX('Cocokkan jumlah, nama pengirim, tanggal, dan berita transfer dengan bukti di WhatsApp & mutasi BCA sebelum menekan Aktifkan. Kode referal memotong ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Royale ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = host lama tanpa paket, dihitung Royale (500 kuota). Tombol +50/+100/+250 menambah kuota setelah transfer tambahan kuota dicek (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Setiap host yang diaktifkan dengan kode referal memberi pemilik kode +' + REF_BONUS + ' kuota secara otomatis (kecuali kode milik MAIN HOST, dan kecuali pengajaknya masih trial saat host itu bergabung). Pendaftar yang tidak jadi bayar: tekan Hapus.', 'Match the amount, sender name, date and transfer note against the WhatsApp proof & your BCA statement before pressing Activate. A referral code takes off ' + rupiah(REF_DISCOUNT) + ' (Classic ' + rupiah(HOST_PLANS.family.price - REF_DISCOUNT) + ', Royale ' + rupiah(HOST_PLANS.trainer.price - REF_DISCOUNT) + '). * = older host without a package, counted as Royale (500 quota). The +50/+100/+250 buttons add quota after an extra-quota transfer is checked (' + TOPUPS.map(o => '+' + o.n + ' = ' + rupiah(o.price)).join(', ') + '). Each host activated with a referral code gives the code owner +' + REF_BONUS + ' quota automatically (except the MAIN HOST\'s own code, and except when the inviter was on a trial when that host joined). Sign-ups that never paid: press Delete.')}</div>
   </div>`;
 }

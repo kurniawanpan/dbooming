@@ -108,10 +108,10 @@ async function aiCall(body) {
   return r.json();
 }
 
-// What the host sees under the AI setting: AI stories are part of the pulsa, no separate quota
+// What the host sees under the AI setting: AI stories are part of the kuota, no separate quota
 function aiPlanText() {
   if (NET.isAdmin) return LX('AI aktif: tanpa batas (MAIN HOST).', 'AI on: no limit (MAIN HOST).');
-  return LX('Cerita AI sudah termasuk dalam pulsa pemain, tanpa biaya tambahan.', 'AI stories are included in your player credit at no extra cost.');
+  return LX('Cerita AI sudah termasuk dalam kuota pemain, tanpa biaya tambahan.', 'AI stories are included in your player quota at no extra cost.');
 }
 
 async function aiQuotaCheck() {
@@ -152,7 +152,7 @@ async function requestNarrative(p) {
       await NET.api.set(R('narrative/' + p.uid), n);
       if (res.used != null) H.aiQuota = { used: res.used, limit: res.limit };
     } else if (res && res.error === 'quota') {
-      toast(LX('Cerita AI tidak bisa dibuat: pulsa pemain belum tercatat untuk game ini. Analisa biasa tetap tersedia.', 'AI stories could not be written: player credit is not recorded for this game. The standard analysis is still available.'), 'bad');
+      toast(LX('Cerita AI tidak bisa dibuat: kuota pemain belum tercatat untuk game ini. Analisa biasa tetap tersedia.', 'AI stories could not be written: player quota is not recorded for this game. The standard analysis is still available.'), 'bad');
       H.aiBlocked = true;
     } else if (res && res.error) console.warn('AI', res.error);
   } catch (e) { console.warn('AI', e); }
