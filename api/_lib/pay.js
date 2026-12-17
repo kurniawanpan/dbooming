@@ -1,7 +1,7 @@
-// Shared server code for QRIS payments through Xendit (Vercel serverless functions).
+// Shared server code for QRIS payments through Mayar (Vercel serverless functions).
 // Secrets live only in Vercel > Project Settings > Environment Variables, never in this repository:
-//   XENDIT_SECRET_KEY        Xendit secret API key (Money-in / Invoices: Write)
-//   XENDIT_CALLBACK_TOKEN    Xendit webhook verification token
+//   MAYAR_API_KEY            Mayar API key (web.mayar.id > Integrasi > API Key)
+//   MAYAR_WEBHOOK_TOKEN      Mayar webhook token (web.mayar.id > Integrasi > Webhook), sent as X-Callback-Token
 //   FIREBASE_SERVICE_ACCOUNT the JSON of a Firebase service account key (Project settings > Service accounts)
 // No npm packages: Node's own fetch and crypto do everything.
 const crypto = require('crypto');
@@ -10,7 +10,7 @@ const DB_URL = (process.env.FIREBASE_DB_URL || 'https://take-risk-to-win-default
 const DB_NS = process.env.FIREBASE_DB_NS || '';            // emulator only
 const FB_API_KEY = 'AIzaSyAJLkRL3VZ32oewcstA7GV600wc7YbhqlM'; // public web key, same as firebase-config.js
 const IDTK_URL = process.env.IDTK_URL || 'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FB_API_KEY;
-const XENDIT_API = (process.env.XENDIT_API_URL || 'https://api.xendit.co').replace(/\/$/, '');
+const MAYAR_API = (process.env.MAYAR_API_URL || 'https://api.mayar.id/hl/v2').replace(/\/$/, '');
 
 // Keep in step with js/data.js
 const PLANS = { family: { price: 150000, cap: 50, name: 'Classic' }, trainer: { price: 300000, cap: 500, name: 'Royale' } };
@@ -18,12 +18,12 @@ const DEFAULT_PLAN = 'trainer';
 const TOPUPS = { 50: 50000, 100: 90000, 250: 150000 };
 const REF_DISCOUNT = 55000;
 const REF_BONUS = 50;
-// The host pays the QRIS fee (0.7% + Rp4,000, plus 11% tax on the fee), rounded up to Rp1,000
-const qrisPrice = base => Math.ceil((base + 4440) / 0.99223 / 1000) * 1000;
+// The host pays Mayar's fees (QRIS 0.7% + Mayar 1.5%, plus 11% tax on them = 2.442%), rounded up to Rp1,000
+const qrisPrice = base => Math.ceil(base / 0.97558 / 1000) * 1000;
 
 const SITES = ['https://cashino-royale.vercel.app', 'https://dbooming.vercel.app'];
 
-const enabled = () => Boolean(process.env.XENDIT_SECRET_KEY && process.env.XENDIT_CALLBACK_TOKEN && (process.env.FIREBASE_SERVICE_ACCOUNT || process.env.DB_BEARER));
+const enabled = () => Boolean(process.env.MAYAR_API_KEY && process.env.MAYAR_WEBHOOK_TOKEN && (process.env.FIREBASE_SERVICE_ACCOUNT || process.env.DB_BEARER));
 
 // ---- Google access token for the database, from the service account (RS256 JWT) ----
 let tokCache = null;
@@ -68,13 +68,19 @@ async function verifyUser(idToken) {
   return { uid: u.localId, email: u.email };
 }
 
-// ---- Xendit ----
-const xAuth = () => 'Basic ' + Buffer.from(process.env.XENDIT_SECRET_KEY + ':').toString('base64');
-async function xendit(method, path, body) {
-  const r = await fetch(XENDIT_API + path, { method, headers: { Authorization: xAuth(), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+// ---- Mayar ----
+async function mayar(method, path, body) {
+  const r = await fetch(MAYAR_API + path, { method, headers: { Authorization: 'Bearer ' + process.env.MAYAR_API_KEY, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error('xendit ' + r.status + ' ' + (j.error_code || '') + ' ' + (j.message || ''));
+  if (!r.ok) { const e = new Error('mayar ' + r.status + ' ' + String(j.messages || j.message || '').slice(0, 120)); e.status = r.status; throw e; }
   return j;
+}
+// Mayar's own record of a payment request: { id, status: 'unpaid' | 'paid' | 'closed', amount }
+async function mayarPayment(id) {
+  const j = await mayar('GET', '/payments/' + encodeURIComponent(id));
+  const d = j && j.data;
+  if (!d || String(d.id) !== String(id)) throw new Error('mayar detail: no data');
+  return { id: String(d.id), status: String(d.status || '').toLowerCase(), amount: Number(d.amount) };
 }
 
 function safeEq(a, b) {
@@ -103,4 +109,4 @@ function referralEarns(h, r) {
   return true;
 }
 
-module.exports = { PLANS, TOPUPS, REF_DISCOUNT, REF_BONUS, SITES, qrisPrice, enabled, dbGet, dbGetTagged, dbPutIf, dbPatch, verifyUser, xendit, safeEq, readBody, send, planOf, quotaOf, isTrial, referralEarns };
+module.exports = { PLANS, TOPUPS, REF_DISCOUNT, REF_BONUS, SITES, qrisPrice, enabled, dbGet, dbGetTagged, dbPutIf, dbPatch, verifyUser, mayar, mayarPayment, safeEq, readBody, send, planOf, quotaOf, isTrial, referralEarns };

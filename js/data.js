@@ -41,9 +41,9 @@ const TOPUPS = [{ n: 50, price: 50000 }, { n: 100, price: 90000 }, { n: 250, pri
 const quotaOf = rec => (rec && typeof rec.quota === 'number') ? rec.quota : HOST_PLANS[planOf(rec)].cap;
 const usedOf = rec => (rec && typeof rec.used === 'number') ? rec.used : 0;
 const leftOf = rec => Math.max(0, quotaOf(rec) - usedOf(rec));
-// QRIS through Xendit: the host pays the fee (0.7% + Rp4,000, plus 11% tax on it), rounded up to Rp1,000.
+// QRIS through Mayar: the host pays the fees (QRIS 0.7% + Mayar 1.5%, plus 11% tax on them), rounded up to Rp1,000.
 // Keep in step with api/_lib/pay.js, which sets the real bill.
-const qrisPrice = base => Math.ceil((base + 4440) / 0.99223 / 1000) * 1000;
+const qrisPrice = base => Math.ceil(base / 0.97558 / 1000) * 1000;
 const REF_DISCOUNT = 55000;     // discount when a new host registers with another host's referral code
 const LEGACY_PRICE = 100000;    // what hosts paid before the Dec 2026 price change (records without a price)
 const OWNER_WA = '6287858779713'; // MAIN HOST WhatsApp — new hosts send their transfer proof here

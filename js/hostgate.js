@@ -61,8 +61,8 @@ function payBoxHtml(uid, price, refCode = '', plan = DEFAULT_PLAN) {
   </div>`;
 }
 
-// ---------- QRIS through Xendit (server: api/pay-create.js, api/xendit-webhook.js) ----------
-// Hidden until the Xendit and Firebase keys are set in Vercel; bank transfer stays as the other way.
+// ---------- QRIS through Mayar (server: api/pay-create.js, api/mayar-webhook.js) ----------
+// Hidden until the Mayar and Firebase keys are set in Vercel; bank transfer stays as the other way.
 let QRIS_ON = null;
 async function qrisOn() {
   if (QRIS_ON !== null) return QRIS_ON;
@@ -70,14 +70,14 @@ async function qrisOn() {
   try { const r = await fetch('/api/pay-create', { cache: 'no-store' }); QRIS_ON = r.ok && (await r.json()).enabled === true; } catch (e) { QRIS_ON = false; }
   return QRIS_ON;
 }
-// Opens Xendit's payment page. Returns false (and says why) if the bill could not be made.
+// Opens Mayar's payment page. Returns false (and says why) if the bill could not be made.
 async function startQris(kind, n, btn) {
   if (btn) btn.disabled = true;
   try {
     const idToken = await NET.api.idToken();
     const r = await fetch('/api/pay-create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, kind, n: n || 0 }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.url || !/^https:\/\/[a-z0-9-]+\.xendit\.co\//.test(j.url)) throw new Error(j.error || ('HTTP ' + r.status));
+    if (!r.ok || !j.url || !/^https:\/\/([a-z0-9-]+\.)*(myr\.id|mayar\.id|mayar\.link|mayar\.io)\//.test(j.url)) throw new Error(j.error || ('HTTP ' + r.status));
     location.href = j.url;
     return true;
   } catch (e) {
@@ -85,6 +85,14 @@ async function startQris(kind, n, btn) {
     if (btn) btn.disabled = false;
     return false;
   }
+}
+// Asks the server to check this host's open QRIS bills with Mayar; the host record updates live if one is paid
+async function checkQris() {
+  try {
+    if (!(await qrisOn())) return;
+    const idToken = await NET.api.idToken();
+    await fetch('/api/pay-create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, action: 'check' }) });
+  } catch (e) {}
 }
 const qrisStepsHtml = () => `<ol class="gate-steps">
             <li>${LX('Isi data di samping, lalu tekan <b>Lanjut bayar QRIS</b>.', 'Fill in your details, then press <b>Continue to QRIS payment</b>.')}</li>
@@ -483,9 +491,12 @@ async function hostGate() {
     setTimeout(() => toast(bayar === 'ok' ? LX('Pembayaran QRIS diterima. Akses dan kuota diperbarui dalam beberapa detik.', 'QRIS payment received. Access and quota update in a few seconds.') : LX('Pembayaran QRIS dibatalkan atau gagal. Tidak ada yang ditagih.', 'The QRIS payment was cancelled or failed. Nothing was charged.'), bayar === 'ok' ? 'ok' : 'bad', 8000), 600);
     setTimeout(() => { try { const q = new URLSearchParams(location.search); q.delete('bayar'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) {} }, 60000);
   }
+  let payChecked = bayar !== 'ok';
   for (;;) {
     const u = NET.api.user();
     if (!u || u.anon) { await screenSignIn(); continue; }
+    // back from the payment page: ask the server to check the bill with Mayar now, in case the webhook is late
+    if (!payChecked) { payChecked = true; checkQris(); }
     try { NET.isAdmin = (await NET.api.get('admins/' + u.uid)) === true; } catch (e) { NET.isAdmin = false; }
     if (NET.isAdmin) { ssDel('cr_trial'); ssDel('cr_upgrade'); ensureRefCode(u, null); ensureInvite(u, null); NET.plan = 'trainer'; return { admin: true }; }
     let rec = null;
